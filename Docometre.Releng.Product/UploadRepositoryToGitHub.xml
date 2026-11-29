@@ -1,4 +1,4 @@
-<project name="Deploy Docometre App" default="deploy" basedir=".">
+<project name="Deploy Docometre App" default="release" basedir=".">
 	<!-- Properties -->
 	<property name="github.owner" value="fbuloup"/>
 	<property name="github.repo" value="docometre-release"/>
