@@ -49,7 +49,6 @@
 		<tr><td>Timer of the real time loop</td><td>Timer 1 (16 bits)</td><td colspan="2">GPT timer</td></tr>
 		<tr><td>Size of an <code>int</code></td><td>16 bits</td><td colspan="2">32 bits</td></tr>
 		<tr><td>RAM</td><td>2 KB: avoid long strings</td><td colspan="2">32 KB</td></tr>
-		<tr><td>Name of the time variable</td><td><code>time</code></td><td colspan="2"><code>rtTime</code></td></tr>
 	</table>
 	<p>The Uno R4 WiFi and the Uno R4 Minima have the same micro-controller:
 		DOCoMETRe generates the same code for both, only the board name used to
@@ -200,11 +199,18 @@
 	<p>The names of the channels and variables of the DACQ configuration
 		become names of the generated C++ code. They must not be names already
 		used by Arduino, by the C library or by DOCoMETRe (for example
-		<code>F</code>, <code>PI</code>, <code>signal</code>, <code>time</code>
-		on R3, <code>rtTime</code> on R4...): see the list in
+		<code>F</code>, <code>PI</code>, <code>signal</code>,
+		<code>time</code>, <code>rtTime</code>...): see the list in
 		<a href="../troubleshoots/arduinouno.html#reservednames">Troubleshoots
 		with Arduino Uno system</a>. Variables can be of type bool, char, int,
 		long, float or string.</p>
+	<p>The time of the real time loop is the variable <code>rtTime</code>
+		(in seconds), and <code>time</code> is an alias of it: both names can
+		be used in the processes, whatever the board (see
+		<a href="../designperspective/dacqprocess.html">DACQ Process</a>).
+		As <code>time</code> is replaced by <code>rtTime</code> in the
+		generated code, the <code>time()</code> function of the C library
+		(R4) can't be called in the processes.</p>
 
 	<h2><a name="calibration">Calibration and monitoring</a></h2>
 

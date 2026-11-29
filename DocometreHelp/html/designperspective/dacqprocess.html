@@ -82,11 +82,26 @@
 				<a href="#source">below</a>).</td>
 		</tr>
 	</table>
-	<p>In the segments, the variable <code>time</code> (<code>rtTime</code>
-		on Arduino Uno R4 WiFi) gives the time, in seconds, elapsed since the
-		beginning of the real time loop: it is managed by DOCoMETRe and can be
-		used in conditions and expressions (for example to stop the process
-		after a given duration).</p>
+	<p>In the segments, the variable <code>time</code> gives the time, in
+		seconds, elapsed since the beginning of the real time loop: it is
+		managed by DOCoMETRe and can be used in conditions and expressions
+		(for example to stop the process after a given duration). The same
+		variable can also be named <code>rtTime</code>: both names are proposed
+		in the blocks (Ctrl+Space) and can be used with all the systems and all
+		the boards:</p>
+	<ul>
+		<li>with Arduino Uno (R3, R4 WiFi and R4 Minima), the variable is
+			<code>rtTime</code> and <code>time</code> is an alias of it
+			(<code>#define time rtTime</code>);</li>
+		<li>with ADwin, the variable is <code>time</code> (a
+			<code>FPAR</code> of the process) and <code>rtTime</code> is an
+			alias of it (<code>#DEFINE rtTime FPAR_&lt;process
+			number&gt;</code>).</li>
+	</ul>
+	<p>A process therefore doesn't have to be modified when the board of an
+		Arduino DACQ configuration is changed, or when it is moved from an
+		Arduino system to an ADwin system (or the reverse): only compile it
+		again.</p>
 
 	<h2><a name="palette">Palette and blocks</a></h2>
 
