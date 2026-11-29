@@ -6,6 +6,13 @@
       provider-name="ISM">
 
    <description>
+-- 2026-11-29 (2)
+ADDED :
+* Experiments view : the label of a DACQ configuration shows its
+hardware after the system, e.g. [ADWin - Gold II] or [Arduino - Uno
+R4 WiFi]. It is updated each time the configuration is saved
+(configurations saved before : after their next saving or opening)
+FIXED : Nothing
 -- 2026-11-29  
 ADDED :
 * Ant release target: checks, deploy and git tag
