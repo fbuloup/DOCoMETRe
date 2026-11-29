@@ -109,6 +109,7 @@ import fr.univamu.ism.docometre.TrialNames;
 import fr.univamu.ism.docometre.TrialStartMode;
 import fr.univamu.ism.docometre.TrialValidateMode;
 import fr.univamu.ism.docometre.analyse.views.SubjectsView;
+import fr.univamu.ism.docometre.dacqsystems.DACQConfiguration;
 import fr.univamu.ism.docometre.dacqsystems.DocometreBuilder;
 import fr.univamu.ism.docometre.dacqsystems.adwin.ADWinDACQConfiguration;
 import fr.univamu.ism.docometre.dacqsystems.arduinouno.ArduinoUnoDACQConfiguration;
@@ -422,6 +423,7 @@ public class ImportResourceWizard extends Wizard implements IWorkbenchWizard {
 								ResourceProperties.setTypePersistentProperty(newFile, ResourceType.DACQ_CONFIGURATION.toString());
 								if(object instanceof ADWinDACQConfiguration) ResourceProperties.setSystemPersistentProperty(newFile, Activator.ADWIN_SYSTEM);
 								if(object instanceof ArduinoUnoDACQConfiguration) ResourceProperties.setSystemPersistentProperty(newFile, Activator.ARDUINO_UNO_SYSTEM);
+								if(object instanceof DACQConfiguration) ResourceProperties.setHardwarePersistentProperty(newFile, ((DACQConfiguration)object).getHardwareLabel());
 							}
 							if(file.getName().endsWith(Activator.processFileExtension)) {
 								ResourceProperties.setTypePersistentProperty(newFile, ResourceType.PROCESS.toString());

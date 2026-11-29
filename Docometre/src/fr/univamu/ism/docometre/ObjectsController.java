@@ -225,6 +225,9 @@ public class ObjectsController {
 				}
 			}
         }
+		// Hardware of a DACQ configuration, displayed in its label without deserializing it
+		if(exception == null && object instanceof DACQConfiguration && file.exists()) 
+			ResourceProperties.setHardwarePersistentProperty(file, ((DACQConfiguration)object).getHardwareLabel());
 	}
 	
 	/*

@@ -246,6 +246,12 @@ public abstract class DACQConfiguration extends AbstractElement {
 	
 	public abstract Channel[] getChannels(ChannelType channelType);
 	
+	/**
+	 * @return the hardware of this configuration, displayed after the system in the label of the DACQ configuration
+	 * files (e.g. "Gold II" for ADwin, "Uno R4 WiFi" for Arduino). See ResourceProperties#HARDWARE_QN
+	 */
+	public abstract String getHardwareLabel();
+	
 	public abstract Channel[] getVariables();
 	
 	/**

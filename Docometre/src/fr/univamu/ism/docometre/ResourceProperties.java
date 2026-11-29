@@ -91,6 +91,8 @@ public final class ResourceProperties {
 	public static QualifiedName DESCRIPTION_QN = new QualifiedName(Activator.PLUGIN_ID, "description");
 	// System type (ADWin, NI etc.)
 	public static QualifiedName SYSTEM_QN = new QualifiedName(Activator.PLUGIN_ID, "system");
+	// Hardware of a DACQ configuration (Gold II, Uno R4 WiFi etc.), updated each time it is saved
+	public static QualifiedName HARDWARE_QN = new QualifiedName(Activator.PLUGIN_ID, "hardware");
 	// Associated DACQ file
 	public static QualifiedName ASSOCIATED_DACQ_CONFIGURATION_FILE_QN = new QualifiedName(Activator.PLUGIN_ID, "associated.dacq.configuration.file");
 	// Associated process file
@@ -548,6 +550,21 @@ public final class ResourceProperties {
 	}
 	
 	/*
+	 * Get the hardware of a DACQ configuration (Gold II, Uno R4 WiFi etc.), null if it has not been saved since
+	 * this property exists. See DACQConfiguration#getHardwareLabel.
+	 */
+	public static String getHardwarePersistentProperty(IResource resource) {
+		return getPersistentProperty(HARDWARE_QN, resource);
+	}
+	
+	/*
+	 * Set the hardware of a DACQ configuration (Gold II, Uno R4 WiFi etc.)
+	 */
+	public static void setHardwarePersistentProperty(IResource resource, String value) {
+		setPersistentProperty(HARDWARE_QN, resource, value);
+	}
+	
+	/*
 	 * Set process file associated DACQ configuration file path
 	 */
 	public static void setAssociatedDACQConfigurationProperty(IResource processFile, String value) {
@@ -712,6 +729,7 @@ public final class ResourceProperties {
 		}
 		if(ResourceType.isDACQConfiguration(originResource)) {
 			ResourceProperties.setSystemPersistentProperty(detinationResource, ResourceProperties.getSystemPersistentProperty(originResource));
+			ResourceProperties.setHardwarePersistentProperty(detinationResource, ResourceProperties.getHardwarePersistentProperty(originResource));
 		}
 		if(ResourceType.isProcess(originResource)) {
 			ResourceProperties.setAssociatedDACQConfigurationProperty(detinationResource, ResourceProperties.getAssociatedDACQConfigurationProperty(originResource));
@@ -782,6 +800,8 @@ public final class ResourceProperties {
 		if(ResourceProperties.getTypePersistentProperty(resource) != null) properties.put(keyName + SEPARATOR + TYPE_QN.getLocalName(), ResourceProperties.getTypePersistentProperty(resource));
 		if(ResourceProperties.getDescriptionPersistentProperty(resource) != null) properties.put(keyName + SEPARATOR + DESCRIPTION_QN.getLocalName(), ResourceProperties.getDescriptionPersistentProperty(resource));
 		if(ResourceType.isDACQConfiguration(resource)) properties.put(keyName + SEPARATOR + SYSTEM_QN.getLocalName(), ResourceProperties.getSystemPersistentProperty(resource));
+		if(ResourceType.isDACQConfiguration(resource) && ResourceProperties.getHardwarePersistentProperty(resource) != null) 
+			properties.put(keyName + SEPARATOR + HARDWARE_QN.getLocalName(), ResourceProperties.getHardwarePersistentProperty(resource));
 		if(ResourceType.isProcess(resource)) properties.put(keyName + SEPARATOR + ASSOCIATED_DACQ_CONFIGURATION_FILE_QN.getLocalName(), ResourceProperties.getAssociatedDACQConfigurationProperty(resource));
 		if(ResourceType.isProcessTest(resource)) properties.put(keyName + SEPARATOR + ASSOCIATED_PROCESS_FILE_QN.getLocalName(), ResourceProperties.getAssociatedProcessProperty(resource));
 		if(ResourceType.isTrial(resource)) {

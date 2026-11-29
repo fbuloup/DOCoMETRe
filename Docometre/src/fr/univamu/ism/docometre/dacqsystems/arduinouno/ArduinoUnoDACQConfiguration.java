@@ -240,6 +240,15 @@ public class ArduinoUnoDACQConfiguration extends DACQConfiguration implements Pr
 		}
 	}
 
+	/*
+	 * Board : "Uno R3", "Uno R4 WiFi", "Uno R4 Minima"
+	 */
+	@Override
+	public String getHardwareLabel() {
+		String revision = getProperty(ArduinoUnoDACQConfigurationProperties.REVISION);
+		return revision == null ? null : ArduinoUnoDACQConfigurationProperties.getRevisionLabel(revision);
+	}
+
 	@Override
 	public Channel[] getChannels(ChannelType channelType) {
 		ArrayList<Channel> channels = new ArrayList<>(0);

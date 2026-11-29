@@ -229,6 +229,17 @@ public class ADWinDACQConfiguration extends DACQConfiguration implements Propert
 		return getProposalImpl(false, false, false);
 	}
 
+	/*
+	 * System type and CPU type : "Gold II", "Pro I"...
+	 */
+	@Override
+	public String getHardwareLabel() {
+		String systemType = getProperty(ADWinDACQConfigurationProperties.SYSTEM_TYPE);
+		String cpuType = getProperty(ADWinDACQConfigurationProperties.CPU_TYPE);
+		if(systemType == null) return null;
+		return cpuType == null ? systemType : systemType + " " + cpuType;
+	}
+
 	@Override
 	public Channel[] getChannels(ChannelType channelType) {
 		ArrayList<Channel> channels = new ArrayList<>(0);
