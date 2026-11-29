@@ -97,7 +97,7 @@ public class OscilloCurveConfiguration extends CurveConfiguration implements Pro
 			notifyObservers(property, newValue, oldValue);
 		}
 		if(property == ChannelProperties.TRANSFER && element == channel) {
-			if(newValue.equals("false") && oldValue.equals("true")) {
+			if("false".equals(newValue) && "true".equals(oldValue)) {
 				notifyObservers(ChartConfigurationProperties.UNTRANSFERED_CHANNEL, null, channel);
 			}
 		}

@@ -208,13 +208,14 @@ public class XYCurveConfiguration extends CurveConfiguration implements Property
 
 	@Override
 	public void update(Property property, Object newValue, Object oldValue, AbstractElement element) {
-		if(property == ChannelProperties.NAME && element == xChannel || element == yChannel) {
+		// Parentheses : without them, any property of yChannel was handled (e.g. a calibration property, oldValue null)
+		if(property == ChannelProperties.NAME && (element == xChannel || element == yChannel)) {
 			if(element == xChannel) setProperty(OscilloCurveConfigurationProperties.CHANNEL_NAME, xChannel.getProperty(ChannelProperties.NAME));
 			if(element == yChannel) setProperty(OscilloCurveConfigurationProperties.CHANNEL_NAME, yChannel.getProperty(ChannelProperties.NAME));
 			notifyObservers(property, newValue, oldValue);
 		}
-		if(property == ChannelProperties.TRANSFER && element == xChannel || element == yChannel) {
-			if(newValue.equals("false") && oldValue.equals("true")) {
+		if(property == ChannelProperties.TRANSFER && (element == xChannel || element == yChannel)) {
+			if("false".equals(newValue) && "true".equals(oldValue)) {
 				if(element == xChannel) notifyObservers(ChartConfigurationProperties.UNTRANSFERED_CHANNEL, null, xChannel);
 				if(element == yChannel) notifyObservers(ChartConfigurationProperties.UNTRANSFERED_CHANNEL, null, yChannel);
 			}
