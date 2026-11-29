@@ -59,6 +59,7 @@ import fr.univamu.ism.docometre.dacqsystems.adwin.ADWinDACQConfiguration;
 import fr.univamu.ism.docometre.dacqsystems.adwin.ADWinDACQConfigurationProperties;
 import fr.univamu.ism.docometre.dacqsystems.adwin.ADWinVariable;
 import fr.univamu.ism.docometre.dacqsystems.arduinouno.ArduinoUnoAnInModule;
+import fr.univamu.ism.docometre.dacqsystems.arduinouno.ArduinoUnoBoardChannels;
 import fr.univamu.ism.docometre.dacqsystems.arduinouno.ArduinoUnoAnOutModule;
 import fr.univamu.ism.docometre.dacqsystems.arduinouno.ArduinoUnoChannel;
 import fr.univamu.ism.docometre.dacqsystems.arduinouno.ArduinoUnoChannelProperties;
@@ -152,12 +153,15 @@ public class ModifyPropertyOperation extends AbstractOperation {
 				}
 			}
 			// Same digital pin used by an analog output (PWM) and a digital input/output. The numbers of the analog inputs
-			// (pins A0 to A5) and of the ADS1115 inputs are not pin numbers of the digital pins : they are not compared
-			boolean isDigitalPin = module instanceof ArduinoUnoAnOutModule || module instanceof ArduinoUnoDigInOutModule;
+			// (pins A0 to A5) and of the ADS1115 inputs are not pin numbers of the digital pins : they are not compared.
+			// Neither the inputs/outputs of the Portenta Machine Control (AO0 to AO3, DI0 to DI7, DO0 to DO7) : connectors
+			// of their own
+			boolean isDigitalPin = (module instanceof ArduinoUnoAnOutModule || module instanceof ArduinoUnoDigInOutModule) && !ArduinoUnoBoardChannels.isPMCChannel(arduinoUnoChannel);
 			if(isDigitalPin) for (Module otherModule : modules) {
 				if(otherModule != module && (otherModule instanceof ArduinoUnoAnOutModule || otherModule instanceof ArduinoUnoDigInOutModule)) {
 					Channel[] channels = otherModule.getChannels();
 					for (Channel channel : channels) {
+						if(ArduinoUnoBoardChannels.isPMCChannel(channel)) continue;
 						if(channel.getProperty(ChannelProperties.CHANNEL_NUMBER).equals(channelNumber) && channel.getProperty(ArduinoUnoChannelProperties.USED).equals("true")) {
 							Activator.logWarningMessage("This channel is alread used : " + otherModule.getClass().getSimpleName() + " !");
 							return true;

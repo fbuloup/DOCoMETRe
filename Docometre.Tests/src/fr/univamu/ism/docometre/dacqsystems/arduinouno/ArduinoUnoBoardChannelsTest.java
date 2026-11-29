@@ -99,11 +99,28 @@ public class ArduinoUnoBoardChannelsTest {
 	}
 	
 	@Test
-	public void digitalInputsOutputsNotYetOnPMC() {
-		Channel channel = channel(new ArduinoUnoDigInOutModule(null), "2", false);
-		assertTrue(ArduinoUnoBoardChannels.isAvailable(channel, R3));
-		assertTrue(ArduinoUnoBoardChannels.isAvailable(channel, R4));
-		assertFalse(ArduinoUnoBoardChannels.isAvailable(channel, PMC));
+	public void digitalInputsOutputsOfEachBoard() {
+		Module module = new ArduinoUnoDigInOutModule(null);
+		Channel pin = channel(module, "2", false);
+		Channel di = channel(module, "2", true);
+		di.setProperty(ArduinoUnoDigInOutChannelProperties.IN_OUT, ArduinoUnoDigInOutChannelProperties.INPUT);
+		Channel dout = channel(module, "2", true);
+		dout.setProperty(ArduinoUnoDigInOutChannelProperties.IN_OUT, ArduinoUnoDigInOutChannelProperties.OUTPUT);
+		// Pins D0 to D13 : Uno only
+		assertTrue(ArduinoUnoBoardChannels.isAvailable(pin, R3));
+		assertTrue(ArduinoUnoBoardChannels.isAvailable(pin, R4));
+		assertFalse(ArduinoUnoBoardChannels.isAvailable(pin, PMC));
+		// DI0 to DI7 and DO0 to DO7 : Portenta Machine Control only
+		for (Channel channel : new Channel[] {di, dout}) {
+			assertFalse(ArduinoUnoBoardChannels.isAvailable(channel, R3));
+			assertFalse(ArduinoUnoBoardChannels.isAvailable(channel, R4));
+			assertTrue(ArduinoUnoBoardChannels.isAvailable(channel, PMC));
+		}
+		assertTrue(ArduinoUnoBoardChannels.isPMCDigitalInput(di));
+		assertFalse(ArduinoUnoBoardChannels.isPMCDigitalInput(dout));
+		assertFalse(ArduinoUnoBoardChannels.isPMCDigitalInput(pin));
+		assertEquals(8, ArduinoUnoBoardChannels.PMC_DIGITAL_INPUTS);
+		assertEquals(8, ArduinoUnoBoardChannels.PMC_DIGITAL_OUTPUTS);
 	}
 	
 	@Test

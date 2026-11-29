@@ -53,7 +53,9 @@ import fr.univamu.ism.docometre.dacqsystems.Module;
  * <li>analog inputs AIN0 to AIN5 : AIN0 to AIN2 only on the Portenta Machine Control (its inputs AI0 to AI2) ;</li>
  * <li>analog outputs : PWM pins of the Uno, DAC of the Uno R4 WiFi only, AO0 to AO3 of the Portenta Machine Control
  * only (channels marked with {@link ArduinoUnoChannelProperties#PMC}) ;</li>
- * <li>digital inputs/outputs and ADS1115 modules : Uno only (not supported yet on the Portenta Machine Control).</li>
+ * <li>digital inputs/outputs : pins D0 to D13 of the Uno only, digital inputs DI0 to DI7 and outputs DO0 to DO7 of the
+ * Portenta Machine Control only (channels marked with {@link ArduinoUnoChannelProperties#PMC}, their direction is fixed) ;</li>
+ * <li>ADS1115 modules : Uno only.</li>
  * </ul>
  * The channels which are not available on the board are not shown, not used, not transferred and their code is not
  * generated.
@@ -68,6 +70,14 @@ public final class ArduinoUnoBoardChannels {
 	public static final String PMC_ANALOG_OUTPUT_NAME = "AO";
 	/** Maximum voltage of the analog outputs of the Portenta Machine Control */
 	public static final double PMC_ANALOG_OUTPUT_MAXIMUM = 10.5;
+	/** Number of digital inputs of the Portenta Machine Control (DI0 to DI7) */
+	public static final int PMC_DIGITAL_INPUTS = 8;
+	/** Number of digital outputs of the Portenta Machine Control (DO0 to DO7) */
+	public static final int PMC_DIGITAL_OUTPUTS = 8;
+	/** Prefix of the names of the digital inputs of the Portenta Machine Control (DI0 to DI7) */
+	public static final String PMC_DIGITAL_INPUT_NAME = "DI";
+	/** Prefix of the names of the digital outputs of the Portenta Machine Control (DO0 to DO7) */
+	public static final String PMC_DIGITAL_OUTPUT_NAME = "DO";
 	
 	private ArduinoUnoBoardChannels() {
 	}
@@ -104,7 +114,9 @@ public final class ArduinoUnoBoardChannels {
 			if(ArduinoUnoAnOutModule.isDACChannel(channel)) return ArduinoUnoDACQConfigurationProperties.REVISION_R4_WIFI.equals(revision);
 			return !pmc;
 		}
-		// Digital inputs/outputs, ADS1115 modules
+		// Digital inputs/outputs : pins of the Uno or inputs/outputs of the Portenta Machine Control
+		if(module instanceof ArduinoUnoDigInOutModule) return isPMCChannel(channel) ? pmc : !pmc;
+		// ADS1115 modules
 		return !pmc;
 	}
 	
@@ -126,6 +138,8 @@ public final class ArduinoUnoBoardChannels {
 		for (Module module : dacqConfiguration.getModules()) {
 			if(module instanceof ArduinoUnoAnOutModule && ArduinoUnoDACQConfigurationProperties.isPMC(revision)) 
 				modified = addPMCAnalogOutputs((ArduinoUnoAnOutModule)module) || modified;
+			if(module instanceof ArduinoUnoDigInOutModule && ArduinoUnoDACQConfigurationProperties.isPMC(revision)) 
+				modified = addPMCDigitalInputsOutputs((ArduinoUnoDigInOutModule)module) || modified;
 		}
 		boolean transferModified = false;
 		for (Module module : dacqConfiguration.getModules()) {
@@ -157,6 +171,33 @@ public final class ArduinoUnoBoardChannels {
 			channel.setProperty(ArduinoUnoChannelProperties.PMC, "true");
 		}
 		return true;
+	}
+	
+	/*
+	 * Digital inputs DI0 to DI7 and outputs DO0 to DO7 of the Portenta Machine Control added to the module if it has none.
+	 * Their direction is fixed (see ArduinoUnoChannelEditingSupport).
+	 */
+	private static boolean addPMCDigitalInputsOutputs(ArduinoUnoDigInOutModule module) {
+		for (Channel channel : module.getChannels()) if(isPMCChannel(channel)) return false;
+		for (int i = 0; i < PMC_DIGITAL_INPUTS; i++) addPMCDigitalChannel(module, PMC_DIGITAL_INPUT_NAME + i, i, ArduinoUnoDigInOutChannelProperties.INPUT);
+		for (int i = 0; i < PMC_DIGITAL_OUTPUTS; i++) addPMCDigitalChannel(module, PMC_DIGITAL_OUTPUT_NAME + i, i, ArduinoUnoDigInOutChannelProperties.OUTPUT);
+		return true;
+	}
+	
+	private static void addPMCDigitalChannel(ArduinoUnoDigInOutModule module, String name, int number, String inOut) {
+		Channel channel = module.createChannel();
+		channel.setProperty(ChannelProperties.NAME, name);
+		channel.setProperty(ChannelProperties.CHANNEL_NUMBER, String.valueOf(number));
+		channel.setProperty(ArduinoUnoDigInOutChannelProperties.IN_OUT, inOut);
+		channel.setProperty(ArduinoUnoChannelProperties.PMC, "true");
+	}
+	
+	/**
+	 * @return true if the channel is a digital input of the Portenta Machine Control (DI0 to DI7)
+	 */
+	public static boolean isPMCDigitalInput(Channel channel) {
+		return channel.getModule() instanceof ArduinoUnoDigInOutModule && isPMCChannel(channel) 
+				&& ArduinoUnoDigInOutChannelProperties.INPUT.equals(channel.getProperty(ArduinoUnoDigInOutChannelProperties.IN_OUT));
 	}
 	
 	/*

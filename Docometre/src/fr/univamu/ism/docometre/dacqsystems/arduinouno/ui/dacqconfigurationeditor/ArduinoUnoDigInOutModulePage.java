@@ -46,9 +46,12 @@ import org.eclipse.jface.viewers.ArrayContentProvider;
 import org.eclipse.jface.viewers.ILabelProviderListener;
 import org.eclipse.jface.viewers.ITableLabelProvider;
 import org.eclipse.jface.viewers.Viewer;
+import org.eclipse.jface.viewers.ViewerFilter;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.graphics.Image;
 import org.eclipse.swt.layout.GridData;
+import org.eclipse.ui.IEditorInput;
+import org.eclipse.ui.IEditorSite;
 import org.eclipse.ui.forms.IManagedForm;
 import org.eclipse.ui.forms.editor.FormEditor;
 import org.eclipse.ui.forms.widgets.FormText;
@@ -58,7 +61,9 @@ import fr.univamu.ism.docometre.dacqsystems.Channel;
 import fr.univamu.ism.docometre.dacqsystems.ChannelProperties;
 import fr.univamu.ism.docometre.dacqsystems.Module;
 import fr.univamu.ism.docometre.dacqsystems.Property;
+import fr.univamu.ism.docometre.dacqsystems.arduinouno.ArduinoUnoBoardChannels;
 import fr.univamu.ism.docometre.dacqsystems.arduinouno.ArduinoUnoChannelProperties;
+import fr.univamu.ism.docometre.dacqsystems.arduinouno.ArduinoUnoDACQConfigurationProperties;
 import fr.univamu.ism.docometre.dacqsystems.arduinouno.ArduinoUnoDigInOutChannelProperties;
 import fr.univamu.ism.docometre.dacqsystems.arduinouno.ArduinoUnoMessages;
 import fr.univamu.ism.docometre.dacqsystems.arduinouno.ArduinoUnoModulesList;
@@ -123,6 +128,13 @@ public class ArduinoUnoDigInOutModulePage extends ArduinoUnoModulePage {
 	public ArduinoUnoDigInOutModulePage(FormEditor editor, String id, String title, Module module) {
 		super(editor, id, title, module);
 		// TODO Auto-generated constructor stub
+	}
+
+	@Override
+	public void init(IEditorSite site, IEditorInput input) {
+		// Digital inputs/outputs of the Portenta Machine Control (before the observers of the channels are added)
+		ArduinoUnoBoardChannels.update(module.getDACQConfiguration());
+		super.init(site, input);
 	}
 
 	@Override
@@ -220,6 +232,13 @@ public class ArduinoUnoDigInOutModulePage extends ArduinoUnoModulePage {
 			}
 		});
 		configureSorter(new DIOComparator(), tableViewer.getTable().getColumn(1));
+		// Channels of the board only : pins D0 to D13 of the Uno, DI0 to DI7 and DO0 to DO7 of the Portenta Machine Control
+		tableViewer.addFilter(new ViewerFilter() {
+			@Override
+			public boolean select(Viewer viewer, Object parentElement, Object element) {
+				return ArduinoUnoBoardChannels.isAvailable((Channel)element);
+			}
+		});
 		tableViewer.setInput(module.getChannels());
 	}
 
@@ -232,6 +251,13 @@ public class ArduinoUnoDigInOutModulePage extends ArduinoUnoModulePage {
 	@Override
 	public void update(Property property, Object newValue, Object oldValue, AbstractElement element) {
 		super.update(property, newValue, oldValue, element);
+		// Channels of the new board (digital inputs/outputs of the Portenta Machine Control added)
+		if(property == ArduinoUnoDACQConfigurationProperties.REVISION && tableViewer != null && !tableViewer.getTable().isDisposed()) {
+			ArduinoUnoBoardChannels.update(dacqConfiguration);
+			for (Channel channel : module.getChannels()) channel.addObserver(this);
+			tableViewer.setInput(module.getChannels());
+			tableConfigurationSectionPart.markDirty();
+		}
 		if(property instanceof ArduinoUnoDigInOutChannelProperties) {
 			tableViewer.refresh();
 			tableConfigurationSectionPart.markDirty();

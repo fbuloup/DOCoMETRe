@@ -2168,8 +2168,9 @@ public class ArduinoUnoProcess extends Process {
 			}
 			for (Channel channel : ((Module)module).getChannels()) {
 				if(!Boolean.valueOf(channel.getProperty(ArduinoUnoChannelProperties.USED))) continue;
-				// Analog inputs AIN0 to AIN2 and outputs AO0 to AO3 : supported (see ArduinoUnoBoardChannels)
-				if(ArduinoUnoBoardChannels.isAvailable(channel)) continue;
+				// Analog inputs AIN0 to AIN2 and outputs AO0 to AO3 : supported (see ArduinoUnoBoardChannels). Digital inputs
+				// DI0 to DI7 and outputs DO0 to DO7 : not supported yet (code generation to come)
+				if(ArduinoUnoBoardChannels.isAvailable(channel) && !(module instanceof ArduinoUnoDigInOutModule)) continue;
 				errors.add(NLS.bind(ArduinoUnoMessages.PMC_InputsOutputsNotSupported, channel.getProperty(ChannelProperties.NAME), ArduinoUnoModulesList.getDescription((Module)module)));
 			}
 		}
