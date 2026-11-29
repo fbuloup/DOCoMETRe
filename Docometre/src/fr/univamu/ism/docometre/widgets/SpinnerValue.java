@@ -41,6 +41,8 @@
  ******************************************************************************/
 package fr.univamu.ism.docometre.widgets;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.text.DecimalFormat;
 import java.util.ArrayList;
 import java.util.Timer;
@@ -138,12 +140,9 @@ public class SpinnerValue extends Composite {
 		valueText.addMouseWheelListener(new MouseWheelListener() {
 			@Override
 			public void mouseScrolled(MouseEvent e) {
-				int n = Math.abs(e.count);
 				double dx = computeDX();
-				for (int i = 0; i < n; i++) {
-					if(e.count > 0) validateValueHandler(value + dx);
-					else validateValueHandler(value - dx);
-				}
+				if(e.count > 0) validateValueHandler(value + dx);
+				else validateValueHandler(value - dx);
 			}
 		});
 		decreaseButton = createArrow(false);
@@ -241,27 +240,38 @@ public class SpinnerValue extends Composite {
 		
 	}
 
+	/*
+	 * Step of the value : 1 on the digit just before the caret, 0 when there is no digit before the caret
+	 * (beginning of the text, minus sign, decimal separator)
+	 */
 	private double computeDX() {
-		// Get decimal position
 		String stringValue = valueText.getText();
+		// Decimal separator position
 		int decimalPosition = stringValue.indexOf(",");
 		if(decimalPosition == -1) decimalPosition = stringValue.indexOf(".");
-		int power = (decimalPosition - currentCaretPostion);
-		power = power>0?power-1:power;
-		int coeff = (decimalPosition == currentCaretPostion)?0:1;
-		coeff = (value < 0 && currentCaretPostion == 0)?0:coeff;
-		double dx = coeff * Math.pow(10, power);
-		return dx;
+		if(decimalPosition == -1) decimalPosition = stringValue.length();
+		// Digit just before the caret
+		int digitPosition = currentCaretPostion - 1;
+		if(digitPosition < 0 || digitPosition >= stringValue.length() || !Character.isDigit(stringValue.charAt(digitPosition))) return 0;
+		int power = digitPosition < decimalPosition ? decimalPosition - digitPosition - 1 : decimalPosition - digitPosition;
+		return Math.pow(10, power);
 	}
-
+	
 	private void validateValueHandler(double newValue) {
-		if(newValue <= maxValue && newValue >= minValue) {
-			if(newValue > 0 && value <= 0) currentCaretPostion = currentCaretPostion - 1;
-			if(newValue < 0 && value >= 0) currentCaretPostion = currentCaretPostion + 1;
-			currentCaretPostion = (currentCaretPostion < 0)? 0:currentCaretPostion;
-			value = newValue;
-		}
-		valueText.setText(decimalFormat.format(value));
+		// Position of the caret kept from the end of the text : same digit when the number of digits
+		// before the decimal separator or the sign changes (the number of decimals is fixed)
+		int caretFromEnd = valueText.getText().length() - currentCaretPostion;
+		// Value rounded to the displayed decimals : no accumulation of the rounding errors of the
+		// steps (0.1 is not exact in binary, 8.9 + 0.1 = 9.000000000000002 > 9, so 10 could not be reached)
+		newValue = BigDecimal.valueOf(newValue).setScale(decimalFormat.getMaximumFractionDigits(), RoundingMode.HALF_UP).doubleValue();
+		if(newValue <= maxValue && newValue >= minValue) value = newValue;
+		String text = decimalFormat.format(value);
+		valueText.setText(text);
+		currentCaretPostion = text.length() - caretFromEnd;
+		// Digit no longer present (tens of 10 -> 9) or caret before the first digit : caret after the first digit
+		int firstDigitPosition = value < 0 ? 1 : 0;
+		if(currentCaretPostion <= firstDigitPosition) currentCaretPostion = firstDigitPosition + 1;
+		if(currentCaretPostion > text.length()) currentCaretPostion = text.length();
 		valueText.setCaretOffset(currentCaretPostion);
 		valueText.getParent().getParent().layout();
 	}
