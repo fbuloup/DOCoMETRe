@@ -6,6 +6,10 @@
       provider-name="ISM">
 
    <description>
+-- 2026-11-29  
+ADDED :
+* Ant release target: checks, deploy and git tag
+FIXED : Nothing
 -- 2026-11-29
 ADDED :
 * Updates : only the plug-ins modified since the previous release
