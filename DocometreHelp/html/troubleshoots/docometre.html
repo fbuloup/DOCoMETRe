@@ -40,7 +40,10 @@ Without this argument, nothing is measured nor written : the acquisition is not 
 <ul>
   <li><b>End of the trial</b> : the time origin (t = 0) is the end of the process on the acquisition system.
   Then a summary of the real-time loop is written (number of iterations, duration of the last and of the longest iteration),
-  as well as the duration of the INIT section of the ADbasic process (if it is unknown, recompile the process).</li>
+  as well as the duration of the INIT section of the ADbasic process (if it is unknown, recompile the process).
+  With ADwin, a summary of the parts of the real-time loop of DOCoMETRe on the computer follows (<i>real-time loop parts</i>) : for each part
+  (process status, data loss counters, FIFO full tests, reading of the FIFOs, samples added to the files, diary, generation, transfer to the
+  charts, status line), the number of calls, the total, mean and maximum durations, and its share of the iterations.</li>
   <li><b>Steps between two trials</b> : for each step (channels files closed, end of the real-time loop job,
   post execution with diary and markers, trial validation and next trial with its dialogs, process preparation,
   real-time charts creation, boot of the system, process loading, channels files opening, parameters sent to the system,
@@ -49,10 +52,16 @@ Without this argument, nothing is measured nor written : the acquisition is not 
   and of the first data received (first CAN data and first other data).</li>
   <li><b>Arduino Uno specific measures</b> : the time origin (t = 0) is the end of the process signaled by the Arduino
   ('s' char received) or the stop requested by the user. Then the stop handshake with the Arduino ('s' chars and waits) and
-  the serial port closing are measured as steps. During the handshake, the delay of the 's' reply of the Arduino (stop requested
+  the serial port closing are measured as steps (with an Uno R3, <i>serial port kept open for the next trial</i> is written instead
+  of the closing when the port is kept open, see below). During the handshake, the delay of the 's' reply of the Arduino (stop requested
   by the user) and the delay of its restart ('w' char sent when it waits for the next start) are written. If the 'w' char is
   not received, the process has been compiled with a previous version : compile it again. Between two trials, the upload of the process (if needed), the serial port
   opening and the channels files opening are measured; the start is the 'r' char sent to the Arduino.
+  Opening the serial port of an Uno R3 resets the board, which then waits about 1.5 s in its bootloader before sending 'w'. To avoid this
+  wait at each trial, the serial port of an Uno R3 is kept open at the end of a trial when its end handshake succeeded, and reused by the
+  next trial when the device and the baud rate are the same : <i>serial port kept open since the previous trial (Arduino not restarted)</i>
+  is then written instead of the opening. The port is closed before an upload and at the end of the session. The Uno R4 (WiFi and
+  Minima) is not reset when its serial port is opened.
   With parameters, the sending of their values is measured as a step, and the delay of their acknowledgement by the Arduino is written
   (<i>Arduino parameters (number, bytes) acknowledged after ... ms</i>). With propagated parameters, the reception of their values at the end
   of the process is written (<i>Arduino propagated parameters (number) received and acknowledged in ... ms</i>) and the wait for the 's' reply
@@ -60,6 +69,20 @@ Without this argument, nothing is measured nor written : the acquisition is not 
   while waiting for its 's' reply), the restart is not requested again.
   As the real-time loop polls the serial port, only the iterations which read bytes are counted in its summary.
   There is no INIT section duration.</li>
+  <li><b>User interface thread during the trial</b> : the real time charts are drawn by the user interface thread, which can be
+  blocked by other tasks. During the trial :
+  <ul>
+    <li>a watchdog task is run every 20 ms by the user interface thread. When it runs more than 80 ms late, the thread was blocked
+    (by the charts or by any other task) and the message <i>user interface thread blocked about ... ms (until t = ... s of the trial)</i>
+    is written;</li>
+    <li>a task of the charts (points added to the curves, OpenGL frames) longer than 30 ms is written
+    (<i>user interface thread : ... lasted ... ms</i>), as well as an interval of more than 200 ms without points added to the charts
+    (<i>charts : no points added for ... ms</i>);</li>
+    <li>at the end of the trial, a summary gives the number of blocks of more than 80 ms, the longest delay of the watchdog, the longest
+    interval without points added to the charts, and the number of calls, total, mean and maximum durations of the tasks of the charts.</li>
+  </ul>
+  The time of each message is given from the start of the trial : a brief freeze of the real time charts can then be related to what
+  DOCoMETRe was doing at that time.</li>
   <li><b>Process stop</b> : the duration of the first call to stop the process. A call longer than 100 ms is reported as a
   <b>TIME OUT</b> : the process is then cleared, the system is booted again and the process will be loaded again at next start,
   which makes the start of the next trial longer.</li>

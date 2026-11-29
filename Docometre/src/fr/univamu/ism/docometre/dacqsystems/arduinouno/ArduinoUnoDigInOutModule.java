@@ -64,7 +64,8 @@ public class ArduinoUnoDigInOutModule extends Module {
 	public String getCodeSegment(Object segment) throws Exception {
 		
 		String arduinoUnoRelease = getDACQConfiguration().getProperty(ArduinoUnoDACQConfigurationProperties.REVISION);
-		boolean isRelease4Wifi = ArduinoUnoDACQConfigurationProperties.REVISION_R4_WIFI.equals(arduinoUnoRelease);
+		// Uno R4 WiFi, Uno R4 Minima and Portenta Machine Control : messages sent by loop()
+		boolean isARM = ArduinoUnoDACQConfigurationProperties.isARM(arduinoUnoRelease);
 		boolean isRelease3 = ArduinoUnoDACQConfigurationProperties.REVISION_R3.equals(arduinoUnoRelease);
 		
 		String code = "";
@@ -127,7 +128,7 @@ public class ArduinoUnoDigInOutModule extends Module {
 							code = code + "\t\t\t\tsprintf(serialMessage, \"%d:%d\", " + transferNumber + ", " + name + ");\n";
 							code = code + "\t\t\t\tSerial.println(serialMessage);\n";
 						}
-						if(isRelease4Wifi) {
+						if(isARM) {
 							code = code + "\t\t\t\tsprintf(serialMessage, \"%d:%d\", " + transferNumber + ", " + name + ");\n";
 							code = code + "\t\t\t\tglobalSerialMessage += serialMessage;\n";
 							code = code + "\t\t\t\tglobalSerialMessage += \"\\n\";\n";
@@ -151,7 +152,7 @@ public class ArduinoUnoDigInOutModule extends Module {
 							code = code + "\t\t\t\tsprintf(serialMessage, \"%d:%d\", " + transferNumber + ", " + name + ");\n";
 							code = code + "\t\t\t\tSerial.println(serialMessage);\n";
 						}
-						if(isRelease4Wifi) {
+						if(isARM) {
 							code = code + "\t\t\t\tsprintf(serialMessage, \"%d:%d\", " + transferNumber + ", " + name + ");\n";
 							code = code + "\t\t\t\tglobalSerialMessage += serialMessage;\n";
 							code = code + "\t\t\t\tglobalSerialMessage += \"\\n\";\n";
@@ -206,8 +207,9 @@ public class ArduinoUnoDigInOutModule extends Module {
 
 	@Override
 	public Object clone() throws CloneNotSupportedException {
-		// TODO Auto-generated method stub
-		return null;
+		Module newModule = ArduinoUnoDigInOutModuleProperties.cloneModule(this);
+		addClonedChannels(newModule);
+		return newModule;
 	}
 
 	@Override

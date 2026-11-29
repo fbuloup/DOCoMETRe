@@ -38,7 +38,8 @@ float period = ...; // Period (s.) of the digital square wave
 float dutyCycle = ...; // Time, as a percentage of the period, spent in the high state during the period
 </pre>
 <p>The integer number of periods that have elapsed since the beginning is calculated using the predefined variable <i>time</i> which 
-represents the time in the real time loop. With DOCoMETRe, this time variable is automatically managed. Time value is then compared 
+represents the time in the real time loop. With DOCoMETRe, this time variable is automatically managed (it can be named <i>time</i> or
+<i>rtTime</i>, with all the systems and boards, see <a href="../designperspective/dacqprocess.html">DACQ Process</a>). Time value is then compared 
 to the desired cyclic ratio to properly set output value level. Similarly, output variable will be managed for you in DOCoMETRe as you will select
 output defined in data acquisition configuration file.</p>
 <pre>
@@ -53,7 +54,9 @@ if(time - ((int)(time/period))*period < dutyCycle) {
 		generator. As mentioned previously, <i>time</i> variable will be
 		managed for you with DOCoMETRe and you wont have to declare it, simply
 		use it. But for the purpose of this function test, you have to manage
-		it. It is the same case for <i>output</i> variable : in this function
+		it (with an Uno R4, rename it, for example <i>rtTime</i>, in this
+		test code: <i>time</i> is already a function of the C library of the
+		R4). It is the same case for <i>output</i> variable : in this function
 		test code, you have to declare it and generate its associate output, e.g. at
 		pin 3, but you wont have to do so with DOCoMETRe.
 	</p>

@@ -15,9 +15,10 @@ DESCRIPTION_PL = Akwizycja bieżącej wartości wejścia analogowego w trybie as
 # Take care of the fact that each key must be upper case !
 FUNCTION_CODE = // First read discarded : memory effect of the sample-and-hold\n\
 analogRead(channelNumber);\n\
-channelName = analogRead(channelNumber);
+channelName = physicalValue;
 # Portenta Machine Control : FUNCTION_CODE_PMC (and optionally DECLARATION_PMC...), when defined, replaces FUNCTION_CODE :
-# its inputs are read with the Arduino_PortentaMachineControl library.
+# its inputs are read with the Arduino_PortentaMachineControl library (physicalValue : calibration of
+# MachineControl_AnalogIn.read(channelNumber), see AnalogInputFunction).
 FUNCTION_CODE_PMC = // First read discarded : memory effect of the sample-and-hold\n\
 MachineControl_AnalogIn.read(channelNumber);\n\
-channelName = MachineControl_AnalogIn.read(channelNumber);
+channelName = physicalValue;

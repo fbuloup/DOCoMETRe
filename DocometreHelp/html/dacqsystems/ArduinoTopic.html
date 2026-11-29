@@ -15,9 +15,11 @@
 
 	<p>DOCoMETRe can use an Arduino board as a low cost real time system.
 		The supported boards are the <a href="ArduinoUnoTopic.html">Arduino
-		Uno R3 and Arduino Uno R4 WiFi</a>, which can be extended with up to
-		four <a href="ads1115.html">ADS1115</a> 16 bits analog to digital
-		converters. Other Arduino boards (Uno R4 Minima, Due, Mega, Portenta,
+		Uno R3, Arduino Uno R4 WiFi and Arduino Uno R4 Minima</a>, which can be
+		extended with up to four <a href="ads1115.html">ADS1115</a> 16 bits
+		analog to digital converters. In DOCoMETRe, the system is named
+		<b>Arduino</b> and the board is chosen in the <b>Board</b> field of the
+		DACQ configuration. Other Arduino boards (Due, Mega, Portenta,
 		Teensy...) are <b>not supported</b>: see
 		<a href="plannedsystems.html">Planned systems</a>.</p>
 
@@ -58,8 +60,8 @@
 		</tr>
 		<tr>
 			<td><b>arduino-cli</b> (recommended)</td>
-			<td>Uno R3 and Uno R4 WiFi</td>
-			<td>Required for the Uno R4 WiFi. Check <b>Use command line tool</b>
+			<td>Uno R3, Uno R4 WiFi and Uno R4 Minima</td>
+			<td>Required for the Uno R4 WiFi and the Uno R4 Minima. Check <b>Use command line tool</b>
 				in the DACQ configuration and give the path of the
 				<code>arduino-cli</code> executable.</td>
 		</tr>
@@ -84,7 +86,8 @@ arduino-cli core install arduino:avr
 arduino-cli core install arduino:renesas_uno
 </pre>
 			(<code>arduino:avr</code> for the Uno R3,
-			<code>arduino:renesas_uno</code> for the Uno R4 WiFi);</li>
+			<code>arduino:renesas_uno</code> for the Uno R4 WiFi and the Uno R4
+			Minima);</li>
 		<li>if you use ADS1115 modules, install the ADS1X15 library (see
 			<a href="ads1115.html#install">ADS1115 Module</a>).</li>
 	</ol>
@@ -117,9 +120,10 @@ arduino-cli core install arduino:renesas_uno
 		<a href="../designperspective/dacqconfiguration.html#generalarduino">DACQ
 		Configuration</a>. In particular:</p>
 	<ul>
-		<li><b>Revision</b>: <code>R3</code> or <code>R4_WIFI</code>, see
-			<a href="ArduinoUnoTopic.html">Arduino Uno R3 and R4 WiFi</a>;</li>
-		<li><b>Arduino Uno Libraries path</b>: folder of the DOCoMETRe Arduino
+		<li><b>Board</b>: Uno R3, Uno R4 WiFi or Uno R4 Minima, see
+			<a href="ArduinoUnoTopic.html">Arduino Uno R3, R4 WiFi and R4
+			Minima</a>;</li>
+		<li><b>Arduino Libraries path</b>: folder of the DOCoMETRe Arduino
 			functions, shipped with DOCoMETRe. A warning is displayed when it
 			points to an older version of these functions;</li>
 		<li><b>Arduino SDK user libraries path</b>: folder of additional
@@ -130,7 +134,7 @@ arduino-cli core install arduino:renesas_uno
 		<li><b>Global Frequency</b>: frequency of the real time loop (default
 			100Hz).</li>
 	</ul>
-	<p>The preferences page <b>Default Arduino Uno System</b> also contains
+	<p>The preferences page <b>Default Arduino System</b> also contains
 		the <b>Delay time after serial print</b>, a delay added after each
 		line sent to the computer. Increase it if samples are lost or
 		corrupted on the serial link.</p>
@@ -146,14 +150,14 @@ arduino-cli core install arduino:renesas_uno
 			real time loop. The workload displayed during a trial must stay
 			well below 100%;</li>
 		<li>the Uno R3 has no floating point unit: floating point computations
-			are slow, and the calibration values are not applied during
-			acquisition (the calibration and monitoring dialog can still be used
-			to check the wiring and compute them). The time base of the R3
+			are slow (emulated), including the computation of the physical
+			values of the analog inputs from their raw values (the R4 has a
+			single precision floating point unit). The time base of the R3
 			is a ceramic resonator, less stable than a crystal: see
 			<a href="../troubleshoots/timingConsideration.html">Timing
 			consideration</a>;</li>
 		<li>the analog outputs are PWM outputs, except the 12 bits DAC output
-			of the Uno R4 WiFi (see
+			of the Uno R4 WiFi and of the Uno R4 Minima (see
 			<a href="ArduinoUnoTopic.html#analogoutputs">Analog outputs in
 			processes</a>), and some functions of the
 			processes are only available for ADwin (stimulus, filters, serial

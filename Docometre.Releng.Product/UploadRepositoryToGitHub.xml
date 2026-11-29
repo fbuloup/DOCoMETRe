@@ -1,4 +1,4 @@
-<project name="Deploy Docometre App" default="deploy" basedir=".">
+<project name="Deploy Docometre App" default="release" basedir=".">
 	<!-- Properties -->
 	<property name="github.owner" value="fbuloup"/>
 	<property name="github.repo" value="docometre-release"/>
@@ -149,6 +149,87 @@
 	<target name="D1_Delete-gh-pages-temp">
 		<!-- Nettoie le dossier temporaire -->
 		<delete dir="gh-pages-temp" verbose="true"/>
+	</target>
+	
+	<!-- ===== Release : checks, deploy, tag (Tycho build done in Eclipse before) ===== -->
+	<property name="repository.dir" location=".."/>
+
+	<target name="R1_check-release">
+		<!-- No modified or untracked file : the build corresponds to the last commit -->
+		<exec executable="git" dir="${repository.dir}" outputproperty="git.status" failonerror="true">
+			<arg line="status --porcelain"/>
+		</exec>
+		<fail message="Uncommitted changes :${line.separator}${git.status}">
+			<condition><not><equals arg1="${git.status}" arg2=""/></not></condition>
+		</fail>
+		<!-- Last commit : release commit (double hyphen, YYYY-MM-DD, " - Release", optional " N" for the Nth release of the day) -->
+		<exec executable="git" dir="${repository.dir}" outputproperty="release.subject" failonerror="true">
+			<arg line="log -1 --format=%s"/>
+		</exec>
+		<fail message="Last commit is not a release commit : ${release.subject}">
+			<condition><not><matches string="${release.subject}" pattern="^-- \d{4}-\d{2}-\d{2} - Release( \d+)?$"/></not></condition>
+		</fail>
+		<!-- Tag : release-YYYY-MM-DD, or release-YYYY-MM-DD-N for "Release N" -->
+		<loadresource property="release.git.tag">
+			<propertyresource name="release.subject"/>
+			<filterchain><tokenfilter>
+				<replaceregex pattern="^-- (\d{4}-\d{2}-\d{2}) - Release$" replace="release-\1"/>
+				<replaceregex pattern="^-- (\d{4}-\d{2}-\d{2}) - Release (\d+)$" replace="release-\1-\2"/>
+			</tokenfilter></filterchain>
+		</loadresource>
+		<!-- Name of the release : tag without "release-" (YYYY-MM-DD or YYYY-MM-DD-N) -->
+		<loadresource property="release.name">
+			<propertyresource name="release.git.tag"/>
+			<filterchain><tokenfilter><replaceregex pattern="^release-" replace=""/></tokenfilter></filterchain>
+		</loadresource>
+		<!-- Release commit pushed : same commit locally and on GitHub -->
+		<exec executable="git" dir="${repository.dir}" failonerror="true">
+			<arg line="fetch origin"/>
+		</exec>
+		<exec executable="git" dir="${repository.dir}" outputproperty="head.commit" failonerror="true">
+			<arg line="rev-parse HEAD"/>
+		</exec>
+		<exec executable="git" dir="${repository.dir}" outputproperty="upstream.commit" failonerror="true">
+			<arg line="rev-parse @{u}"/>
+		</exec>
+		<fail message="Release commit not pushed (or local branch behind origin)">
+			<condition><not><equals arg1="${head.commit}" arg2="${upstream.commit}"/></not></condition>
+		</fail>
+		<!-- Tag not used yet, locally or on GitHub -->
+		<exec executable="git" dir="${repository.dir}" outputproperty="existing.tag" failonerror="true">
+			<arg line="ls-remote --tags origin ${release.git.tag}"/>
+		</exec>
+		<exec executable="git" dir="${repository.dir}" outputproperty="existing.local.tag" failonerror="true">
+			<arg line="tag -l ${release.git.tag}"/>
+		</exec>
+		<fail message="Tag ${release.git.tag} already exists">
+			<condition><or>
+				<not><equals arg1="${existing.tag}" arg2=""/></not>
+				<not><equals arg1="${existing.local.tag}" arg2=""/></not>
+			</or></condition>
+		</fail>
+		<!-- Build done : p2 repository present -->
+		<fail message="No p2 repository in ${p2.dir} : build the product in Eclipse first">
+			<condition><not><available file="${p2.dir}/content.jar"/></not></condition>
+		</fail>
+		<echo>Release ${release.name} : tag ${release.git.tag}</echo>
+	</target>
+	<target name="R3_tag">
+		<exec executable="git" dir="${repository.dir}" failonerror="true">
+			<arg value="tag"/>
+			<arg value="-a"/>
+			<arg value="${release.git.tag}"/>
+			<arg value="-m"/>
+			<arg value="Release ${release.name}"/>
+		</exec>
+		<exec executable="git" dir="${repository.dir}" failonerror="true">
+			<arg value="push"/>
+			<arg value="origin"/>
+			<arg value="${release.git.tag}"/>
+		</exec>
+	</target>
+	<target name="release" depends="R1_check-release, deploy, R3_tag">
+		<echo>Release ${release.name} deployed and tagged (${release.git.tag})</echo>
 	</target>
 
 	<!-- Cible principale -->

@@ -151,8 +151,6 @@ public class ArduinoUnoCalibrationTask extends CalibrationTimerTask {
 			List<String> commands = ArduinoUnoCalibrationProtocol.getConfigurationCommands(hasAnalogInput() ? analogReference : null, modules, inputs, digitalOutputs, analogOutputs);
 			commands.add(ArduinoUnoCalibrationProtocol.START);
 			for (String command : commands) sendCommand(command);
-			if(Double.isNaN(ArduinoUnoCalibrationProtocol.getReferenceVoltage(analogReference, board)) && hasAnalogInput())
-				Activator.logWarningMessage(NLS.bind(ArduinoUnoMessages.Calibration_ExternalReference, getAnalogMaximum()));
 		} catch (Exception e) {
 			closePort();
 			throw e;
@@ -197,16 +195,14 @@ public class ArduinoUnoCalibrationTask extends CalibrationTimerTask {
 	 * Board of the revision of the DACQ configuration
 	 */
 	private String getExpectedBoard() {
-		return ArduinoUnoDACQConfigurationProperties.REVISION_R4_WIFI.equals(dacqConfiguration.getProperty(ArduinoUnoDACQConfigurationProperties.REVISION)) ? ArduinoUnoCalibrationProtocol.BOARD_R4 : ArduinoUnoCalibrationProtocol.BOARD_R3;
+		if(ArduinoUnoDACQConfigurationProperties.REVISION_R4_WIFI.equals(dacqConfiguration.getProperty(ArduinoUnoDACQConfigurationProperties.REVISION))) return ArduinoUnoCalibrationProtocol.BOARD_R4;
+		else if(ArduinoUnoDACQConfigurationProperties.REVISION_R4_MINIMA.equals(dacqConfiguration.getProperty(ArduinoUnoDACQConfigurationProperties.REVISION))) return ArduinoUnoCalibrationProtocol.BOARD_R4;
+		else return ArduinoUnoCalibrationProtocol.BOARD_R3;
 	}
 	
 	private boolean hasAnalogInput() {
 		for (Input input : inputs) if(input.getType() == InputType.ANALOG) return true;
 		return false;
-	}
-	
-	private int getAnalogMaximum() {
-		return ArduinoUnoCalibrationProtocol.BOARD_R4.equals(board) ? 16383 : 1023;
 	}
 	
 	/*
@@ -264,11 +260,12 @@ public class ArduinoUnoCalibrationTask extends CalibrationTimerTask {
 	private void upload(String expectedBoard) throws Exception {
 		boolean useCLI = "true".equals(dacqConfiguration.getProperty(ArduinoUnoDACQConfigurationProperties.USE_ARDUINOCLI));
 		if(ArduinoUnoCalibrationProtocol.BOARD_R4.equals(expectedBoard) && !useCLI) throw new Exception(ArduinoUnoMessages.Calibration_R4RequiresArduinoCLI);
-		File firmwareFile = ArduinoUnoCalibration.getFirmwareFile(expectedBoard);
+		File firmwareFile = ArduinoUnoCalibration.getFirmwareFile(dacqConfiguration);
 		String command = ArduinoUnoUploadDelegate.getUploadCommand(dacqConfiguration, devicePath, firmwareFile.getAbsolutePath());
 		String scriptPath = ArduinoUnoUploadDelegate.createUploadScript(ArduinoUnoCalibration.getWorkingFolder(), command);
 		String errorOutput = ArduinoUnoUploadDelegate.runUploadScript(scriptPath);
 		ArduinoUnoProcess.forceUpload = true;
+		ArduinoUnoProcess.previousINOHexFilePath = firmwareFile.getAbsolutePath();
 		if(!errorOutput.isEmpty()) Activator.logInfoMessage(errorOutput, ArduinoUnoCalibrationTask.class);
 		if(ArduinoUnoUploadDelegate.hasFailed(errorOutput)) throw new Exception(NLS.bind(ArduinoUnoMessages.Calibration_UploadFailed, errorOutput));
 	}
@@ -334,14 +331,11 @@ public class ArduinoUnoCalibrationTask extends CalibrationTimerTask {
 	}
 	
 	/*
-	 * Value displayed for an input : volts for analog inputs (raw value when the voltage of the reference is not known), 0 or 1 for digital inputs
+	 * Value displayed for an input : raw value of the converter for analog inputs (the calibration is made from the raw
+	 * values, as in the acquisition processes : 0 .. 1023 on R3, 0 .. 16383 on R4, signed value of the ADS1115), 0 or 1
+	 * for digital inputs
 	 */
 	private double getValue(Input input, long raw) {
-		if(input.getType() == InputType.ADS1115) return ArduinoUnoCalibrationProtocol.getADS1115Voltage(raw, input.getGain());
-		if(input.getType() == InputType.ANALOG) {
-			double voltage = ArduinoUnoCalibrationProtocol.getAnalogVoltage(raw, analogReference, board);
-			return Double.isNaN(voltage) ? raw : voltage;
-		}
 		return raw;
 	}
 

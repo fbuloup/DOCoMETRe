@@ -59,6 +59,7 @@ public class ArduinoUnoBoardChannelsTest {
 	
 	private static final String R3 = ArduinoUnoDACQConfigurationProperties.REVISION_R3;
 	private static final String R4 = ArduinoUnoDACQConfigurationProperties.REVISION_R4_WIFI;
+	private static final String R4_MINIMA = ArduinoUnoDACQConfigurationProperties.REVISION_R4_MINIMA;
 	private static final String PMC = ArduinoUnoDACQConfigurationProperties.REVISION_PMC;
 	
 	private static Channel channel(Module module, String channelNumber, boolean pmc) {
@@ -87,12 +88,15 @@ public class ArduinoUnoBoardChannelsTest {
 		Channel ao = channel(module, "3", true);
 		assertTrue(ArduinoUnoBoardChannels.isAvailable(pwm, R3));
 		assertTrue(ArduinoUnoBoardChannels.isAvailable(pwm, R4));
+		assertTrue(ArduinoUnoBoardChannels.isAvailable(pwm, R4_MINIMA));
 		assertFalse(ArduinoUnoBoardChannels.isAvailable(pwm, PMC));
 		assertFalse(ArduinoUnoBoardChannels.isAvailable(dac, R3));
 		assertTrue(ArduinoUnoBoardChannels.isAvailable(dac, R4));
+		assertTrue(ArduinoUnoBoardChannels.isAvailable(dac, R4_MINIMA));
 		assertFalse(ArduinoUnoBoardChannels.isAvailable(dac, PMC));
 		assertFalse(ArduinoUnoBoardChannels.isAvailable(ao, R3));
 		assertFalse(ArduinoUnoBoardChannels.isAvailable(ao, R4));
+		assertFalse(ArduinoUnoBoardChannels.isAvailable(ao, R4_MINIMA));
 		assertTrue(ArduinoUnoBoardChannels.isAvailable(ao, PMC));
 		assertTrue(ArduinoUnoBoardChannels.isPMCChannel(ao));
 		assertFalse(ArduinoUnoBoardChannels.isPMCChannel(pwm));

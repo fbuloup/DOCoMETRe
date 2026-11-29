@@ -65,7 +65,7 @@ public final class ArduinoUnoChannelProperties extends Property {
 		ChannelProperties.cloneChannel(channel, newChannel);
 		newChannel.setProperty(USED, new String(channel.getProperty(USED)));
 		newChannel.setProperty(PMC, "true".equals(channel.getProperty(PMC)) ? "true" : "false");
-		return channel;
+		return newChannel;
 	}
 	
 	

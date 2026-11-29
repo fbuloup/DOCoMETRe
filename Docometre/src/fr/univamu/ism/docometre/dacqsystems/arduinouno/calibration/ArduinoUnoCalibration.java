@@ -57,10 +57,13 @@ import org.osgi.framework.Bundle;
 
 import fr.univamu.ism.docometre.Activator;
 import fr.univamu.ism.docometre.ObjectsController;
+import fr.univamu.ism.docometre.calibration.RawCalibration;
 import fr.univamu.ism.docometre.dacqsystems.Channel;
 import fr.univamu.ism.docometre.dacqsystems.ChannelProperties;
+import fr.univamu.ism.docometre.dacqsystems.DACQConfiguration;
 import fr.univamu.ism.docometre.dacqsystems.Property;
 import fr.univamu.ism.docometre.dacqsystems.arduinouno.ArduinoUnoAnInChannelProperties;
+import fr.univamu.ism.docometre.dacqsystems.arduinouno.ArduinoUnoDACQConfigurationProperties;
 import fr.univamu.ism.docometre.dacqsystems.arduinouno.ArduinoUnoMessages;
 import fr.univamu.ism.docometre.widgets.CalibrationHeader;
 import fr.univamu.ism.docometre.widgets.CalibrationListener;
@@ -93,6 +96,12 @@ public final class ArduinoUnoCalibration {
 		calibrationHeader.addAMinListener(new ChannelCalibrationListener(channel, ArduinoUnoAnInChannelProperties.AMPLITUDE_MIN));
 		calibrationHeader.addUMaxListener(new ChannelCalibrationListener(channel, ArduinoUnoAnInChannelProperties.UNIT_MAX));
 		calibrationHeader.addUMinListener(new ChannelCalibrationListener(channel, ArduinoUnoAnInChannelProperties.UNIT_MIN));
+		// Reset to the default calibration of the hardware (see ArduinoUnoAnInChannelProperties#getDefaultRange)
+		calibrationHeader.setDefaultCalibrationSupplier(() -> {
+			if(!ArduinoUnoAnInChannelProperties.CALIBRATION.applyDefault(channel)) return null;
+			ObjectsController.serialize(channel.getModule().getDACQConfiguration());
+			return ArduinoUnoAnInChannelProperties.CALIBRATION.getCalibration(channel);
+		});
 		return calibrationHeader;
 	}
 	
@@ -111,7 +120,7 @@ public final class ArduinoUnoCalibration {
 		
 		@Override
 		public void push(double value) {
-			channel.setProperty(property, Double.toString(value));
+			channel.setProperty(property, RawCalibration.format(value));
 			ObjectsController.serialize(channel.getModule().getDACQConfiguration());
 		}
 		
@@ -124,12 +133,17 @@ public final class ArduinoUnoCalibration {
 		
 	}
 	
+	/**
+	 * @param y raw value of the converter (see ArduinoUnoCalibrationTask)
+	 * @return the physical value, NaN if the calibration of the input is not valid
+	 */
 	public static double computeCalibration(double y, Channel channel) {
-		double uMax = Double.parseDouble(channel.getProperty(ArduinoUnoAnInChannelProperties.UNIT_MAX));
-		double uMin = Double.parseDouble(channel.getProperty(ArduinoUnoAnInChannelProperties.UNIT_MIN));
-		double ampMax = Double.parseDouble(channel.getProperty(ArduinoUnoAnInChannelProperties.AMPLITUDE_MAX));
-		double ampMin = Double.parseDouble(channel.getProperty(ArduinoUnoAnInChannelProperties.AMPLITUDE_MIN));
-		return (uMax - uMin)/(ampMax - ampMin)*(y - ampMin) + uMin;
+		double[] calibration = ArduinoUnoAnInChannelProperties.CALIBRATION.getCalibration(channel);
+		try {
+			return RawCalibration.compute(y, calibration[0], calibration[1], calibration[2], calibration[3]);
+		} catch (IllegalArgumentException e) {
+			return Double.NaN;
+		}
 	}
 	
 	static void setLastValue(Channel channel, double value) {
@@ -141,12 +155,18 @@ public final class ArduinoUnoCalibration {
 	}
 	
 	/**
-	 * @param board ArduinoUnoCalibrationProtocol.BOARD_R3 or BOARD_R4
+	 * @param dacqConfiguration the DACQ configuration : the firmware of its revision (Uno R3 when not specified)
 	 * @return a copy of the calibration firmware of this board in the state folder of DOCoMETRe (path without
 	 * the folders of the installation, which can contain spaces)
 	 */
-	static File getFirmwareFile(String board) throws IOException {
-		String fileName = ArduinoUnoCalibrationProtocol.BOARD_R4.equals(board) ? "ArduinoUnoCalibration_R4WiFi.bin" : "ArduinoUnoCalibration_R3.hex";
+	static File getFirmwareFile(DACQConfiguration dacqConfiguration) throws IOException {
+		String arduinoUnoRelease = dacqConfiguration.getProperty(ArduinoUnoDACQConfigurationProperties.REVISION);
+		boolean isRelease4Wifi = ArduinoUnoDACQConfigurationProperties.REVISION_R4_WIFI.equals(arduinoUnoRelease);
+		boolean isRelease4Minima = ArduinoUnoDACQConfigurationProperties.REVISION_R4_MINIMA.equals(arduinoUnoRelease);
+		String fileName = null;
+		if(isRelease4Wifi) fileName = "ArduinoUnoCalibration_R4WiFi.bin";
+		else if(isRelease4Minima) fileName = "ArduinoUnoCalibration_R4Minima.bin";
+		else fileName = "ArduinoUnoCalibration_R3.hex";
 		Bundle librariesBundle = Platform.getBundle("Libraries");
 		URL url = librariesBundle == null ? null : librariesBundle.getEntry(FIRMWARE_FOLDER + fileName);
 		if(url == null) throw new IOException(NLS.bind(ArduinoUnoMessages.Calibration_FirmwareNotFound, FIRMWARE_FOLDER + fileName));

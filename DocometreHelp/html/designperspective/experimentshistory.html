@@ -112,8 +112,15 @@
 		number of their last snapshot and, if any, the number of unsaved
 		changes, for example <code>MyExperiment [No.5, 3 change(s)]</code>.
 		A <code>&gt;</code> prefix marks the experiment, the folders and the
-		files that changed since the last snapshot. These indicators are
-		updated about one second after each change.</p>
+		files that changed since the last snapshot. These indicators, and the
+		Snapshots view if it is open, are updated about one second after each
+		change.</p>
+	<p>While trials are running, they are <b>not updated</b>: the files
+		written at the end of each trial (data, diary, markers) would
+		otherwise make DOCoMETRe read the history and update the Experiments
+		view during the next trial, which would briefly freeze the real time
+		charts. The indicators and the Snapshots view are updated once the
+		trials are over.</p>
 
 	<h2><a name="create">Creating a snapshot</a></h2>
 

@@ -49,12 +49,19 @@ import org.eclipse.core.resources.IProject;
 import org.eclipse.core.resources.IResource;
 import org.eclipse.core.resources.ResourcesPlugin;
 
+import fr.univamu.ism.docometre.dacqsystems.DACQConfiguration;
+
 public class GetResourceLabelDelegate {
 	
 	public static String getLabel(IResource resource) {
 		if(resource instanceof IProject && !((IProject) resource).isOpen()) return null;
 		if(ResourceType.isDACQConfiguration(resource)) {
 			String suffix = Activator.getSystemLabel(ResourceProperties.getSystemPersistentProperty(resource));
+			// Hardware (Gold II, Uno R4 WiFi...) : saved with the configuration, or of the configuration already loaded
+			String hardware = ResourceProperties.getHardwarePersistentProperty(resource);
+			if(hardware == null && ResourceProperties.getObjectSessionProperty(resource) instanceof DACQConfiguration) 
+				hardware = ((DACQConfiguration)ResourceProperties.getObjectSessionProperty(resource)).getHardwareLabel();
+			if(hardware != null) suffix = suffix + " - " + hardware;
 			suffix = " [" + suffix + "]";
 			return resource.getName().replaceAll(Activator.daqFileExtension + "$", "") + suffix;
 		}

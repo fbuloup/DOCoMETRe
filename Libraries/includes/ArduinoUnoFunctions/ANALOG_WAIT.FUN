@@ -27,10 +27,11 @@ do {\n\
 		globalSerialMessage.send();\n\
 		aWaitTime_HashCode = millis();\n\
 	}\n\
-} while(analogRead(channelNumber) comparator channelValue);
+} while(physicalValue comparator channelValue);
 
 # Portenta Machine Control : FUNCTION_CODE_PMC (and optionally DECLARATION_PMC...), when defined, replaces FUNCTION_CODE :
-# its inputs are read with the Arduino_PortentaMachineControl library.
+# its inputs are read with the Arduino_PortentaMachineControl library (physicalValue : calibration of
+# MachineControl_AnalogIn.read(channelNumber), see AnalogWaitFunction).
 FUNCTION_CODE_PMC = aWaitTime_HashCode = 0;\n\
 // First read discarded : memory effect of the sample-and-hold\n\
 MachineControl_AnalogIn.read(channelNumber);\n\
@@ -42,4 +43,4 @@ do {\n\
 		globalSerialMessage.send();\n\
 		aWaitTime_HashCode = millis();\n\
 	}\n\
-} while(MachineControl_AnalogIn.read(channelNumber) comparator channelValue);
+} while(physicalValue comparator channelValue);

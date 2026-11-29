@@ -222,7 +222,7 @@ public class ArduinoUnoAnOutModulePage extends ArduinoUnoModulePage {
 			}
 		});
 		configureSorter(new AnalogOutputsComparator(), tableViewer.getTable().getColumn(1));
-		// Channels of the board only : DAC for R4 WiFi only, AO0 to AO3 for the Portenta Machine Control only
+		// Channels of the board only : DAC for R4 WiFi and R4 Minima only, AO0 to AO3 for the Portenta Machine Control only
 		tableViewer.addFilter(new ViewerFilter() {
 			@Override
 			public boolean select(Viewer viewer, Object parentElement, Object element) {

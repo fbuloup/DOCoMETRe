@@ -803,18 +803,28 @@ public final class DocometreMessages extends NLS {
 	
 	/* Calibration monitoring */
 	public static String ShowCalibratedValues;
+	public static String CalibratedValues;
+	public static String ShowHideGraph;
 	public static String AmpMinTooltip;
 	public static String AmpMaxTooltip;
 	public static String UnitMinTooltip;
 	public static String UnitMaxTooltip;
 	public static String CaptureValueMin;
 	public static String CaptureValueMax;
+	public static String ResetCalibrationTooltip;
+	public static String ResetCalibrationDialogTitle;
+	public static String ResetCalibrationDialogQuestion;
+	public static String ResetCalibrationImpossible;
+	public static String ResetCalibrationOperationLabel;
 	public static String CalibrationMonitoringDialogShellTitle;
 	public static String CalibrationMonitoringDialogTitle;
 	public static String CalibrationMonitoringDialogMessage;
 	public static String Inputs;
 	public static String Outputs;
 	public static String CalibrationHasBeenModified;
+	public static String StartMonitoring;
+	public static String StopMonitoring;
+	public static String AreYouSureStopMonitoring;
 	
 	// DACQ configuration editor undo/redo modify operation label
 	public static String ErrorFileFolderNotExists;
@@ -972,6 +982,9 @@ public final class DocometreMessages extends NLS {
 	public static String ChooseProcess;
 	public static String AssociatingProcess;
 	public static String BadPacketTrialsSize;
+	public static String OrganizeSessionWizardPage_TrialsOutOfRange;
+	public static String OrganizeSessionWizardPage_TrialsNotAssociated;
+	public static String OrganizeSessionWizardPage_TrialNotFound;
 	
 	public static String SelectExperimentDialogMessage;
 	public static String SelectExperimentDialogTitle;

@@ -51,7 +51,7 @@ import fr.univamu.ism.docometre.dacqsystems.Module;
  * all the boards (created with the configuration, or added when its board changes) :
  * <ul>
  * <li>analog inputs AIN0 to AIN5 : AIN0 to AIN2 only on the Portenta Machine Control (its inputs AI0 to AI2) ;</li>
- * <li>analog outputs : PWM pins of the Uno, DAC of the Uno R4 WiFi only, AO0 to AO3 of the Portenta Machine Control
+ * <li>analog outputs : PWM pins of the Uno, DAC of the Uno R4 WiFi and R4 Minima only, AO0 to AO3 of the Portenta Machine Control
  * only (channels marked with {@link ArduinoUnoChannelProperties#PMC}) ;</li>
  * <li>digital inputs/outputs : pins D0 to D13 of the Uno only, digital inputs DI0 to DI7 and outputs DO0 to DO7 of the
  * Portenta Machine Control only (channels marked with {@link ArduinoUnoChannelProperties#PMC}, their direction is fixed) ;</li>
@@ -111,7 +111,8 @@ public final class ArduinoUnoBoardChannels {
 		}
 		if(module instanceof ArduinoUnoAnOutModule) {
 			if(isPMCChannel(channel)) return pmc;
-			if(ArduinoUnoAnOutModule.isDACChannel(channel)) return ArduinoUnoDACQConfigurationProperties.REVISION_R4_WIFI.equals(revision);
+			if(ArduinoUnoAnOutModule.isDACChannel(channel)) return ArduinoUnoDACQConfigurationProperties.REVISION_R4_WIFI.equals(revision) 
+					|| ArduinoUnoDACQConfigurationProperties.REVISION_R4_MINIMA.equals(revision);
 			return !pmc;
 		}
 		// Digital inputs/outputs : pins of the Uno or inputs/outputs of the Portenta Machine Control

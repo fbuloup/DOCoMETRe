@@ -42,14 +42,14 @@
 		for:</p>
 	<ul>
 		<li>the <b>name</b> of the configuration and its <b>description</b>;</li>
-		<li>the <b>system</b>: ADWin or Arduino UNO;</li>
+		<li>the <b>system</b>: ADWin or Arduino;</li>
 		<li>whether this configuration must be the <b>default</b> one of the
 			experiment ("Set this DAQ Configuration as default"): the default
 			configuration is pre-selected when a new process is created.</li>
 	</ul>
 	<p>The new configuration is initialized with the default system
 		configuration defined in the preferences (Options &gt; Preferences...
-		&gt; Systems &gt; Default ADWin System or Default Arduino Uno System).
+		&gt; Systems &gt; Default ADWin System or Default Arduino System).
 		Configuring these preferences once for your laboratory avoids typing
 		paths, addresses and modules again for each new configuration.</p>
 
@@ -82,7 +82,7 @@
 		system and the list of its modules. Its title bar contains a
 		<b>Set this configuration as default</b> button which copies the
 		current values into the preferences (Default ADWin System or Default
-		Arduino Uno System): they will be used to initialize the next
+		Arduino System): they will be used to initialize the next
 		configurations.</p>
 
 	<h3><a name="generaladwin">ADwin systems</a></h3>
@@ -161,11 +161,11 @@
 	</ul>
 	<p>Each module added in this table gets its own tab in the editor.</p>
 
-	<h3><a name="generalarduino">Arduino Uno systems</a></h3>
+	<h3><a name="generalarduino">Arduino systems</a></h3>
 
 	<p>See <a href="../dacqsystems/ArduinoTopic.html">Arduino DACQ Systems</a>
 		for the installation of the Arduino tools and the differences between
-		the R3 and R4 WiFi revisions.</p>
+		the Uno R3, Uno R4 WiFi and Uno R4 Minima boards.</p>
 
 	<table>
 		<tr>
@@ -173,7 +173,7 @@
 			<th>Description</th>
 		</tr>
 		<tr>
-			<td>Arduino Uno Libraries path</td>
+			<td>Arduino Libraries path</td>
 			<td>Folder of the DOCoMETRe Arduino libraries.</td>
 		</tr>
 		<tr>
@@ -188,8 +188,12 @@
 				<b>arduino-cli path</b>.</td>
 		</tr>
 		<tr>
-			<td>Revision</td>
-			<td>Revision of the board: R3 or R4_WIFI (Arduino Uno R4 WiFi).</td>
+			<td>Board</td>
+			<td>Board of the Arduino system: Uno R3, Uno R4 WiFi or Uno R4
+				Minima (saved as <code>R3</code>, <code>R4_WIFI</code> or
+				<code>R4_MINIMA</code> in the configuration file). See
+				<a href="../dacqsystems/ArduinoUnoTopic.html#revisions">Uno R3,
+				Uno R4 WiFi or Uno R4 Minima ?</a></td>
 		</tr>
 		<tr>
 			<td>Serial port name</td>
@@ -286,10 +290,14 @@
 			<td>Analog inputs (ADwin)</td>
 			<td>Module: maximum and minimum amplitude (&plusmn;10V, &plusmn;5V or
 				0-10V), single ended or differential inputs.<br/>
-				Channels: <b>Gain</b> (1, 2, 4 or 8), and calibration values:
-				<b>Unit</b> (physical unit of the sensor), <b>UMax</b> /
-				<b>UMin</b> (values in physical unit) and <b>AMax</b> /
-				<b>AMin</b> (corresponding values in electrical unit).</td>
+				Channels: <b>Gain</b> (1, 2, 4 or 8), and
+				<a href="#calibrationvalues">calibration values</a>:
+				<b>Unit</b> (physical unit of the sensor), <b>AMax</b> /
+				<b>AMin</b> (raw values of the converter, 0 to 65535) and
+				<b>UMax</b> / <b>UMin</b> (corresponding physical values),
+				<b>Calibrated</b>. By default, 0 / 65535 correspond to the
+				minimum / maximum voltages of the range of the module (the gain
+				is not taken into account).</td>
 		</tr>
 		<tr>
 			<td>Analog outputs (ADwin)</td>
@@ -330,19 +338,29 @@
 		<tr>
 			<td>Analog inputs (Arduino)</td>
 			<td>Module: <b>Analog reference</b> (DEFAULT, INTERNAL, EXTERNAL
-				for R3, AR_DEFAULT, AR_INTERNAL, AR_EXTERNAL for R4 WiFi): only
-				the references of the revision of the General tab are proposed,
-				and the reference is converted when the revision is changed
-				(DEFAULT to AR_DEFAULT for example).<br/>
+				for R3, AR_DEFAULT, AR_INTERNAL, AR_EXTERNAL for R4 WiFi and R4
+				Minima): only the references of the board of the General tab are
+				proposed, and the reference is converted when the board is changed
+				(DEFAULT to AR_DEFAULT for example). <b>External reference
+				voltage</b>: voltage applied on the AREF pin, used with the
+				EXTERNAL / AR_EXTERNAL reference (5V by default). <b>Reduce the
+				memory effect of the sample-and-hold</b>: reduces the influence
+				of the input converted just before on the value of an input (see
+				<a href="../dacqsystems/ArduinoUnoTopic.html#memoryeffect">Memory
+				effect of the analog inputs</a>); checked for the new
+				configurations, unchecked for the configurations saved by
+				previous versions of DOCoMETRe.<br/>
 				Channels: <b>Used</b> (the channels of the board are listed;
-				check the ones you use), calibration values (Unit, UMax, UMin,
-				AMax, AMin).</td>
+				check the ones you use),
+				<a href="#calibrationvalues">calibration values</a> (Unit, UMax,
+				UMin, AMax, AMin, Calibrated). By default, 0 / 1024 (R3) or 0 /
+				16384 (R4) correspond to 0V / voltage of the reference.</td>
 		</tr>
 		<tr>
 			<td>Analog outputs, digital inputs/outputs (Arduino)</td>
 			<td>Channels: <b>Used</b>, and for digital channels
-				<b>Inp./Out.</b> (input or output). With an R4 WiFi, the analog
-				outputs module also has the true analog output of the DAC
+				<b>Inp./Out.</b> (input or output). With an R4 WiFi or an R4
+				Minima, the analog outputs module also has the true analog output of the DAC
 				(<code>AOUT_DAC</code>, pin A0, 12 bits).</td>
 		</tr>
 		<tr>
@@ -352,13 +370,45 @@
 				recommended for several channels) and <b>conversion time</b> (0
 				to 7, 7 being the fastest, about 2.7ms).<br/>
 				Channels: Used, <b>Gain</b> of the amplifier (0 for 2/3, 1, 2, 4,
-				8 or 16) and calibration values.</td>
+				8 or 16) and <a href="#calibrationvalues">calibration values</a>.
+				By default, -32768 / 32768 correspond to -/+ the full scale of
+				the gain.</td>
 		</tr>
 	</table>
 	<p>When a channel is removed or no longer transferred, the curves that
 		display it in the Charts tab are removed. After a modification of the
 		calibration values, recompile the processes associated with the
 		configuration.</p>
+
+	<h3><a name="calibrationvalues">Calibration values of the analog inputs</a></h3>
+
+	<p>The physical value of an analog input is computed from the
+		<b>raw value</b> of its converter, in one step:
+		<code>value = k * raw value + b</code>, the line going through
+		(<b>AMin</b>, <b>UMin</b>) and (<b>AMax</b>, <b>UMax</b>). AMin and AMax
+		are raw values of the converter (integers), UMin and UMax the
+		corresponding physical values. k and b are computed when the process
+		is generated: the computation is done by the DACQ system (ADwin or
+		Arduino board) and the recorded values are physical values.</p>
+	<p>By default, an input is not <b>calibrated</b>: UMin and UMax are the
+		voltages of the converter for AMin and AMax, so that the values are in
+		volts. These default values follow the configuration of the hardware
+		(range of the ADwin module, analog reference, its voltage and the
+		Arduino board, gain of the ADS1115 inputs). As soon as
+		one of the four values is set by the user (in the table or in the
+		<a href="#calibration">calibration and monitoring</a> dialog), the
+		input is calibrated (column Calibrated checked) and its values no
+		longer change with the hardware.</p>
+	<p>To come back to the default values of the hardware, <b>reset</b> the
+		calibration of the input: uncheck its Calibrated column in the table
+		(this can be undone with Edit &gt; Undo) or press the
+		<b>default calibration</b> button of its header in the
+		<a href="#calibration">calibration and monitoring</a> dialog.</p>
+	<p>The configurations saved by former versions, whose AMin and AMax were
+		voltages, are converted when they are opened: the calibration line
+		and thus the physical values are unchanged (AMin and AMax may then have
+		decimals). With the Arduino EXTERNAL reference, AMin and AMax were
+		already raw values and are kept.</p>
 
 	<h2><a name="variables">Variables tab</a></h2>
 
@@ -414,7 +464,7 @@
 	<p>With Arduino Uno, the names of the variables (and of the channels)
 		become names of the generated C++ code : some names are reserved by
 		Arduino, by the C library or by DOCoMETRe (for example <code>F</code>
-		or <code>signal</code> with R4 WiFi) and make the compilation fail. See
+		or <code>signal</code> with R4 WiFi and R4 Minima) and make the compilation fail. See
 		<a href="../troubleshoots/arduinouno.html#reservednames">Troubleshoots
 		with Arduino Uno</a>.</p>
 
@@ -444,19 +494,29 @@
 			<td>XY Chart</td>
 			<td>A signal as a function of another one (both with the same sample
 				frequency). X and Y maximum and minimum amplitudes, auto scale,
-				history size.</td>
+				history size (seconds), font. With the "SWT + OpenGL v2" library
+				only: <b>Equal aspect ratio</b> (the same scale on the X and Y
+				axes, so that a circle is drawn as a circle, for example for a
+				trajectory), show legend, legend inside chart (at the top left of
+				the plot area, otherwise below the chart), display current values,
+				show grid, show axes and show tick labels.</td>
 		</tr>
 		<tr>
 			<td>XYZ Chart</td>
-			<td>3D trajectory of three signals. Requires the "SWT + OpenGL v2"
-				real time chart library (General preferences, default library).</td>
+			<td>3D trajectory of three signals. X, Y and Z maximum and minimum
+				amplitudes, auto scale, history size, font, show legend, display
+				current values, show grid, show axes and show tick labels.
+				Requires the "SWT + OpenGL v2" real time chart library (General
+				preferences, default library).</td>
 		</tr>
 		<tr>
 			<td>Cursor 2D Chart</td>
 			<td>Last (x, y) values only, drawn as a symbol (circle, square,
 				diamond, triangles, plus, cross, star or image) whose size and
 				colors are configurable, for example to show a target and a
-				cursor to a subject. Requires the "SWT + OpenGL v2" library.</td>
+				cursor to a subject. Its scales and options are the ones of the XY
+				chart, Equal aspect ratio included. Requires the "SWT + OpenGL
+				v2" library.</td>
 		</tr>
 		<tr>
 			<td>Gauge Chart, Tank Chart</td>
@@ -513,28 +573,43 @@
 		proceed button has been pressed, the inputs are monitored and the
 		outputs take the values given in the dialog: set these values before
 		starting the monitoring. For each analog input, the minimum and
-		maximum electrical values can be captured from the current value
-		(buttons Capture Min Value and Capture Max Value) or typed (validate
-		with <kbd>Enter</kbd>), and the corresponding physical values typed:
-		they become the calibration values (UMin, UMax, AMin, AMax) of the
-		channel. "Show calibrated values" displays the values in physical
+		maximum raw values of the converter can be captured from the current
+		value (buttons Capture Min Value and Capture Max Value) or typed
+		(integers, validate with <kbd>Enter</kbd>), and the corresponding
+		physical values typed: they become the
+		<a href="#calibrationvalues">calibration values</a> (AMin, AMax, UMin,
+		UMax) of the channel, which is then calibrated. The default
+		calibration button, at the right of UMax, resets the channel to the
+		default values of the hardware (after confirmation). The values are saved
+		at once in the configuration file. "Show calibrated values" displays the values in physical
 		unit. When the calibration has been modified, do not forget to save
 		the configuration and to recompile the associated processes.</p>
+	<p>The value of an analog output is set in a numeric field with two
+		arrows. The arrows (keep the button pressed to repeat) and the mouse
+		wheel change the <b>digit just before the cursor</b>: click just after
+		the units digit to change the value by 1, just after the first decimal
+		to change it by 0.1, and so on. Nothing changes when the cursor is at
+		the beginning of the field, or just after the sign or the decimal
+		separator. The cursor stays on the same digit when the number of
+		digits or the sign changes, and the value is rounded to the displayed
+		decimals. A value can also be typed and validated with
+		<kbd>Enter</kbd>.</p>
 	<p>With <b>ADwin</b> systems, a calibration program is loaded in the
 		system (see <a href="../dacqsystems/ADWinTopic.html#calibration">ADwin
 		systems</a>).</p>
 	<p>With <b>Arduino Uno</b> systems, the dialog shows the <b>used</b>
 		channels: analog inputs of the board and of the ADS1115 modules and
 		digital inputs on the left, analog outputs (values 0 to 255 written by
-		<code>analogWrite</code>, 0 to 4095 for the DAC of the R4 WiFi) and
+		<code>analogWrite</code>, 0 to 4095 for the DAC of the R4 WiFi and R4 Minima) and
 		digital outputs on the right. When the
 		proceed button is pressed, a generic calibration firmware is uploaded
 		on the board if it does not already run it (this takes a few seconds),
 		then it is configured from the DACQ configuration: analog reference of
 		the analog inputs module, used channels, ADS1115 addresses, gains and
-		conversion times. Analog values are displayed in volts (raw values of
-		the converter with the EXTERNAL reference, whose voltage is not
-		known). As the acquisition process has been replaced on the board by
+		conversion times. Analog values are displayed as raw values of the
+		converters (0 to 1023 on R3, 0 to 16383 on R4, signed values of the
+		ADS1115), or in physical units with "Show calibrated values". As the
+		acquisition process has been replaced on the board by
 		the firmware, it is uploaded again before the next trial. See
 		<a href="../dacqsystems/ArduinoUnoTopic.html#calibration">Arduino Uno
 		system</a>.</p>
