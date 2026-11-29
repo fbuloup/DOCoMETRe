@@ -6,6 +6,20 @@
       provider-name="ISM">
 
    <description>
+-- 2026-11-29
+ADDED :
+* Updates : only the plug-ins modified since the previous release
+are proposed (version of each plug-in computed from the date of its
+last change instead of the date of the build)
+FIXED :
+* Calibration/monitoring dialog, analog outputs value : the arrows
+and the mouse wheel change the digit just before the cursor (instead
+of the digit after it). The cursor stays on the same digit when the
+number of digits or the sign of the value changes (9 to 10, -9 to
+-10...)
+* Calibration/monitoring dialog, analog outputs value : the maximum
+value (10 V) could not be reached after a few steps (accumulated
+rounding error, 9.000000000000002 displayed as 9)
 -- 2026-11-27
 ADDED :
 * Calibration of the analog inputs (ADwin and Arduino) : AMin and
