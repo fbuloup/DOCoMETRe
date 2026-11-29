@@ -42,14 +42,14 @@
 		for:</p>
 	<ul>
 		<li>the <b>name</b> of the configuration and its <b>description</b>;</li>
-		<li>the <b>system</b>: ADWin or Arduino UNO;</li>
+		<li>the <b>system</b>: ADWin or Arduino;</li>
 		<li>whether this configuration must be the <b>default</b> one of the
 			experiment ("Set this DAQ Configuration as default"): the default
 			configuration is pre-selected when a new process is created.</li>
 	</ul>
 	<p>The new configuration is initialized with the default system
 		configuration defined in the preferences (Options &gt; Preferences...
-		&gt; Systems &gt; Default ADWin System or Default Arduino Uno System).
+		&gt; Systems &gt; Default ADWin System or Default Arduino System).
 		Configuring these preferences once for your laboratory avoids typing
 		paths, addresses and modules again for each new configuration.</p>
 
@@ -82,7 +82,7 @@
 		system and the list of its modules. Its title bar contains a
 		<b>Set this configuration as default</b> button which copies the
 		current values into the preferences (Default ADWin System or Default
-		Arduino Uno System): they will be used to initialize the next
+		Arduino System): they will be used to initialize the next
 		configurations.</p>
 
 	<h3><a name="generaladwin">ADwin systems</a></h3>
@@ -161,11 +161,11 @@
 	</ul>
 	<p>Each module added in this table gets its own tab in the editor.</p>
 
-	<h3><a name="generalarduino">Arduino Uno systems</a></h3>
+	<h3><a name="generalarduino">Arduino systems</a></h3>
 
 	<p>See <a href="../dacqsystems/ArduinoTopic.html">Arduino DACQ Systems</a>
 		for the installation of the Arduino tools and the differences between
-		the R3 and R4 WiFi revisions.</p>
+		the Uno R3, Uno R4 WiFi and Uno R4 Minima boards.</p>
 
 	<table>
 		<tr>
@@ -173,7 +173,7 @@
 			<th>Description</th>
 		</tr>
 		<tr>
-			<td>Arduino Uno Libraries path</td>
+			<td>Arduino Libraries path</td>
 			<td>Folder of the DOCoMETRe Arduino libraries.</td>
 		</tr>
 		<tr>
@@ -188,8 +188,12 @@
 				<b>arduino-cli path</b>.</td>
 		</tr>
 		<tr>
-			<td>Revision</td>
-			<td>Revision of the board: R3 or R4_WIFI (Arduino Uno R4 WiFi).</td>
+			<td>Board</td>
+			<td>Board of the Arduino system: Uno R3, Uno R4 WiFi or Uno R4
+				Minima (saved as <code>R3</code>, <code>R4_WIFI</code> or
+				<code>R4_MINIMA</code> in the configuration file). See
+				<a href="../dacqsystems/ArduinoUnoTopic.html#revisions">Uno R3,
+				Uno R4 WiFi or Uno R4 Minima ?</a></td>
 		</tr>
 		<tr>
 			<td>Serial port name</td>
@@ -334,9 +338,9 @@
 		<tr>
 			<td>Analog inputs (Arduino)</td>
 			<td>Module: <b>Analog reference</b> (DEFAULT, INTERNAL, EXTERNAL
-				for R3, AR_DEFAULT, AR_INTERNAL, AR_EXTERNAL for R4 WiFi): only
-				the references of the revision of the General tab are proposed,
-				and the reference is converted when the revision is changed
+				for R3, AR_DEFAULT, AR_INTERNAL, AR_EXTERNAL for R4 WiFi and R4
+				Minima): only the references of the board of the General tab are
+				proposed, and the reference is converted when the board is changed
 				(DEFAULT to AR_DEFAULT for example). <b>External reference
 				voltage</b>: voltage applied on the AREF pin, used with the
 				EXTERNAL / AR_EXTERNAL reference (5V by default).<br/>
@@ -349,8 +353,8 @@
 		<tr>
 			<td>Analog outputs, digital inputs/outputs (Arduino)</td>
 			<td>Channels: <b>Used</b>, and for digital channels
-				<b>Inp./Out.</b> (input or output). With an R4 WiFi, the analog
-				outputs module also has the true analog output of the DAC
+				<b>Inp./Out.</b> (input or output). With an R4 WiFi or an R4
+				Minima, the analog outputs module also has the true analog output of the DAC
 				(<code>AOUT_DAC</code>, pin A0, 12 bits).</td>
 		</tr>
 		<tr>
@@ -384,7 +388,7 @@
 		voltages of the converter for AMin and AMax, so that the values are in
 		volts. These default values follow the configuration of the hardware
 		(range of the ADwin module, analog reference, its voltage and the
-		revision of the Arduino board, gain of the ADS1115 inputs). As soon as
+		Arduino board, gain of the ADS1115 inputs). As soon as
 		one of the four values is set by the user (in the table or in the
 		<a href="#calibration">calibration and monitoring</a> dialog), the
 		input is calibrated (column Calibrated checked) and its values no
@@ -454,7 +458,7 @@
 	<p>With Arduino Uno, the names of the variables (and of the channels)
 		become names of the generated C++ code : some names are reserved by
 		Arduino, by the C library or by DOCoMETRe (for example <code>F</code>
-		or <code>signal</code> with R4 WiFi) and make the compilation fail. See
+		or <code>signal</code> with R4 WiFi and R4 Minima) and make the compilation fail. See
 		<a href="../troubleshoots/arduinouno.html#reservednames">Troubleshoots
 		with Arduino Uno</a>.</p>
 
@@ -570,7 +574,7 @@
 	<p>With <b>Arduino Uno</b> systems, the dialog shows the <b>used</b>
 		channels: analog inputs of the board and of the ADS1115 modules and
 		digital inputs on the left, analog outputs (values 0 to 255 written by
-		<code>analogWrite</code>, 0 to 4095 for the DAC of the R4 WiFi) and
+		<code>analogWrite</code>, 0 to 4095 for the DAC of the R4 WiFi and R4 Minima) and
 		digital outputs on the right. When the
 		proceed button is pressed, a generic calibration firmware is uploaded
 		on the board if it does not already run it (this takes a few seconds),

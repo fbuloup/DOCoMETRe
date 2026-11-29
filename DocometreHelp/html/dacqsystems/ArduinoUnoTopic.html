@@ -3,7 +3,7 @@
 <html>
 <head>
 <meta http-equiv="Content-Type" content="text/html; charset=iso-8859-1">
-<title>Arduino Uno R3 and R4 WiFi</title>
+<title>Arduino Uno R3, R4 WiFi and R4 Minima</title>
 <style type="text/css">
 	table { border-collapse: collapse; margin-bottom: 1em; }
 	th, td { border: 1px solid #A0A0A0; padding: 4px 8px; text-align: left; vertical-align: top; }
@@ -11,17 +11,18 @@
 </head>
 
 <body>
-	<h1>Arduino Uno R3 and R4 WiFi</h1>
+	<h1>Arduino Uno R3, R4 WiFi and R4 Minima</h1>
 
-	<p>Two revisions of the Arduino Uno are supported. Choose the one of your
-		board in the <b>Revision</b> field of the DACQ configuration. Read
+	<p>Three boards of the Arduino Uno family are supported: the Uno R3, the
+		Uno R4 WiFi and the Uno R4 Minima. Choose your board in the
+		<b>Board</b> field of the General tab of the DACQ configuration. Read
 		<a href="ArduinoTopic.html">Arduino DACQ Systems</a> first for the
 		installation of the Arduino tools and the connection of the
 		board.</p>
 
 	<p>Contents of this page:</p>
 	<ul>
-		<li><a href="#revisions">R3 or R4 WiFi ?</a></li>
+		<li><a href="#revisions">Uno R3, Uno R4 WiFi or Uno R4 Minima ?</a></li>
 		<li><a href="#pins">Inputs and outputs</a></li>
 		<li><a href="#analogoutputs">Analog outputs in processes (PWM and DAC)</a></li>
 		<li><a href="#frequency">Choosing the global frequency</a></li>
@@ -29,31 +30,38 @@
 		<li><a href="#calibration">Calibration and monitoring</a></li>
 	</ul>
 
-	<h2><a name="revisions">R3 or R4 WiFi ?</a></h2>
+	<h2><a name="revisions">Uno R3, Uno R4 WiFi or Uno R4 Minima ?</a></h2>
 
 	<table>
 		<tr>
 			<th></th>
 			<th>Uno R3</th>
 			<th>Uno R4 WiFi</th>
+			<th>Uno R4 Minima</th>
 		</tr>
-		<tr><td>Revision field</td><td><code>R3</code></td><td><code>R4_WIFI</code></td></tr>
-		<tr><td>Micro-controller</td><td>ATmega328P, 8 bits, 16 MHz, no floating point unit</td><td>Renesas RA4M1, 32 bits ARM Cortex-M4, 48 MHz, floating point unit</td></tr>
-		<tr><td>Board name used to compile (FQBN)</td><td><code>arduino:avr:uno</code></td><td><code>arduino:renesas_uno:unor4wifi</code></td></tr>
-		<tr><td>Compilation and upload</td><td>arduino-cli, or arduino-builder and avrdude</td><td>arduino-cli only</td></tr>
-		<tr><td>Resolution of the analog inputs</td><td>10 bits (0 to 1023)</td><td>14 bits (0 to 16383)</td></tr>
-		<tr><td>Analog outputs</td><td>PWM (0 to 255)</td><td>PWM (0 to 255), and true analog output of the 12 bits DAC on A0 (0 to 4095)</td></tr>
-		<tr><td>Analog reference</td><td><code>DEFAULT</code>, <code>INTERNAL</code>, <code>EXTERNAL</code></td><td><code>AR_DEFAULT</code>, <code>AR_INTERNAL</code>, <code>AR_EXTERNAL</code></td></tr>
-		<tr><td>Timer of the real time loop</td><td>Timer 1 (16 bits)</td><td>GPT timer, with a watchdog</td></tr>
-		<tr><td>Size of an <code>int</code></td><td>16 bits</td><td>32 bits</td></tr>
-		<tr><td>RAM</td><td>2 KB: avoid long strings</td><td>32 KB</td></tr>
-		<tr><td>Name of the time variable</td><td><code>time</code></td><td><code>rtTime</code></td></tr>
+		<tr><td>Board field (value saved in the DACQ configuration)</td><td>Uno R3 (<code>R3</code>)</td><td>Uno R4 WiFi (<code>R4_WIFI</code>)</td><td>Uno R4 Minima (<code>R4_MINIMA</code>)</td></tr>
+		<tr><td>Micro-controller</td><td>ATmega328P, 8 bits, 16 MHz, no floating point unit</td><td colspan="2">Renesas RA4M1, 32 bits ARM Cortex-M4, 48 MHz, floating point unit</td></tr>
+		<tr><td>Board name used to compile (FQBN)</td><td><code>arduino:avr:uno</code></td><td><code>arduino:renesas_uno:unor4wifi</code></td><td><code>arduino:renesas_uno:minima</code></td></tr>
+		<tr><td>Compilation and upload</td><td>arduino-cli, or arduino-builder and avrdude</td><td colspan="2">arduino-cli only</td></tr>
+		<tr><td>Resolution of the analog inputs</td><td>10 bits (0 to 1023)</td><td colspan="2">14 bits (0 to 16383)</td></tr>
+		<tr><td>Analog outputs</td><td>PWM (0 to 255)</td><td colspan="2">PWM (0 to 255), and true analog output of the 12 bits DAC on A0 (0 to 4095)</td></tr>
+		<tr><td>Analog reference</td><td><code>DEFAULT</code>, <code>INTERNAL</code>, <code>EXTERNAL</code></td><td colspan="2"><code>AR_DEFAULT</code>, <code>AR_INTERNAL</code>, <code>AR_EXTERNAL</code></td></tr>
+		<tr><td>Timer of the real time loop</td><td>Timer 1 (16 bits)</td><td colspan="2">GPT timer</td></tr>
+		<tr><td>Size of an <code>int</code></td><td>16 bits</td><td colspan="2">32 bits</td></tr>
+		<tr><td>RAM</td><td>2 KB: avoid long strings</td><td colspan="2">32 KB</td></tr>
+		<tr><td>Name of the time variable</td><td><code>time</code></td><td colspan="2"><code>rtTime</code></td></tr>
 	</table>
-	<p>The Uno R4 Minima is not supported. When an experiment moves from an
-		R3 to an R4 WiFi (or the reverse), change the Revision field, check
-		the analog reference (converted automatically), the variables (size of
-		<code>int</code>, reserved names) and the analog outputs (the DAC output
-		AOUT_DAC exists on the R4 WiFi only), then compile the processes
+	<p>The Uno R4 WiFi and the Uno R4 Minima have the same micro-controller:
+		DOCoMETRe generates the same code for both, only the board name used to
+		compile and upload the processes and the calibration firmware differ.
+		In this help, "R4" means both of them. The Uno R4 Minima has no WiFi
+		module and no Qwiic connector, which DOCoMETRe does not use.</p>
+	<p>When an experiment moves from an R3 to an R4 (or the reverse), change
+		the Board field, check the analog reference (converted automatically),
+		the variables (size of <code>int</code>, reserved names) and the analog
+		outputs (the DAC output AOUT_DAC exists on the R4 only), then compile
+		the processes again. Between an R4 WiFi and an R4 Minima, only the
+		Board field has to be changed before compiling the processes
 		again.</p>
 
 	<h2><a name="pins">Inputs and outputs</a></h2>
@@ -89,13 +97,13 @@
 				RC filter if you need a continuous voltage.</td>
 		</tr>
 		<tr>
-			<td>Analog outputs (R4 WiFi only)</td>
+			<td>Analog outputs (R4 WiFi and R4 Minima only)</td>
 			<td><code>AOUT_DAC</code></td>
 			<td>A0</td>
-			<td>True analog output of the 12 bits DAC of the R4 WiFi (values 0
+			<td>True analog output of the 12 bits DAC of the R4 (values 0
 				to 4095, 0 to about 5V with the default reference). The channel is
-				added to the analog outputs module when the revision of the board
-				is R4 WiFi. Pin A0 is also the analog input <code>AIN0</code>: only
+				added to the analog outputs module when the board is an Uno R4
+				WiFi or an Uno R4 Minima. Pin A0 is also the analog input <code>AIN0</code>: only
 				one of them can be used.</td>
 		</tr>
 		<tr>
@@ -111,11 +119,12 @@
 	<ul>
 		<li>a pin used as an analog output (PWM) can't be used as a digital
 			input or output at the same time, and pin A0 can't be used both as
-			analog input AIN0 and as DAC output AOUT_DAC (R4 WiFi);</li>
+			analog input AIN0 and as DAC output AOUT_DAC (R4);</li>
 		<li>on the Uno R3, digital pins 0 and 1 are the serial link with the
 			computer: <b>do not use DIGITAL0 and DIGITAL1</b>, the transfer of
-			the samples would be disturbed. On the R4 WiFi the serial link with
-			the computer doesn't use these pins, which are free;</li>
+			the samples would be disturbed. On the R4 (WiFi and Minima) the serial
+			link with the computer is a USB link that doesn't use these pins,
+			which are free;</li>
 		<li>pin 13 is connected to the LED of the board.</li>
 	</ul>
 
@@ -140,7 +149,7 @@
 				add an RC filter to get a continuous voltage.</td>
 		</tr>
 		<tr>
-			<td><code>AOUT_DAC</code> (R4 WiFi only)</td>
+			<td><code>AOUT_DAC</code> (R4 WiFi and R4 Minima only)</td>
 			<td>0 to 4095</td>
 			<td>Continuous voltage on pin A0, from 0V to about the voltage of
 				the analog reference (about 4.8V measured with the default
@@ -150,20 +159,20 @@
 	<p>With AOUT_DAC:</p>
 	<ul>
 		<li>check <b>Used</b> for AOUT_DAC in the analog outputs tab of the
-			DACQ configuration (revision R4 WiFi), then compile the processes
+			DACQ configuration (board Uno R4 WiFi or Uno R4 Minima), then compile the processes
 			again;</li>
 		<li>the analog input AIN0 can't be used at the same time (same pin
 			A0);</li>
 		<li>the DAC is written in 12 bits and the PWM outputs stay in 8 bits:
 			the generated code sets the resolution of <code>analogWrite</code>
 			to 12 bits only around the write of the DAC, because this resolution
-			is common to all the analog outputs of the R4 WiFi. In your own
+			is common to all the analog outputs of the R4. In your own
 			functions, write the DAC the same way
 			(<code>analogWriteResolution(12)</code>, <code>analogWrite(A0,
 			value)</code>, <code>analogWriteResolution(8)</code>): with the
 			default 8 bits resolution, values over 255 give 0V;</li>
 		<li>do not change the mode of pin A0 (<code>pinMode</code>) in your
-			own functions: on the R4 WiFi, the pin is no longer connected to
+			own functions: on the R4, the pin is no longer connected to
 			the DAC when its mode is changed after its first write.</li>
 	</ul>
 	<p>At the end of each trial, the analog outputs are set to 0 (0V for the
@@ -192,7 +201,7 @@
 		become names of the generated C++ code. They must not be names already
 		used by Arduino, by the C library or by DOCoMETRe (for example
 		<code>F</code>, <code>PI</code>, <code>signal</code>, <code>time</code>
-		on R3, <code>rtTime</code> on R4 WiFi...): see the list in
+		on R3, <code>rtTime</code> on R4...): see the list in
 		<a href="../troubleshoots/arduinouno.html#reservednames">Troubleshoots
 		with Arduino Uno system</a>. Variables can be of type bool, char, int,
 		long, float or string.</p>
@@ -201,7 +210,7 @@
 
 	<p>The <b>Calibration, monitoring</b> button of the General tab shows the
 		values of the used inputs and sets the values of the used outputs (0 to
-		255 for PWM outputs, 0 to 4095 for the DAC of the R4 WiFi). It
+		255 for PWM outputs, 0 to 4095 for the DAC of the R4). It
 		is used to check the wiring and to compute the calibration values of
 		the analog inputs, as with ADwin systems: see
 		<a href="../designperspective/dacqconfiguration.html#calibration">Calibration
@@ -209,8 +218,9 @@
 	<p>Like the calibration programs of ADwin systems, the calibration
 		firmware is <b>precompiled</b>: it is the same for all the DACQ
 		configurations and is not compiled on your computer, it is only
-		uploaded (with avrdude, or arduino-cli for the R4 WiFi which requires
-		it). It is configured by DOCoMETRe through the serial port, at 115200
+		uploaded (with avrdude, or arduino-cli for the R4 which requires it):
+		there is one firmware for each board (Uno R3, Uno R4 WiFi, Uno R4
+		Minima). It is configured by DOCoMETRe through the serial port, at 115200
 		bauds whatever the baud rate of the DACQ configuration. Its sources and
 		the way to compile it again are in the <code>Libraries</code> plugin
 		(<code>includes/ArduinoUnoCalibrationFiles</code>).</p>
