@@ -71,8 +71,9 @@ public final class ArduinoUnoUploadDelegate {
 	public static String getUploadCommand(DACQConfiguration dacqConfiguration, String devicePath, String binaryFilePath) {
 		String arduinoUnoRelease = dacqConfiguration.getProperty(ArduinoUnoDACQConfigurationProperties.REVISION);
 		boolean useCLI = "true".equals(dacqConfiguration.getProperty(ArduinoUnoDACQConfigurationProperties.USE_ARDUINOCLI));
-		// Portenta Machine Control : arduino-cli only (avrdude uploads to AVR microcontrollers)
-		if(!useCLI && !ArduinoUnoDACQConfigurationProperties.isPMC(arduinoUnoRelease)) {
+		// ARM boards (Uno R4 WiFi, Uno R4 Minima, Portenta Machine Control) : arduino-cli only (avrdude uploads to the
+		// ATmega328P of the Uno R3)
+		if(!useCLI && !ArduinoUnoDACQConfigurationProperties.isARM(arduinoUnoRelease)) {
 			String avrDudePath = dacqConfiguration.getProperty(ArduinoUnoDACQConfigurationProperties.AVRDUDE_PATH);
 			String confFilePath = "";
 			if(Platform.getOS().equals(Platform.OS_WIN32)) confFilePath = avrDudePath.replaceAll("avrdude.exe$", "");

@@ -2140,19 +2140,24 @@ public class ArduinoUnoProcess extends Process {
 				marker.setAttribute(IMarker.SEVERITY, IMarker.SEVERITY_WARNING);
 			}
 		}
-		// Native USB boards : baud rate 1200 forbidden. Portenta Machine Control : what it does not support yet. Both stop
-		// the compilation
-		List<String> pmcErrors = ArduinoUnoDACQConfigurationProperties.isPMC(value) ? getPMCConfigurationErrors() : new ArrayList<>();
+		// Errors of the board, which stop the compilation. ARM boards (Uno R4 WiFi, Uno R4 Minima, Portenta Machine
+		// Control) : compiled and uploaded with arduino-cli only (avrdude uploads to the ATmega328P of the Uno R3). Native
+		// USB boards : baud rate 1200 forbidden. Portenta Machine Control : what it does not support yet
+		String boardLabel = ArduinoUnoDACQConfigurationProperties.getRevisionLabel(value);
+		List<String> boardErrors = new ArrayList<>();
+		if(ArduinoUnoDACQConfigurationProperties.isARM(value) && !"true".equals(getDACQConfiguration().getProperty(ArduinoUnoDACQConfigurationProperties.USE_ARDUINOCLI)))
+			boardErrors.add(NLS.bind(ArduinoUnoMessages.ARM_RequiresArduinoCLI, boardLabel));
 		if(ArduinoUnoDACQConfigurationProperties.isNativeUSB(value) && "1200".equals(getDACQConfiguration().getProperty(ArduinoUnoDACQConfigurationProperties.BAUD_RATE)))
-			pmcErrors.add(0, NLS.bind(ArduinoUnoMessages.NativeUSB_SerialPortBaudRate, ArduinoUnoDACQConfigurationProperties.getRevisionLabel(value)));
-		for (String pmcError : pmcErrors) {
+			boardErrors.add(NLS.bind(ArduinoUnoMessages.NativeUSB_SerialPortBaudRate, boardLabel));
+		if(ArduinoUnoDACQConfigurationProperties.isPMC(value)) boardErrors.addAll(getPMCConfigurationErrors());
+		for (String boardError : boardErrors) {
 			IMarker marker = getDACQConfiguration().getResource().createMarker(DocometreBuilder.MARKER_ID);
-			marker.setAttribute(IMarker.MESSAGE, pmcError);
+			marker.setAttribute(IMarker.MESSAGE, boardError);
 			marker.setAttribute(IMarker.SEVERITY, IMarker.SEVERITY_ERROR);
-			Activator.logErrorMessage(pmcError);
+			Activator.logErrorMessage(boardError);
 		}
 		ExperimentsView.refresh(getDACQConfiguration().getResource(), null);
-		if(!pmcErrors.isEmpty()) throw new Exception(pmcErrors.get(0));
+		if(!boardErrors.isEmpty()) throw new Exception(boardErrors.get(0));
 
 		IResource processResource = ObjectsController.getResourceForObject(this);
 		IPath wsPath = new Path(Platform.getInstanceLocation().getURL().getPath());
@@ -2299,14 +2304,13 @@ public class ArduinoUnoProcess extends Process {
 	}
 	
 	/*
-	 * Portenta Machine Control : errors of the DACQ configuration, which stop the compilation. Its processes are
-	 * compiled and uploaded with arduino-cli. Only its analog inputs and outputs are supported : no other channel of
-	 * the modules can be used, no ADS1115 module. (Baud rate 1200 : see the native USB boards in compile())
+	 * Portenta Machine Control : errors of the DACQ configuration, which stop the compilation. Only its analog inputs
+	 * and outputs are supported : no other channel of the modules can be used, no ADS1115 module. (arduino-cli and baud
+	 * rate 1200 : see the ARM and native USB boards in compile())
 	 */
 	private List<String> getPMCConfigurationErrors() {
 		List<String> errors = new ArrayList<>();
 		DACQConfiguration dacqConfiguration = getDACQConfiguration();
-		if(!"true".equals(dacqConfiguration.getProperty(ArduinoUnoDACQConfigurationProperties.USE_ARDUINOCLI))) errors.add(ArduinoUnoMessages.PMC_RequiresArduinoCLI);
 		for (int i = 0; i < dacqConfiguration.getModulesNumber(); i++) {
 			ModuleBehaviour module = dacqConfiguration.getModule(i);
 			if(!(module instanceof Module)) continue;
@@ -2637,12 +2641,10 @@ public class ArduinoUnoProcess extends Process {
 	private String createUploadProcess(String outputFolder) throws IOException, InterruptedException {
 		IResource processResource = ObjectsController.getResourceForObject(this);
 		String resourcePath = processResource.getParent().getLocation().toOSString() + File.separatorChar + "BinSource" + File.separator + processResource.getName().replaceAll(Activator.processFileExtension + "$", "") + File.separator + "Build" + File.separator;
-		boolean useCLI = "true".equals(getDACQConfiguration().getProperty(ArduinoUnoDACQConfigurationProperties.USE_ARDUINOCLI))?true:false;
 		String arduinoUnoRelease = getDACQConfiguration().getProperty(ArduinoUnoDACQConfigurationProperties.REVISION);
-		// .hex file with avrdude, .bin file with arduino-cli for R4 WiFi and Portenta Machine Control (arduino-cli only)
+		// .hex file for the Uno R3 (avrdude or arduino-cli), .bin file for the ARM boards (arduino-cli only, see compile())
 		String inoHexFilePath = resourcePath + processResource.getName().replaceAll(Activator.processFileExtension + "$", "") + ".ino.hex";
-		boolean binFile = ArduinoUnoDACQConfigurationProperties.isUploadedAsBinFile(arduinoUnoRelease);
-		if((useCLI || ArduinoUnoDACQConfigurationProperties.isPMC(arduinoUnoRelease)) && binFile) inoHexFilePath = resourcePath + processResource.getName().replaceAll(Activator.processFileExtension + "$", "") + ".ino.bin";
+		if(ArduinoUnoDACQConfigurationProperties.isUploadedAsBinFile(arduinoUnoRelease)) inoHexFilePath = resourcePath + processResource.getName().replaceAll(Activator.processFileExtension + "$", "") + ".ino.bin";
 		previousINOHexFilePath = inoHexFilePath;
 		String cmd = ArduinoUnoUploadDelegate.getUploadCommand(getDACQConfiguration(), devicePath, inoHexFilePath);
 		forceUpload = false;
