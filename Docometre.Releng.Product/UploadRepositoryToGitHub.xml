@@ -154,7 +154,6 @@
 	<!-- ===== Release : checks, deploy, tag (Tycho build done in Eclipse before) ===== -->
 	<property name="repository.dir" location=".."/>
 
-	<!-- The release commit must be the last commit, pushed, with a clean working tree, and built -->
 	<target name="R1_check-release">
 		<!-- No modified or untracked file : the build corresponds to the last commit -->
 		<exec executable="git" dir="${repository.dir}" outputproperty="git.status" failonerror="true">
@@ -163,18 +162,26 @@
 		<fail message="Uncommitted changes :${line.separator}${git.status}">
 			<condition><not><equals arg1="${git.status}" arg2=""/></not></condition>
 		</fail>
-		<!-- Last commit : release commit (double hyphen, YYYY-MM-DD, " - Release") -->
+		<!-- Last commit : release commit (double hyphen, YYYY-MM-DD, " - Release", optional " N" for the Nth release of the day) -->
 		<exec executable="git" dir="${repository.dir}" outputproperty="release.subject" failonerror="true">
 			<arg line="log -1 --format=%s"/>
 		</exec>
 		<fail message="Last commit is not a release commit : ${release.subject}">
-			<condition><not><matches string="${release.subject}" pattern="^-- \d{4}-\d{2}-\d{2} - Release$"/></not></condition>
+			<condition><not><matches string="${release.subject}" pattern="^-- \d{4}-\d{2}-\d{2} - Release( \d+)?$"/></not></condition>
 		</fail>
-		<loadresource property="release.date">
+		<!-- Tag : release-YYYY-MM-DD, or release-YYYY-MM-DD-N for "Release N" -->
+		<loadresource property="release.git.tag">
 			<propertyresource name="release.subject"/>
-			<filterchain><tokenfilter><replaceregex pattern="^-- (\d{4}-\d{2}-\d{2}) - Release$" replace="\1"/></tokenfilter></filterchain>
+			<filterchain><tokenfilter>
+				<replaceregex pattern="^-- (\d{4}-\d{2}-\d{2}) - Release$" replace="release-\1"/>
+				<replaceregex pattern="^-- (\d{4}-\d{2}-\d{2}) - Release (\d+)$" replace="release-\1-\2"/>
+			</tokenfilter></filterchain>
 		</loadresource>
-		<property name="release.git.tag" value="release-${release.date}"/>
+		<!-- Name of the release : tag without "release-" (YYYY-MM-DD or YYYY-MM-DD-N) -->
+		<loadresource property="release.name">
+			<propertyresource name="release.git.tag"/>
+			<filterchain><tokenfilter><replaceregex pattern="^release-" replace=""/></tokenfilter></filterchain>
+		</loadresource>
 		<!-- Release commit pushed : same commit locally and on GitHub -->
 		<exec executable="git" dir="${repository.dir}" failonerror="true">
 			<arg line="fetch origin"/>
@@ -205,17 +212,15 @@
 		<fail message="No p2 repository in ${p2.dir} : build the product in Eclipse first">
 			<condition><not><available file="${p2.dir}/content.jar"/></not></condition>
 		</fail>
-		<echo>Release ${release.date} : tag ${release.git.tag}</echo>
+		<echo>Release ${release.name} : tag ${release.git.tag}</echo>
 	</target>
-
-	<!-- Tag of the published commit -->
 	<target name="R3_tag">
 		<exec executable="git" dir="${repository.dir}" failonerror="true">
 			<arg value="tag"/>
 			<arg value="-a"/>
 			<arg value="${release.git.tag}"/>
 			<arg value="-m"/>
-			<arg value="Release ${release.date}"/>
+			<arg value="Release ${release.name}"/>
 		</exec>
 		<exec executable="git" dir="${repository.dir}" failonerror="true">
 			<arg value="push"/>
@@ -223,10 +228,8 @@
 			<arg value="${release.git.tag}"/>
 		</exec>
 	</target>
-
-	<!-- Checks, deploy (unchanged), tag -->
 	<target name="release" depends="R1_check-release, deploy, R3_tag">
-		<echo>Release ${release.date} deployed and tagged (${release.git.tag})</echo>
+		<echo>Release ${release.name} deployed and tagged (${release.git.tag})</echo>
 	</target>
 
 	<!-- Cible principale -->
