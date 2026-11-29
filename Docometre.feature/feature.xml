@@ -6,6 +6,45 @@
       provider-name="ISM">
 
    <description>
+-- 2026-11-29 (3)
+ADDED :
+* Help : Arduino Uno R4 Minima documented as a supported board
+(comparison with the Uno R3 and the Uno R4 WiFi, board name used to
+compile, DAC output AOUT_DAC, calibration firmware, troubleshoots,
+parameters)
+* Help : &quot;Arduino&quot; system and &quot;Board&quot; field (instead of
+&quot;Arduino UNO&quot; and &quot;Revision&quot;), &quot;Default Arduino System&quot;
+preferences page, label of the DACQ configurations with their
+hardware ([ADWin - Gold II], [Arduino - Uno R4 WiFi])
+* Help : process time named time or rtTime with all the systems and
+boards (no change of the processes when the board or the system
+changes)
+* Help : global declarations (activation and deactivation, editor of
+the subroutines body with syntax coloring and content assist,
+watchdog library to include), Transfer block (only the transferable
+channels proposed), palette with large icons, comments of the
+functions on several lines
+* Help : new &quot;Memory effect of the analog inputs&quot; section (option
+&quot;Reduce the memory effect of the sample-and-hold&quot;, first read
+discarded in Acquire analog input and Analog Wait, one scan of the
+converter per period on Uno R4)
+* Help : options of the real time XY charts (Equal aspect ratio,
+legend, grid, axes, tick labels), XYZ and Cursor 2D charts
+* Help : -traceTrialTimings (user interface thread during the trials,
+real-time loop parts with ADwin, serial port of the Uno R3 kept open
+between the trials)
+* Help : history updated after the trials, check of the trials in
+the session wizard (Finish disabled when a trial does not exist),
+analog output value changed on the digit before the cursor in the
+calibration/monitoring dialog
+* Ant release script : release is the default target
+FIXED :
+* Help : the Uno R4 Minima was said to be not supported
+* Help : the calibration of the Arduino analog inputs was said to be
+not applied during acquisition (raw values recorded) : the data are
+recorded in physical units
+* Help : time variable said to be named time on Uno R3 and rtTime on
+Uno R4
 -- 2026-11-29 (2)
 ADDED :
 * Experiments view : the label of a DACQ configuration shows its
