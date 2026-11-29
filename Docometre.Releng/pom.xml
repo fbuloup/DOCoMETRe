@@ -9,6 +9,7 @@
 	<properties>
 		<tycho.version>4.0.9</tycho.version>
 		<project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+		<jgit.dirtyWorkingTree.mode>error</jgit.dirtyWorkingTree.mode>
 	</properties>
 
 	<repositories>
@@ -64,7 +65,7 @@
 						pom.xml
 						.tycho-consumer-pom.xml
 					</jgit.ignore>
-					<jgit.dirtyWorkingTree>error</jgit.dirtyWorkingTree>
+					<jgit.dirtyWorkingTree>${jgit.dirtyWorkingTree.mode}</jgit.dirtyWorkingTree>
 					<format>yyyyMMddHHmm</format>
 				</configuration>
 			</plugin>
@@ -109,6 +110,23 @@
 		</plugins>
 	</build>
 
+
+	<profiles>
+		<!-- Builds of the Eclipse workspace (m2e) : uncommitted changes
+		allowed, qualifier of the
+		     modified projects = time of the build -->
+		<profile>
+			<id>m2e</id>
+			<activation>
+				<property>
+					<name>m2e.version</name>
+				</property>
+			</activation>
+			<properties>
+				<jgit.dirtyWorkingTree.mode>warning</jgit.dirtyWorkingTree.mode>
+			</properties>
+		</profile>
+	</profiles>
 
 	<modules>
 		<module>../ADWin</module>
