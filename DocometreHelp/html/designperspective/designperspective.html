@@ -174,9 +174,12 @@
 		</tr>
 		<tr>
 			<td>DACQ configuration</td>
-			<td>Name followed by the system, for example
-				<code>MyConfiguration [ADWin]</code> or
-				<code>MyConfiguration [Arduino UNO]</code>. The default
+			<td>Name followed by the system and its hardware, for example
+				<code>MyConfiguration [ADWin - Gold II]</code> or
+				<code>MyConfiguration [Arduino - Uno R4 WiFi]</code> (the
+				hardware is shown once the configuration has been opened or
+				saved with this version of DOCoMETRe; before, only the system
+				is shown, for example <code>MyConfiguration [ADWin]</code>). The default
 				configuration of the experiment is marked with an overlay icon.</td>
 		</tr>
 		<tr>
@@ -380,7 +383,7 @@ MyExperiment
 	<p>Resources are linked together:</p>
 	<ul>
 		<li>a <b>DACQ configuration</b> is associated with a system (ADwin or
-			Arduino UNO) when it is created (the "Associate with system"
+			Arduino) when it is created (the "Associate with system"
 			sub-menu of the Edit menu or of the context menu changes it);</li>
 		<li>each <b>process</b> is associated with a DACQ configuration of
 			the same experiment: it can only use the channels and variables
@@ -451,7 +454,7 @@ MyExperiment
 		<tr>
 			<td>Associate with system</td>
 			<td>Associates the selected DACQ configurations with ADwin or
-				Arduino UNO.</td>
+				Arduino.</td>
 		</tr>
 		<tr>
 			<td>Set type...</td>
