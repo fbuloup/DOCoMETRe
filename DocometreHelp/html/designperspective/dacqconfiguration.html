@@ -343,7 +343,13 @@
 				proposed, and the reference is converted when the board is changed
 				(DEFAULT to AR_DEFAULT for example). <b>External reference
 				voltage</b>: voltage applied on the AREF pin, used with the
-				EXTERNAL / AR_EXTERNAL reference (5V by default).<br/>
+				EXTERNAL / AR_EXTERNAL reference (5V by default). <b>Reduce the
+				memory effect of the sample-and-hold</b>: reduces the influence
+				of the input converted just before on the value of an input (see
+				<a href="../dacqsystems/ArduinoUnoTopic.html#memoryeffect">Memory
+				effect of the analog inputs</a>); checked for the new
+				configurations, unchecked for the configurations saved by
+				previous versions of DOCoMETRe.<br/>
 				Channels: <b>Used</b> (the channels of the board are listed;
 				check the ones you use),
 				<a href="#calibrationvalues">calibration values</a> (Unit, UMax,
@@ -488,19 +494,29 @@
 			<td>XY Chart</td>
 			<td>A signal as a function of another one (both with the same sample
 				frequency). X and Y maximum and minimum amplitudes, auto scale,
-				history size.</td>
+				history size (seconds), font. With the "SWT + OpenGL v2" library
+				only: <b>Equal aspect ratio</b> (the same scale on the X and Y
+				axes, so that a circle is drawn as a circle, for example for a
+				trajectory), show legend, legend inside chart (at the top left of
+				the plot area, otherwise below the chart), display current values,
+				show grid, show axes and show tick labels.</td>
 		</tr>
 		<tr>
 			<td>XYZ Chart</td>
-			<td>3D trajectory of three signals. Requires the "SWT + OpenGL v2"
-				real time chart library (General preferences, default library).</td>
+			<td>3D trajectory of three signals. X, Y and Z maximum and minimum
+				amplitudes, auto scale, history size, font, show legend, display
+				current values, show grid, show axes and show tick labels.
+				Requires the "SWT + OpenGL v2" real time chart library (General
+				preferences, default library).</td>
 		</tr>
 		<tr>
 			<td>Cursor 2D Chart</td>
 			<td>Last (x, y) values only, drawn as a symbol (circle, square,
 				diamond, triangles, plus, cross, star or image) whose size and
 				colors are configurable, for example to show a target and a
-				cursor to a subject. Requires the "SWT + OpenGL v2" library.</td>
+				cursor to a subject. Its scales and options are the ones of the XY
+				chart, Equal aspect ratio included. Requires the "SWT + OpenGL
+				v2" library.</td>
 		</tr>
 		<tr>
 			<td>Gauge Chart, Tank Chart</td>

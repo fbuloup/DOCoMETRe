@@ -24,6 +24,7 @@
 	<ul>
 		<li><a href="#revisions">Uno R3, Uno R4 WiFi or Uno R4 Minima ?</a></li>
 		<li><a href="#pins">Inputs and outputs</a></li>
+		<li><a href="#memoryeffect">Memory effect of the analog inputs</a></li>
 		<li><a href="#analogoutputs">Analog outputs in processes (PWM and DAC)</a></li>
 		<li><a href="#frequency">Choosing the global frequency</a></li>
 		<li><a href="#names">Variables and reserved names</a></li>
@@ -126,6 +127,47 @@
 			which are free;</li>
 		<li>pin 13 is connected to the LED of the board.</li>
 	</ul>
+
+	<h2><a name="memoryeffect">Memory effect of the analog inputs</a></h2>
+
+	<p>The analog inputs of the board share one converter through a
+		multiplexer. The capacitor of its sample-and-hold keeps part of the
+		voltage of the input converted just before: it is connected to the
+		next input only during the sampling time of its conversion. The value
+		of an input is then influenced by the previous one, all the more as
+		the impedance of the source is high. Measured with a 0-5V square wave
+		on AIN1 and AIN0 connected to the ground, the influence of AIN1 on
+		AIN0 is 1.45% (direct connection) to 6.4% (10 k&Omega; source) on the
+		Uno R3, and 5.4% (10 k&Omega; source) on the Uno R4.</p>
+	<p>The option <b>Reduce the memory effect of the sample-and-hold</b> of
+		the analog inputs module (see
+		<a href="../designperspective/dacqconfiguration.html#modules">DACQ
+		Configuration</a>) reduces this influence. It is checked for the new
+		configurations, and unchecked for the configurations saved by
+		previous versions of DOCoMETRe (check it, then compile the processes
+		again):</p>
+	<ul>
+		<li><b>Uno R3</b>: each input is read twice and only the second value
+			is kept. The influence is removed, but each input used takes about
+			112&micro;s more in each period;</li>
+		<li><b>Uno R4</b> (WiFi and Minima): the sampling time of the
+			converter is 160 states instead of 13. The influence is less than
+			one least significant bit, for about 4.5&micro;s more per
+			conversion.</li>
+	</ul>
+	<p>On the Uno R4, the inputs used are converted once per period by a
+		single scan of the converter, started when at least one input is
+		acquired: the cost of a conversion is paid once per input and per
+		period. Reading twice would be useless on the R4.</p>
+	<p>Whatever the option, the <b>Acquire analog input</b> and <b>Analog
+		Wait</b> function blocks, mostly used in the initialization
+		segment, discard the first conversion of their input (about
+		112&micro;s more, done once, on the Uno R3): a value read once for an
+		initialization, or the first value tested by a wait, is not
+		influenced by the previous input.</p>
+	<p>Check the <b>workload</b> after enabling the option, especially on the
+		Uno R3 with several analog inputs at a high frequency (see
+		<a href="#frequency">Choosing the global frequency</a>).</p>
 
 	<h2><a name="analogoutputs">Analog outputs in processes (PWM and DAC)</a></h2>
 

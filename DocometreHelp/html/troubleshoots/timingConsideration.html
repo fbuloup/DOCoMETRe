@@ -33,10 +33,23 @@ This is the case for Arduino Uno R3 :<br/>
 <br/>
 
 
-This is why the calibration values of Arduino Uno analog inputs are not applied during acquisition : data are recorded as raw values of the
-converters. The <a href="../designperspective/dacqconfiguration.html#calibration">calibration and monitoring</a> dialog can still be used
-to check the wiring and to compute the calibration values. 
+The calibration of the analog inputs is nevertheless applied on the board, in each period : the physical value of each input used is
+computed from the raw value of the converter with float operations, and the data of the trials are recorded in physical units (see
+<a href="../dacqsystems/ArduinoUnoTopic.html#calibration">Arduino Uno : calibration and monitoring</a>). On the Uno R3, these computations
+and those of your processes count in the <b>workload</b> : check it, and keep the computations of the real time loop light. The Uno R4
+(WiFi and Minima) has a single precision floating point unit.
 </p>
+
+<p>Other points that change the duration of each period or the time between two trials :</p>
+<ul>
+  <li>the option <b>Reduce the memory effect of the sample-and-hold</b> of the analog inputs module reads each analog input twice on the
+  Uno R3 (about 112<span>&#181;</span>s more per input and per period) and lengthens the sampling time of the converter on the Uno R4 (about
+  4.5<span>&#181;</span>s more per conversion) : see
+  <a href="../dacqsystems/ArduinoUnoTopic.html#memoryeffect">Memory effect of the analog inputs</a>;</li>
+  <li>opening the serial port of an Uno R3 resets the board, which waits about 1.5 s in its bootloader : the serial port is therefore kept
+  open between the trials of a session when the end of the previous trial went well (see
+  <a href="docometre.html">How to debug timing during acquisition ?</a>).</li>
+</ul>
 
 <p> References :
 </p>
