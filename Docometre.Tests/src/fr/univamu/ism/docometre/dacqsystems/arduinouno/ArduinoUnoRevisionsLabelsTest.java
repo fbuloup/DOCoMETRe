@@ -41,7 +41,10 @@
  ******************************************************************************/
 package fr.univamu.ism.docometre.dacqsystems.arduinouno;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 
@@ -59,6 +62,38 @@ public class ArduinoUnoRevisionsLabelsTest {
 		assertEquals("Uno R3", ArduinoUnoDACQConfigurationProperties.getRevisionLabel("R3"));
 		assertEquals("Uno R4 WiFi", ArduinoUnoDACQConfigurationProperties.getRevisionLabel("R4_WIFI"));
 		assertEquals("Uno R4 Minima", ArduinoUnoDACQConfigurationProperties.getRevisionLabel("R4_MINIMA"));
+		assertEquals("Portenta Machine Control", ArduinoUnoDACQConfigurationProperties.getRevisionLabel("PMC"));
+	}
+	
+	@Test
+	public void eachRevisionIsValid() {
+		for (String revision : ArduinoUnoDACQConfigurationProperties.REVISIONS) 
+			assertTrue(revision.matches(ArduinoUnoDACQConfigurationProperties.REVISION.getRegExp()), revision);
+		assertArrayEquals(ArduinoUnoDACQConfigurationProperties.REVISIONS, ArduinoUnoDACQConfigurationProperties.REVISION.getAvailableValues());
+	}
+	
+	@Test
+	public void boardOfEachRevision() {
+		assertEquals("arduino:avr:uno", ArduinoUnoDACQConfigurationProperties.getFullyQualifiedBoardName("R3"));
+		assertEquals("arduino:renesas_uno:unor4wifi", ArduinoUnoDACQConfigurationProperties.getFullyQualifiedBoardName("R4_WIFI"));
+		assertEquals("arduino:renesas_uno:minima", ArduinoUnoDACQConfigurationProperties.getFullyQualifiedBoardName("R4_MINIMA"));
+		assertEquals("arduino:mbed_portenta:envie_m7", ArduinoUnoDACQConfigurationProperties.getFullyQualifiedBoardName("PMC"));
+		// Uno R3 by default (revision not specified)
+		assertEquals("arduino:avr:uno", ArduinoUnoDACQConfigurationProperties.getFullyQualifiedBoardName(null));
+		assertFalse(ArduinoUnoDACQConfigurationProperties.isARM("R3"));
+		assertTrue(ArduinoUnoDACQConfigurationProperties.isARM("R4_WIFI"));
+		assertTrue(ArduinoUnoDACQConfigurationProperties.isARM("R4_MINIMA"));
+		assertTrue(ArduinoUnoDACQConfigurationProperties.isARM("PMC"));
+		assertFalse(ArduinoUnoDACQConfigurationProperties.isUploadedAsBinFile("R3"));
+		assertTrue(ArduinoUnoDACQConfigurationProperties.isUploadedAsBinFile("R4_MINIMA"));
+		assertTrue(ArduinoUnoDACQConfigurationProperties.isUploadedAsBinFile("PMC"));
+		// Native USB (dfu-util upload, port created again after the upload, no 1200 bauds) : Uno R4 Minima and PMC
+		assertTrue(ArduinoUnoDACQConfigurationProperties.isNativeUSB("R4_MINIMA"));
+		assertTrue(ArduinoUnoDACQConfigurationProperties.isNativeUSB("PMC"));
+		assertFalse(ArduinoUnoDACQConfigurationProperties.isNativeUSB("R4_WIFI"));
+		assertFalse(ArduinoUnoDACQConfigurationProperties.isNativeUSB("R3"));
+		assertTrue(ArduinoUnoDACQConfigurationProperties.isPMC("PMC"));
+		assertFalse(ArduinoUnoDACQConfigurationProperties.isPMC("R4_WIFI"));
 	}
 
 	@Test

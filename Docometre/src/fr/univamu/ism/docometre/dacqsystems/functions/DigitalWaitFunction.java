@@ -228,7 +228,8 @@ public final class DigitalWaitFunction extends GenericFunction {
 				String indent = (step == ScriptSegmentType.FINALIZE) ? UNO_FINALIZE_INDENT : UNO_DEFAULT_INDENT;
 				code = code + "\n" +  indent + "// Digital Wait Function\n";
 				String key = FUNCTION_CODE;
-				String temporaryCode = FunctionFactory.getProperty(process, functionFileName, key.toUpperCase());
+				// Code of the board (FUNCTION_CODE_R3 for the Uno R3, see getArduinoProperty())
+				String temporaryCode = getArduinoProperty(process, functionFileName, key.toUpperCase(), dacqConfiguration);
 
 				channelName  = getProperty(channelNameKey, "");
 				channelValue  = getProperty(channelValueKey, "");

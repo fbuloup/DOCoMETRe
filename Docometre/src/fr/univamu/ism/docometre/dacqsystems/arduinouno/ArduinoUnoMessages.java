@@ -73,6 +73,18 @@ public class ArduinoUnoMessages extends NLS {
 	public static String Revision_UnoR3;
 	public static String Revision_UnoR4WiFi;
 	public static String Revision_UnoR4Minima;
+	public static String Revision_PMC;
+	public static String ARM_RequiresArduinoCLI;
+	public static String PMC_InputsOutputsNotSupported;
+	public static String PMC_ADS1115NotSupported;
+	public static String SensorType_Label;
+	public static String SensorType_Tooltip;
+	public static String SensorType_V_0_10;
+	public static String SensorType_MA_4_20;
+	public static String SensorType_NTC;
+	public static String ARM_SerialPortBaudRate;
+	public static String PMC_PeriodRounded;
+	public static String Calibration_PMCNotAvailable;
 	
 	// Variables
 	public static String Size_Label;

@@ -159,14 +159,16 @@ public class ArduinoUnoDACQConfiguration extends DACQConfiguration implements Pr
 	/**
 	 * @param channelName name of a channel (variable or channel of a module)
 	 * @return true if the values of this channel are transferred as the IEEE 754 bits of a float in hexadecimal :
-	 * analog inputs of the board and of the ADS1115 modules (physical values, see acquireAnalogInput() in ArduinoUnoProcess)
-	 * and variables of type float (see VariablesCodeGenerationDelegate)
+	 * analog inputs of the board and of the ADS1115 modules (physical values, see acquireAnalogInput() in ArduinoUnoProcess),
+	 * analog outputs AO0 to AO3 of the Portenta Machine Control (volts, see ArduinoUnoAnOutModule) and variables of type
+	 * float (see VariablesCodeGenerationDelegate)
 	 */
 	public boolean isFloatTransfer(String channelName) {
 		Channel channel = getChannelFromName(channelName);
 		if(channel == null) return false;
 		if(channel instanceof ArduinoUnoVariable) return ArduinoUnoVariableProperties.FLOAT.equals(channel.getProperty(ArduinoUnoVariableProperties.TYPE));
 		Module module = channel.getModule();
+		if(module instanceof ArduinoUnoAnOutModule) return ArduinoUnoBoardChannels.isPMCChannel(channel);
 		return module instanceof ArduinoUnoAnInModule || module instanceof ArduinoUnoADS1115Module;
 	}
 	
@@ -241,7 +243,7 @@ public class ArduinoUnoDACQConfiguration extends DACQConfiguration implements Pr
 	}
 
 	/*
-	 * Board : "Uno R3", "Uno R4 WiFi", "Uno R4 Minima"
+	 * Board : "Uno R3", "Uno R4 WiFi", "Uno R4 Minima", "Portenta Machine Control"
 	 */
 	@Override
 	public String getHardwareLabel() {
@@ -267,15 +269,16 @@ public class ArduinoUnoDACQConfiguration extends DACQConfiguration implements Pr
 	 */
 	private boolean isOfType(Module module, Channel channel, ChannelType channelType) {
 		if(channelType == ChannelType.ALL) return true;
-		if(!Boolean.valueOf(channel.getProperty(ArduinoUnoChannelProperties.USED))) return false;
+		// Used channels which exist on the board (Portenta Machine Control : AIN0 to AIN2, AO0 to AO3, DI0 to DI7, DO0 to DO7)
+		if(!ArduinoUnoBoardChannels.isUsed(channel)) return false;
 		String inOut = channel.getProperty(ArduinoUnoDigInOutChannelProperties.IN_OUT);
 		switch (channelType) {
 		case ANALOG_INPUT:
 			// Analog inputs of the board and ADS1115 inputs
 			return module instanceof ArduinoUnoAnInModule || module instanceof ArduinoUnoADS1115Module;
 		case ANALOG_OUTPUT:
-			// PWM outputs, and DAC output of the R4 boards only
-			return module instanceof ArduinoUnoAnOutModule && (!ArduinoUnoAnOutModule.isDACChannel(channel) || ArduinoUnoAnInModuleProperties.isR4(this));
+			// PWM outputs, DAC output of the R4 boards only, AO0 to AO3 of the Portenta Machine Control only (see ArduinoUnoBoardChannels)
+			return module instanceof ArduinoUnoAnOutModule;
 		case DIGITAL_INPUT:
 			// input or input_pullup
 			return module instanceof ArduinoUnoDigInOutModule && !ArduinoUnoDigInOutChannelProperties.OUTPUT.equals(inOut);

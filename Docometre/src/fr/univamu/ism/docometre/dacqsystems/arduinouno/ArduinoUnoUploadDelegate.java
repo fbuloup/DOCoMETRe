@@ -46,6 +46,7 @@ import java.io.File;
 import java.io.FileWriter;
 import java.io.IOException;
 import java.io.InputStreamReader;
+import java.util.concurrent.TimeUnit;
 
 import org.eclipse.core.runtime.Platform;
 
@@ -63,12 +64,16 @@ public final class ArduinoUnoUploadDelegate {
 	/**
 	 * @param dacqConfiguration the DACQ configuration (upload tool and its path, revision of the board)
 	 * @param devicePath the serial port of the board
-	 * @param binaryFilePath the file to upload : .hex file (R3), .bin file (R4 WiFi, arduino-cli only)
+	 * @param binaryFilePath the file to upload : .hex file (R3), .bin file (R4 WiFi and Portenta Machine Control,
+	 * arduino-cli only)
 	 * @return the upload command line
 	 */
 	public static String getUploadCommand(DACQConfiguration dacqConfiguration, String devicePath, String binaryFilePath) {
+		String arduinoUnoRelease = dacqConfiguration.getProperty(ArduinoUnoDACQConfigurationProperties.REVISION);
 		boolean useCLI = "true".equals(dacqConfiguration.getProperty(ArduinoUnoDACQConfigurationProperties.USE_ARDUINOCLI));
-		if(!useCLI) {
+		// ARM boards (Uno R4 WiFi, Uno R4 Minima, Portenta Machine Control) : arduino-cli only (avrdude uploads to the
+		// ATmega328P of the Uno R3)
+		if(!useCLI && !ArduinoUnoDACQConfigurationProperties.isARM(arduinoUnoRelease)) {
 			String avrDudePath = dacqConfiguration.getProperty(ArduinoUnoDACQConfigurationProperties.AVRDUDE_PATH);
 			String confFilePath = "";
 			if(Platform.getOS().equals(Platform.OS_WIN32)) confFilePath = avrDudePath.replaceAll("avrdude.exe$", "");
@@ -77,12 +82,7 @@ public final class ArduinoUnoUploadDelegate {
 			if(Platform.getOS().equals(Platform.OS_WIN32)) confFilePath = "\"" + confFilePath + "\"";
 			return avrDudePath + " -C " + confFilePath +  " -p m328p -c arduino -P " + devicePath + " -U flash:w:" + binaryFilePath + ":i"; 
 		}
-		String arduinoUnoRelease = dacqConfiguration.getProperty(ArduinoUnoDACQConfigurationProperties.REVISION);
-		boolean isRelease4Wifi = ArduinoUnoDACQConfigurationProperties.REVISION_R4_WIFI.equals(arduinoUnoRelease);
-		boolean isRelease4Minima = ArduinoUnoDACQConfigurationProperties.REVISION_R4_MINIMA.equals(arduinoUnoRelease);
-		String fullQualifiedBoardName = "arduino:avr:uno";
-		if(isRelease4Wifi) fullQualifiedBoardName = "arduino:renesas_uno:unor4wifi";
-		if(isRelease4Minima) fullQualifiedBoardName = "arduino:renesas_uno:minima";
+		String fullQualifiedBoardName = ArduinoUnoDACQConfigurationProperties.getFullyQualifiedBoardName(arduinoUnoRelease);
 		String arduinoCLIPATH = dacqConfiguration.getProperty(ArduinoUnoDACQConfigurationProperties.ARDUINOCLI_PATH);
 		return arduinoCLIPATH + " upload -p " + devicePath + " --fqbn " + fullQualifiedBoardName + " -i " + binaryFilePath;
 	}
@@ -112,19 +112,90 @@ public final class ArduinoUnoUploadDelegate {
 	}
 	
 	/**
-	 * Runs an upload script (see {@link #createUploadScript(String, String)})
+	 * Maximum duration of an upload : the upload tool is stopped after it
+	 */
+	public static final long UPLOAD_TIMEOUT_MS = 120000;
+	
+	/**
+	 * Result of an upload script : exit code of the script (exit code of the upload tool), error output of the upload
+	 * tool, and whether the upload has been stopped because it lasted too long
+	 */
+	public static final class UploadResult {
+		private final int exitCode;
+		private final String errorOutput;
+		private final boolean timedOut;
+		
+		public UploadResult(int exitCode, String errorOutput, boolean timedOut) {
+			this.exitCode = exitCode;
+			this.errorOutput = errorOutput;
+			this.timedOut = timedOut;
+		}
+		
+		public int getExitCode() {
+			return exitCode;
+		}
+		
+		public String getErrorOutput() {
+			return errorOutput;
+		}
+		
+		public boolean isTimedOut() {
+			return timedOut;
+		}
+		
+		/**
+		 * @param exitCodeOnly true if the error output is not used : dfu-util (Portenta Machine Control) writes "Error
+		 * during download get_status" when the board restarts at the end of a successful upload
+		 * @return true if the upload failed : time out, exit code not 0 or, if not exitCodeOnly, "error" in the error output
+		 */
+		public boolean hasFailed(boolean exitCodeOnly) {
+			if(timedOut || exitCode != 0) return true;
+			return !exitCodeOnly && ArduinoUnoUploadDelegate.hasFailed(errorOutput);
+		}
+	}
+	
+	/**
+	 * Runs an upload script (see {@link #createUploadScript(String, String)}). The standard output of the upload tool
+	 * (progress of dfu-util, bossac...) is written in uploadOutput.txt, next to the script, and its error output is read
+	 * while it runs : a full pipe, never read, would block the tool. The tool is stopped after timeOutMs.
+	 */
+	public static UploadResult runUpload(String scriptPath, long timeOutMs) throws IOException, InterruptedException {
+		ProcessBuilder processBuilder = new ProcessBuilder(scriptPath);
+		processBuilder.redirectOutput(new File(new File(scriptPath).getParentFile(), "uploadOutput.txt"));
+		java.lang.Process process = processBuilder.start();
+		StringBuilder message = new StringBuilder();
+		Thread errorReader = new Thread(() -> {
+			try (BufferedReader error = new BufferedReader(new InputStreamReader(process.getErrorStream()))) {
+				String line;
+				while((line = error.readLine()) != null) {
+					synchronized (message) {
+						message.append(line).append("\n");
+					}
+				}
+			} catch (IOException e) {
+				// Stream closed : the tool has been stopped
+			}
+		}, "Upload error output");
+		errorReader.setDaemon(true);
+		errorReader.start();
+		boolean finished = process.waitFor(timeOutMs, TimeUnit.MILLISECONDS);
+		if(!finished) {
+			// The script runs the upload tool (arduino-cli, avrdude) : both are stopped
+			process.descendants().forEach(ProcessHandle::destroyForcibly);
+			process.destroyForcibly();
+		}
+		errorReader.join(1000);
+		synchronized (message) {
+			return new UploadResult(finished ? process.exitValue() : -1, message.toString(), !finished);
+		}
+	}
+	
+	/**
+	 * Runs an upload script (see {@link #runUpload(String, long)}, time out of {@link #UPLOAD_TIMEOUT_MS})
 	 * @return the error output of the upload tool, empty if there is none
 	 */
 	public static String runUploadScript(String scriptPath) throws IOException, InterruptedException {
-		java.lang.Process processCMD = Runtime.getRuntime().exec(new String[] {scriptPath});
-		// Error output read before waiting for the end : the tool could be blocked by a full pipe
-		StringBuilder message = new StringBuilder();
-		try (BufferedReader error = new BufferedReader(new InputStreamReader(processCMD.getErrorStream()))) {
-			String line;
-			while((line = error.readLine()) != null) message.append(line).append("\n");
-		}
-		processCMD.waitFor();
-		return message.toString();
+		return runUpload(scriptPath, UPLOAD_TIMEOUT_MS).getErrorOutput();
 	}
 	
 	/**

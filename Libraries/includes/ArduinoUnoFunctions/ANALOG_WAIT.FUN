@@ -28,3 +28,33 @@ do {\n\
 		aWaitTime_HashCode = millis();\n\
 	}\n\
 } while(physicalValue comparator channelValue);
+
+# Uno R3 : FUNCTION_CODE_R3 replaces FUNCTION_CODE : no globalSerialMessage (ARM boards only), the message is sent
+# with Serial (the real time loop is not running : the initialization segment is run with interrupts enabled)
+FUNCTION_CODE_R3 = aWaitTime_HashCode = 0;\n\
+// First read discarded : memory effect of the sample-and-hold\n\
+analogRead(channelNumber);\n\
+do {\n\
+	if(millis() - aWaitTime_HashCode > 1000) {\n\
+		sprintf(serialMessage, "%d:%lu:%d", 0, 0, 100);\n\
+		Serial.println(serialMessage);\n\
+		Serial.flush();\n\
+		aWaitTime_HashCode = millis();\n\
+	}\n\
+} while(physicalValue comparator channelValue);
+
+# Portenta Machine Control : FUNCTION_CODE_PMC (and optionally DECLARATION_PMC...), when defined, replaces FUNCTION_CODE :
+# its inputs are read with the Arduino_PortentaMachineControl library (physicalValue : calibration of
+# MachineControl_AnalogIn.read(channelNumber), see AnalogWaitFunction).
+FUNCTION_CODE_PMC = aWaitTime_HashCode = 0;\n\
+// First read discarded : memory effect of the sample-and-hold\n\
+MachineControl_AnalogIn.read(channelNumber);\n\
+do {\n\
+	if(millis() - aWaitTime_HashCode > 1000) {\n\
+		sprintf(serialMessage, "%d:%lu:%d", 0, 0, 100);\n\
+		globalSerialMessage = serialMessage;\n\
+		globalSerialMessage += "\\n";\n\
+		globalSerialMessage.send();\n\
+		aWaitTime_HashCode = millis();\n\
+	}\n\
+} while(physicalValue comparator channelValue);

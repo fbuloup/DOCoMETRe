@@ -78,6 +78,7 @@ import fr.univamu.ism.docometre.dacqsystems.Module;
 import fr.univamu.ism.docometre.dacqsystems.Property;
 import fr.univamu.ism.docometre.dacqsystems.PropertyObserver;
 import fr.univamu.ism.docometre.dacqsystems.arduinouno.ArduinoUnoDigInOutChannelProperties;
+import fr.univamu.ism.docometre.dacqsystems.arduinouno.ArduinoUnoBoardChannels;
 import fr.univamu.ism.docometre.dacqsystems.arduinouno.ArduinoUnoAnInChannelProperties;
 import fr.univamu.ism.docometre.dacqsystems.arduinouno.ArduinoUnoChannelProperties;
 import fr.univamu.ism.docometre.dacqsystems.arduinouno.ArduinoUnoDACQConfigurationProperties;
@@ -308,6 +309,8 @@ public class ArduinoUnoChannelEditingSupport extends EditingSupport implements P
 
 	@Override
 	protected boolean canEdit(Object element) {
+		// Portenta Machine Control : direction of its digital inputs DI0 to DI7 and outputs DO0 to DO7 fixed
+		if(property == ArduinoUnoDigInOutChannelProperties.IN_OUT && element instanceof Channel && ArduinoUnoBoardChannels.isPMCChannel((Channel)element)) return false;
 		if(property == ArduinoUnoAnInChannelProperties.CALIBRATED) return element instanceof Channel && ArduinoUnoAnInChannelProperties.CALIBRATION.isCalibrated((Channel)element);
 		return true;
 	}

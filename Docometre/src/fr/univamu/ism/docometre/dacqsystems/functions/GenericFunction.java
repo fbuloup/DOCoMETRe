@@ -58,6 +58,7 @@ import fr.univamu.ism.docometre.dacqsystems.DACQConfiguration;
 import fr.univamu.ism.docometre.dacqsystems.Process;
 import fr.univamu.ism.docometre.dacqsystems.adwin.ADWinDACQConfiguration;
 import fr.univamu.ism.docometre.dacqsystems.arduinouno.ArduinoUnoDACQConfiguration;
+import fr.univamu.ism.docometre.dacqsystems.arduinouno.ArduinoUnoDACQConfigurationProperties;
 import fr.univamu.ism.docometre.scripteditor.actions.FunctionFactory;
 import fr.univamu.ism.process.Function;
 import fr.univamu.ism.process.Script;
@@ -70,6 +71,30 @@ public class GenericFunction extends Function {
 	public static String UNO_FINALIZE_INDENT = "";
 	
 	private static final long serialVersionUID = 1L;
+	
+	/**
+	 * Arduino : property of the function file for the board of the DACQ configuration, if the file defines it :
+	 * <ul>
+	 * <li>Portenta Machine Control : the key suffixed by "_PMC" (e.g. FUNCTION_CODE_PMC), its inputs and outputs are not
+	 * read or written with analogRead(), digitalWrite()... ;</li>
+	 * <li>Uno R3 : the key suffixed by "_R3" (e.g. FUNCTION_CODE_R3), its messages are sent with Serial (no
+	 * globalSerialMessage, which exists on the ARM boards only).</li>
+	 * </ul>
+	 * Otherwise the key itself.
+	 */
+	public static String getArduinoProperty(Object context, String functionFileName, String key, DACQConfiguration dacqConfiguration) {
+		if(dacqConfiguration != null) {
+			String revision = dacqConfiguration.getProperty(ArduinoUnoDACQConfigurationProperties.REVISION);
+			String suffix = null;
+			if(ArduinoUnoDACQConfigurationProperties.isPMC(revision)) suffix = "_PMC";
+			else if(!ArduinoUnoDACQConfigurationProperties.isARM(revision)) suffix = "_R3";
+			if(suffix != null) {
+				String boardProperty = FunctionFactory.getProperty(context, functionFileName, key + suffix);
+				if(boardProperty != null && !boardProperty.isEmpty()) return boardProperty;
+			}
+		}
+		return FunctionFactory.getProperty(context, functionFileName, key);
+	}
 	
 	public static String getCommentedCode(GenericFunction genericFunction, Object context) {
 		String commentChar = "";

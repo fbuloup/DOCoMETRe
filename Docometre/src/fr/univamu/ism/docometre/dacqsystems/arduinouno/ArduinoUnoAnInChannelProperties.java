@@ -117,13 +117,36 @@ public final class ArduinoUnoAnInChannelProperties extends Property {
 	public static final int R3_LEVELS = 1024; // 10 bits
 	public static final int R4_LEVELS = 16384; // 14 bits
 	public static final int ADS1115_LEVELS = 32768; // 16 bits signed
+	public static final int PMC_LEVELS = 65536; // Portenta Machine Control : 16 bits
+	
+	/**
+	 * Portenta Machine Control : voltage of the reference of its ADC, measured (3.0 V in the examples of the
+	 * Arduino_PortentaMachineControl library : 0 - 10 V inputs measured 11.07 V for 65535 instead of 10.69 V)
+	 */
+	public static final double PMC_REFERENCE_VOLTAGE = 3.1;
+	/** Portenta Machine Control : divider of its 0 - 10 V inputs (Arduino_PortentaMachineControl library) */
+	public static final double PMC_0_10_V_DIVIDER = 0.28057;
+	/** Portenta Machine Control : sense resistor (Ohm) of its 4 - 20 mA inputs (Arduino_PortentaMachineControl library) */
+	public static final double PMC_4_20_MA_SENSE_RESISTOR = 120;
+	
+	/**
+	 * @return the full scale of the analog inputs of the Portenta Machine Control for their type of sensor : about 11 V
+	 * (0 - 10 V), about 25.8 mA (4 - 20 mA), voltage of the ADC (NTC : the resistance is not linear with the raw value)
+	 */
+	public static double getPMCFullScale(String sensorType) {
+		if(ArduinoUnoAnInModuleProperties.SENSOR_TYPE_MA_4_20.equals(sensorType)) return PMC_REFERENCE_VOLTAGE / PMC_4_20_MA_SENSE_RESISTOR * 1000;
+		if(ArduinoUnoAnInModuleProperties.SENSOR_TYPE_NTC.equals(sensorType)) return PMC_REFERENCE_VOLTAGE;
+		return PMC_REFERENCE_VOLTAGE / PMC_0_10_V_DIVIDER;
+	}
 	
 	/**
 	 * Default calibration of an analog input : raw values of the converter <-> voltages, given by
 	 * <ul>
 	 * <li>analog inputs of the board : 0 / levels <-> 0 V / voltage of the analog reference of the module (DEFAULT,
 	 * INTERNAL or EXTERNAL), levels of the revision of the board (1024 on R3, 16384 on R4) ;</li>
-	 * <li>ADS1115 inputs : -32768 / 32768 <-> -/+ full scale of the gain of the input.</li>
+	 * <li>ADS1115 inputs : -32768 / 32768 <-> -/+ full scale of the gain of the input ;</li>
+ * <li>analog inputs of the Portenta Machine Control : 0 / 65536 <-> 0 / full scale of the type of sensor of the module
+ * (see {@link #getPMCFullScale(String)}).</li>
 	 * </ul>
 	 * @return null if the channel is not in an analog inputs module or if its configuration is not known
 	 */
@@ -137,6 +160,8 @@ public final class ArduinoUnoAnInChannelProperties extends Property {
 		if(module instanceof ArduinoUnoAnInModule) {
 			DACQConfiguration dacqConfiguration = module.getDACQConfiguration();
 			if(dacqConfiguration == null) return null;
+			if(ArduinoUnoDACQConfigurationProperties.isPMC(dacqConfiguration.getProperty(ArduinoUnoDACQConfigurationProperties.REVISION)))
+				return new RawCalibration.Range(0, PMC_LEVELS, 0, getPMCFullScale(ArduinoUnoAnInModuleProperties.getSensorType(module)));
 			int levels = ArduinoUnoAnInModuleProperties.isR4(dacqConfiguration) ? R4_LEVELS : R3_LEVELS;
 			return new RawCalibration.Range(0, levels, 0, ArduinoUnoAnInModuleProperties.getReferenceVoltage(module));
 		}
@@ -196,7 +221,20 @@ public final class ArduinoUnoAnInChannelProperties extends Property {
 	}
 	
 	/**
-	 * @param rawValueCode code of the raw value of the input (analogRead(...))
+	 * @return the C code of the raw value of an analog input : analogRead(channelNumber) on the Uno,
+	 * MachineControl_AnalogIn.read(channelNumber) on the Portenta Machine Control
+	 */
+	public static String getRawValueCode(Channel channel) {
+		String channelNumber = channel.getProperty(ChannelProperties.CHANNEL_NUMBER);
+		Module module = channel.getModule();
+		DACQConfiguration dacqConfiguration = module != null ? module.getDACQConfiguration() : null;
+		if(dacqConfiguration != null && ArduinoUnoDACQConfigurationProperties.isPMC(dacqConfiguration.getProperty(ArduinoUnoDACQConfigurationProperties.REVISION)))
+			return "MachineControl_AnalogIn.read(" + channelNumber + ")";
+		return "analogRead(" + channelNumber + ")";
+	}
+	
+	/**
+	 * @param rawValueCode code of the raw value of the input (see getRawValueCode)
 	 * @return the C code of the physical value of an analog input : k * rawValueCode + b, in single precision
 	 * @throws IllegalArgumentException if the calibration of the input is not valid
 	 */

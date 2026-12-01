@@ -243,15 +243,15 @@ public final class AnalogWaitFunction extends GenericFunction {
 			if(step == ArduinoUnoCodeSegmentProperties.DECLARATION) {
 				code = code + "// Analog Wait Function declaration\n";
 				String key = ArduinoUnoCodeSegmentProperties.DECLARATION.toString();
-				String temporaryCode = FunctionFactory.getProperty(process, functionFileName, key.toUpperCase());
+				String temporaryCode = getArduinoProperty(process, functionFileName, key.toUpperCase(), dacqConfiguration);
 				code = code + temporaryCode.replaceAll("HashCode", hashCode);
 			}
 			if(step == ScriptSegmentType.INITIALIZE || step == ScriptSegmentType.LOOP || step == ScriptSegmentType.FINALIZE) {
 				// Récupérer la bonne propriété dans le fichier functionFileName en fonction du bon device 
 				String indent = (step == ScriptSegmentType.FINALIZE) ? UNO_FINALIZE_INDENT : UNO_DEFAULT_INDENT;
-				code = code + "\n" +  indent + "// Analog Input Function\n";
+				code = code + "\n" +  indent + "// Analog Wait Function\n";
 				String key = FUNCTION_CODE;
-				String temporaryCode = FunctionFactory.getProperty(process, functionFileName, key.toUpperCase());
+				String temporaryCode = getArduinoProperty(process, functionFileName, key.toUpperCase(), dacqConfiguration);
 
 				channelName  = getProperty(channelNameKey, "");
 				channelValue  = getProperty(channelValueKey, "");
@@ -278,7 +278,7 @@ public final class AnalogWaitFunction extends GenericFunction {
 					String channelNumber = foundChannel.getProperty(ChannelProperties.CHANNEL_NUMBER);
 					// Physical value computed from the raw value of the converter (calibration from the raw values) : the
 					// value to wait for (channelValue) is a physical value
-					String physicalValue = ArduinoUnoAnInChannelProperties.getPhysicalValueCode(foundChannel, "analogRead(" + channelNumber + ")");
+					String physicalValue = ArduinoUnoAnInChannelProperties.getPhysicalValueCode(foundChannel, ArduinoUnoAnInChannelProperties.getRawValueCode(foundChannel));
 					temporaryCode = temporaryCode.replace(physicalValueKey, physicalValue);
 					temporaryCode = UNO_DEFAULT_INDENT + temporaryCode.replaceAll(channelNameKey, channelName).replaceAll(channelNumberKey, channelNumber);
 					temporaryCode = temporaryCode.replaceAll(channelValueKey, channelValue).replaceAll(comparatorKey, comparator);

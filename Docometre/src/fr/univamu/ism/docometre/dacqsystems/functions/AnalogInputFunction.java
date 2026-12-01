@@ -187,7 +187,7 @@ public final class AnalogInputFunction extends GenericFunction {
 				String indent = (step == ScriptSegmentType.FINALIZE) ? UNO_FINALIZE_INDENT : UNO_DEFAULT_INDENT;
 				code = code + "\n" +  indent + "// Analog Input Function\n";
 				String key = FUNCTION_CODE;
-				String temporaryCode = FunctionFactory.getProperty(process, functionFileName, key.toUpperCase());
+				String temporaryCode = getArduinoProperty(process, functionFileName, key.toUpperCase(), dacqConfiguration);
 				// Retrieve associated analog input module
 				channelName  = getProperty(channelNameKey, "");
 				Module[] modules = dacqConfiguration.getModules();
@@ -210,7 +210,7 @@ public final class AnalogInputFunction extends GenericFunction {
 				if(foundModule != null && foundChannel != null) {
 					String channelNumber = foundChannel.getProperty(ChannelProperties.CHANNEL_NUMBER);
 					// Physical value computed from the raw value of the converter (calibration from the raw values)
-					String physicalValue = ArduinoUnoAnInChannelProperties.getPhysicalValueCode(foundChannel, "analogRead(" + channelNumber + ")");
+					String physicalValue = ArduinoUnoAnInChannelProperties.getPhysicalValueCode(foundChannel, ArduinoUnoAnInChannelProperties.getRawValueCode(foundChannel));
 					temporaryCode = temporaryCode.replace(physicalValueKey, physicalValue);
 					temporaryCode = UNO_DEFAULT_INDENT + temporaryCode.replaceAll(channelNameKey, channelName).replaceAll(channelNumberKey, channelNumber);
 					code = code + temporaryCode + "\n";

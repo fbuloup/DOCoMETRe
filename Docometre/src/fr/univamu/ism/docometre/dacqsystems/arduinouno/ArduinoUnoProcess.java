@@ -135,6 +135,11 @@ public class ArduinoUnoProcess extends Process {
 	// parameters management, board issue).
 	private static final long PARAMETERS_ANSWER_TIMEOUT_MS = 1000;
 	private static final int PARAMETERS_SENDING_ATTEMPTS = 2;
+	// Portenta Machine Control : stack of the real time loop thread, in bytes (variables of the process are global)
+	private static final int PMC_REALTIME_LOOP_STACK_SIZE = 16384;
+	// Native USB boards (Uno R4 Minima, Portenta Machine Control) : after an upload, their USB serial port is available
+	// again after some time
+	private static final long NATIVE_USB_SERIAL_PORT_AFTER_UPLOAD_TIMEOUT_MS = 15000;
 
 	public static final long serialVersionUID = DACQConfiguration.serialVersionUID;
 	public static String previousINOHexFilePath = "";
@@ -201,6 +206,17 @@ public class ArduinoUnoProcess extends Process {
 		// propagated : the Arduino sends them before 's' and waits for the answer of the PC (2 attempts of
 		// about 500 ms at most, see ArduinoUnoParametersCode).
 		private static final long STOP_REPLY_WITH_PROPAGATION_TIMEOUT_MS = 1500;
+		// Stop request ('s' char) sent again when the Arduino still runs this time (s) after the time it had when the stop was
+		// requested (see waitForStopReply()) : 's' lost or kept on the way (Uno R3 at 500 Hz, about one stop out of three)
+		private static final float STOP_SENT_AGAIN_AFTER_S = 0.3f;
+		// Stop request sent again at most this number of times
+		private static final int STOP_SENT_AGAIN_MAXIMUM = 5;
+		// Stop request sent again : wait for the 'w' char before requesting the restart, the Arduino may have been
+		// restarted by an 's' char sent again after its own 's' char
+		private static final long READY_AFTER_STOP_SENT_AGAIN_TIMEOUT_MS = 100;
+		// Data message ("transferNumber:value" or "0:time:workload") : a line which starts so and can not be read has been
+		// corrupted on the serial link (chars lost or mixed, see handleMessageAtEnd())
+		private static final Pattern DATA_MESSAGE = Pattern.compile("^-?\\d+:.*");
 		
 		private SerialPort serialPort;
 		private boolean terminate;
@@ -208,6 +224,10 @@ public class ArduinoUnoProcess extends Process {
 		private float time;
 		private float value;
 		private float realTime, workload;
+		// True when a "0:time:workload" message has been received during the trial
+		private boolean timeWorkloadReceived;
+		// True when the period exceeded has been written in the diary (once per trial, see checkWorkload())
+		private boolean periodExceededReported;
 		private Channel[] transferedChannelsOrderedByTransferNumber;
 		// True for the channels whose values are transferred as the IEEE 754 bits of a float in hexadecimal, in the
 		// order of the transfer numbers (see ArduinoUnoDACQConfiguration#isFloatTransfer)
@@ -229,6 +249,9 @@ public class ArduinoUnoProcess extends Process {
 		private long propagationStartNanos;
 		// 'w' char received while waiting for the 's' char of the Arduino (see waitForStopReply())
 		private boolean readyReceived;
+		// Stop request sent again (see waitForStopReply()) : time of the Arduino at the last stop request, number of requests sent again
+		private float stopRequestRealTime;
+		private int stopSentAgainCount;
 		// Samples received during the end handshake, kept (see handleMessageAtEnd())
 		private int samplesReceivedAtEnd;
 		// A message of the process has been received : the Arduino has received the 'r' char (see run())
@@ -261,14 +284,22 @@ public class ArduinoUnoProcess extends Process {
 					appendToEventDiary("Serial port kept open since the previous trial : Arduino ready without restart");
 					TrialTimings.log("serial port kept open since the previous trial (Arduino not restarted)");
 				} else {
+					// Native USB boards (Uno R4 Minima, Portenta Machine Control) : their USB serial port disappears during
+					// an upload and is available again when the uploaded process has started
+					boolean nativeUSBUploaded = ArduinoUnoDACQConfigurationProperties.isNativeUSB(revision) && uploadedForThisTrial;
 					serialPort = new SerialPort(serialPortDevicePath);
 					if(serialPort.isOpened()) serialPort.closePort();
-					serialPort.openPort();
+					if(nativeUSBUploaded) openSerialPortAfterUpload();
+					else serialPort.openPort();
 					serialPort.setParams(serialPortBaudRate, SerialPort.DATABITS_8, SerialPort.STOPBITS_1, SerialPort.PARITY_NONE, true, true);
 					// Uno R3 : the board restarts when the serial port is opened, and spends about 1.5 s in its bootloader.
 					// The parameters and the 'r' char sent before the process waits for them would be lost (the process
 					// would wait for 'r' forever) : its 'w' char (started, waits for 'r') is waited for
 					if(release3) waitForReadyAfterOpening();
+					// Portenta Machine Control : its 'w' char is not waited for. Its USB serial port exists only when the
+					// uploaded process runs and the board does not restart when it is opened : the 'w' char has been sent
+					// before the opening and is lost. The start request (parameters, 'r' char) is kept in the reception
+					// buffer of the board until the process reads it, and is sent again if a 'w' char arrives first (see run())
 				}
 				Channel[] transferedChannels = getDACQConfiguration().getTransferedChannels();
 				transferedChannelsOrderedByTransferNumber = new Channel[transferedChannels.length];
@@ -411,6 +442,8 @@ public class ArduinoUnoProcess extends Process {
 		                    	if(trsfrNum == 0) {
 		                    		realTime = time;
 		                    		workload = value;
+		                    		timeWorkloadReceived = true;
+		                    		checkWorkload();
 		                    		timeAfter = System.currentTimeMillis()/1000d;
 		                    		if(timeAfter - timeBefore > 1) {
 		                    			String name;
@@ -466,6 +499,7 @@ public class ArduinoUnoProcess extends Process {
 		                    			TrialTimings.log("end of process signaled by Arduino ('s' received)");
 		                    		}
 		                    		appendToEventDiary("\nReceived stop 's' char");
+		                    		appendLastTimeWorkloadToEventDiary();
 		                    		stopReceived = true;
 		                    		forceTermination = true;// To send 's' in reply (end handshake) as Arduino is waiting for it.
 		                    	} else message.append((char)b);
@@ -494,13 +528,18 @@ public class ArduinoUnoProcess extends Process {
 	    					// then wait for the 's' of the Arduino (process terminated)
 	    					appendToEventDiary("\nStop 's' char not received !");
                     		appendToEventDiary("\nSend 's' char");
-	    					serialPort.writeByte((byte) 's');
+	    					// Time of the Arduino when the stop is requested : the 's' char is sent again if it still runs (see waitForStopReply())
+	    					stopRequestRealTime = realTime;
+	    					writeStopChar("stop request");
 	    					long replyStartNanos = System.nanoTime();
 	    					// Propagated parameters are sent by the Arduino before its 's' char
 	    					long stopReplyTimeOut = propagationExpected ? STOP_REPLY_WITH_PROPAGATION_TIMEOUT_MS : STOP_REPLY_TIMEOUT_MS;
 	    					boolean replyReceived = waitForStopReply(stopReplyTimeOut);
 	    					double replyDelayMs = (System.nanoTime() - replyStartNanos)/1e6;
-	    					if(replyReceived) appendToEventDiary("\nReceived stop 's' char after " + String.format("%.1f", replyDelayMs) + " ms");
+	    					if(replyReceived) {
+	    						appendToEventDiary("\nReceived stop 's' char after " + String.format("%.1f", replyDelayMs) + " ms");
+	    						appendLastTimeWorkloadToEventDiary();
+	    					}
 	    					else {
 	    						appendToEventDiary("\nStop 's' char not received after " + stopReplyTimeOut + " ms");
 	    						appendErrorMarkerAtCurrentDiaryLine("Stop 's' char not received after " + stopReplyTimeOut + " ms");
@@ -512,11 +551,17 @@ public class ArduinoUnoProcess extends Process {
 	    				// by the 's' of the stop request, it now waits for 'r' : no other 's')
 	    				long resetStartNanos = System.nanoTime();
 	    				boolean ready = readyReceived;
-	    				if(!readyReceived) {
+	    				// Stop request sent again : it may have restarted the Arduino after its 's' char (the restart must not be
+	    				// requested again, the 's' char would be read as parameters)
+	    				if(!ready && stopSentAgainCount > 0) {
+	    					ready = waitForReady(READY_AFTER_STOP_SENT_AGAIN_TIMEOUT_MS);
+	    					if(ready) appendToEventDiary("\nArduino already restarted by the stop request sent again ('w' char received)");
+	    				}
+	    				if(!ready) {
 	    					appendToEventDiary("\nSend 's' char to start reset");
-	    					serialPort.writeByte((byte) 's');
+	    					writeStopChar("restart request");
 	    					ready = waitForReady(READY_TIMEOUT_MS);
-	    				} else appendToEventDiary("\nArduino already restarted ('w' char received while waiting for its 's' char)");
+	    				} else if(readyReceived) appendToEventDiary("\nArduino already restarted ('w' char received while waiting for its 's' char)");
 	    				if(samplesReceivedAtEnd > 0) {
 	    					String samplesMessage = samplesReceivedAtEnd + " sample(s) received during the end handshake : kept";
 	    					// After the 's' char of the Arduino : process compiled before the last samples were sent first
@@ -584,6 +629,7 @@ public class ArduinoUnoProcess extends Process {
 				appendToEventDiary(ObjectsController.getResourceForObject(ArduinoUnoProcess.this).getName() + " duration (s) is about : " + Double.toString(processEndTime - processBeginTime));
 				appendToEventDiary("End time : " + Double.toString(processEndTime) + " sec.\n");
 				
+				checkSamplesNumbers();
 				appendToEventDiary("Total samples for transferred channels :");
 				for (int i = 0; i < nbSamples.length; i++) {
 					appendToEventDiary(transferedChannelsOrderedByTransferNumber[i].getProperty(ChannelProperties.NAME) + " : " + nbSamples[i]);
@@ -706,8 +752,7 @@ public class ArduinoUnoProcess extends Process {
 				types[i] = ((ArduinoUnoVariable)parameters[i]).getProperty(ArduinoUnoVariableProperties.TYPE);
 				sizes[i] = ((ArduinoUnoVariable)parameters[i]).getSize();
 			}
-			boolean int32 = ArduinoUnoDACQConfigurationProperties.REVISION_R4_WIFI.equals(getDACQConfiguration().getProperty(ArduinoUnoDACQConfigurationProperties.REVISION));
-			int32 = int32 || ArduinoUnoDACQConfigurationProperties.REVISION_R4_MINIMA.equals(getDACQConfiguration().getProperty(ArduinoUnoDACQConfigurationProperties.REVISION));
+			boolean int32 = ArduinoUnoDACQConfigurationProperties.isARM(getDACQConfiguration().getProperty(ArduinoUnoDACQConfigurationProperties.REVISION));
 			return new ArduinoUnoParameterFrames.Reception(types, sizes, int32, getPropagatedFlags());
 		}
 		
@@ -734,6 +779,16 @@ public class ArduinoUnoProcess extends Process {
 			StringBuilder line = takePendingLine();
 			long deadline = System.nanoTime() + timeOutMs*1_000_000L;
 			while(System.nanoTime() < deadline) {
+				// The Arduino still runs STOP_SENT_AGAIN_AFTER_S after the stop request (its "0:time:workload" messages) :
+				// the 's' char has been lost or kept on the way, it is sent again and the time out starts again
+				if(timeWorkloadReceived && realTime > stopRequestRealTime + STOP_SENT_AGAIN_AFTER_S && stopSentAgainCount < STOP_SENT_AGAIN_MAXIMUM) {
+					stopSentAgainCount++;
+					appendToEventDiary("\nStop 's' char sent again (Arduino still running at " + formater.format(realTime) + "sec.)");
+					TrialTimings.log("stop request ('s') sent again : Arduino still running at " + formater.format(realTime) + " s");
+					stopRequestRealTime = realTime;
+					writeStopChar("stop request sent again");
+					deadline = System.nanoTime() + timeOutMs*1_000_000L;
+				}
 				if(serialPort.getInputBufferBytesCount() > 0) {
 					byte[] bytes = serialPort.readBytes(1);
 					if(bytes == null || bytes.length == 0) continue;
@@ -753,6 +808,10 @@ public class ArduinoUnoProcess extends Process {
 					else line.append((char)b);
 				} else Thread.sleep(1);
 			}
+			// Line in progress kept for the next reading of the serial port (see waitForReady()) : before, it was lost and
+			// its end was read as a message of its own (a sample lost)
+			message.setLength(0);
+			message.append(line);
 			return false;
 		}
 
@@ -779,7 +838,21 @@ public class ArduinoUnoProcess extends Process {
 					}
 				} else Thread.sleep(1);
 			}
+			// Line in progress kept for the next reading of the serial port (see waitForStopReply())
+			message.setLength(0);
+			message.append(line);
 			return false;
+		}
+		
+		/*
+		 * Writes the 's' char (stop or restart request), written again once if the serial port has not written it
+		 */
+		private void writeStopChar(String request) throws SerialPortException {
+			if(serialPort.writeByte((byte) 's')) return;
+			appendToEventDiary("ERROR : 's' char (" + request + ") not written by the serial port : written again");
+			appendErrorMarkerAtCurrentDiaryLine("'s' char (" + request + ") not written by the serial port");
+			TrialTimings.log("'s' char (" + request + ") not written by the serial port : written again");
+			if(!serialPort.writeByte((byte) 's')) appendToEventDiary("ERROR : 's' char (" + request + ") not written by the serial port again");
 		}
 
 		/*
@@ -804,7 +877,12 @@ public class ArduinoUnoProcess extends Process {
 		private float parseValue(int transferNumber, String value) {
 			boolean floatTransfer = floatTransferedChannels != null && transferNumber >= 1 && transferNumber <= floatTransferedChannels.length 
 					&& floatTransferedChannels[transferNumber - 1];
-			if(floatTransfer) return Float.intBitsToFloat(Integer.parseUnsignedInt(value.trim(), 16));
+			if(floatTransfer) {
+				// Always 8 hexadecimal chars (see ArduinoUnoTransferCode) : another length is a corrupted message
+				String hexadecimal = value.trim();
+				if(hexadecimal.length() != 8) throw new NumberFormatException("IEEE 754 float in hexadecimal of " + hexadecimal.length() + " chars instead of 8 : " + hexadecimal);
+				return Float.intBitsToFloat(Integer.parseUnsignedInt(hexadecimal, 16));
+			}
 			return Float.parseFloat(value);
 		}
 		
@@ -837,6 +915,8 @@ public class ArduinoUnoProcess extends Process {
 				if(segments.length == 3 && Integer.parseInt(segments[0]) == 0) {
 					realTime = Float.parseFloat(segments[1])/1000000f;
 					workload = Float.parseFloat(segments[2]);
+					timeWorkloadReceived = true;
+					checkWorkload();
 					showWorkloadTime();
 					return;
 				}
@@ -853,9 +933,74 @@ public class ArduinoUnoProcess extends Process {
 					}
 				}
 			} catch (NumberFormatException e) {
-				// Not a data message : written in the diary below
+				// Not a data message which can be read : written in the diary below
 			}
+			// 's' char of the Arduino received after the time out of the PC : late end of the handshake, no data lost
+			if("s".equals(line)) {
+				appendToEventDiary("Arduino 's' char received late (after the time out of the PC)");
+				return;
+			}
+			// Error of the Arduino (e.g. "ERROR : messages lost, messages buffer full") : data lost
+			if(line.startsWith("ERROR")) {
+				appendToEventDiary(line);
+				appendErrorMarkerAtCurrentDiaryLine(line);
+				return;
+			}
+			// Data message which can not be read : chars lost or mixed on the serial link, data lost
+			if(DATA_MESSAGE.matcher(line).matches()) {
+				appendToEventDiary("ERROR : message corrupted on the serial link (data lost) : " + line);
+				appendErrorMarkerAtCurrentDiaryLine("Message corrupted on the serial link (data lost)");
+				return;
+			}
+			// Other message (e.g. text written by a block of the process)
 			appendToEventDiary("Message received during the end handshake : " + line);
+		}
+		
+		/*
+		 * End of the trial : the transferred channels of the same sample frequency must have the same number of samples
+		 * (acquired, generated or transferred in the same periods of the real time loop). Fewer samples : samples lost or
+		 * corrupted on the serial link (a corrupted message which can still be read can not be detected otherwise).
+		 */
+		private void checkSamplesNumbers() {
+			if(nbSamples == null || transferedChannelsOrderedByTransferNumber == null) return;
+			Map<String, Integer> maximumByFrequency = new LinkedHashMap<>();
+			for (int i = 0; i < nbSamples.length; i++) {
+				if(transferedChannelsOrderedByTransferNumber[i] == null) continue;
+				String frequency = transferedChannelsOrderedByTransferNumber[i].getProperty(ChannelProperties.SAMPLE_FREQUENCY);
+				maximumByFrequency.merge(String.valueOf(frequency), nbSamples[i], Math::max);
+			}
+			boolean markerAdded = false;
+			for (int i = 0; i < nbSamples.length; i++) {
+				if(transferedChannelsOrderedByTransferNumber[i] == null) continue;
+				String frequency = transferedChannelsOrderedByTransferNumber[i].getProperty(ChannelProperties.SAMPLE_FREQUENCY);
+				int expected = maximumByFrequency.get(String.valueOf(frequency));
+				if(nbSamples[i] >= expected) continue;
+				String name = transferedChannelsOrderedByTransferNumber[i].getProperty(ChannelProperties.NAME);
+				appendToEventDiary("ERROR : " + name + " : " + nbSamples[i] + " samples instead of " + expected + " (samples lost or corrupted on the serial link)");
+				if(!markerAdded) appendErrorMarkerAtCurrentDiaryLine("Samples lost or corrupted on the serial link");
+				markerAdded = true;
+			}
+		}
+		
+		/*
+		 * Period of the real time loop exceeded (workload of 200 %) : error written once per trial
+		 */
+		private void checkWorkload() {
+			// Workload of 200 % : the real time loop lasts more than its period (see computeWorkload() in the generated
+			// code). Its periods are lengthened and, on the Uno R3, the serial port is no more read (the real time loop
+			// interrupt has priority over the reception interrupt) : a stop requested by the user is not received
+			if(workload < 200 || periodExceededReported) return;
+			periodExceededReported = true;
+			appendToEventDiary("ERROR : period of the real time loop exceeded at " + formater.format(realTime) + "sec. (workload " + workload + "%) : reduce the frequency or the number of transferred channels");
+			appendErrorMarkerAtCurrentDiaryLine("Period of the real time loop exceeded (workload " + workload + "%)");
+		}
+		
+		/*
+		 * End of the trial : time and workload of the last "0:time:workload" message. The ones written while the
+		 * process runs, once per second at most, can be missing for a trial of about one second or less.
+		 */
+		private void appendLastTimeWorkloadToEventDiary() {
+			if(timeWorkloadReceived) appendToEventDiary("Last time and workload received : " + formater.format(realTime) + "sec. - Workload : " + workload + "%");
 		}
 		
 		/*
@@ -920,6 +1065,27 @@ public class ArduinoUnoProcess extends Process {
 		}
 		
 		/*
+		 * Native USB boards (Uno R4 Minima, Portenta Machine Control) : opens the serial port after an upload, as soon as
+		 * it is available again (their USB serial port disappears while the board is in its bootloader)
+		 */
+		private void openSerialPortAfterUpload() throws SerialPortException, InterruptedException {
+			long startNanos = System.nanoTime();
+			long deadline = startNanos + NATIVE_USB_SERIAL_PORT_AFTER_UPLOAD_TIMEOUT_MS*1_000_000L;
+			while(true) {
+				try {
+					serialPort.openPort();
+					break;
+				} catch (SerialPortException e) {
+					if(System.nanoTime() > deadline) throw e;
+					Thread.sleep(200);
+				}
+			}
+			double delayMs = (System.nanoTime() - startNanos)/1e6;
+			appendToEventDiary("Serial port available " + String.format("%.1f", delayMs) + " ms after the upload");
+			TrialTimings.log("serial port available " + String.format("%.1f", delayMs) + " ms after the upload");
+		}
+		
+		/*
 		 * The Arduino says it waits for 'r' ('w' char) although no message of the process has been received : the
 		 * start request (parameters, then 'r' char) has been lost, it is sent again (a few times at most).
 		 */
@@ -960,6 +1126,9 @@ public class ArduinoUnoProcess extends Process {
 
 	private transient String devicePath;
 	private transient RealTimeLoopJob realTimeLoopJob;
+	// Portenta Machine Control : process uploaded by the last loadProcess(), the USB serial port of the board is available
+	// again after some time (see RealTimeLoopJob)
+	private transient boolean uploadedForThisTrial;
 	// Values of the propagated parameters received and acknowledged at the end of the process, null if not received
 	private transient Map<ParameterVariable, String> propagatedValues;
 
@@ -973,6 +1142,10 @@ public class ArduinoUnoProcess extends Process {
 		boolean isRelease4Wifi = ArduinoUnoDACQConfigurationProperties.REVISION_R4_WIFI.equals(arduinoUnoRelease);
 		boolean isRelease4Minima = ArduinoUnoDACQConfigurationProperties.REVISION_R4_MINIMA.equals(arduinoUnoRelease);
 		boolean isRelease3 = ArduinoUnoDACQConfigurationProperties.REVISION_R3.equals(arduinoUnoRelease);
+		// Portenta Machine Control : real time loop run by a thread woken up by a ticker (see DECLARATION segment)
+		boolean isPMC = ArduinoUnoDACQConfigurationProperties.isPMC(arduinoUnoRelease);
+		// Uno R4 WiFi and Portenta Machine Control : messages of the real time loop sent by loop() (see SerialMessages)
+		boolean isARM = ArduinoUnoDACQConfigurationProperties.isARM(arduinoUnoRelease);
 		
 		int delay = Activator.getDefault().getPreferenceStore().getInt(GeneralPreferenceConstants.ARDUINO_DELAY_TIME_AFTER_SERIAL_PRINT);
 		
@@ -985,6 +1158,11 @@ public class ArduinoUnoProcess extends Process {
 				code = code + "#include <errno.h>\n";
 				code = code + "#include <limits.h>\n";
 				code = code + "#include <string.h>\n";
+			}
+			// Portenta Machine Control : mbed (real time loop thread and ticker) and its library
+			if(isPMC) {
+				code = code + "#include \"mbed.h\"\n";
+				code = code + "#include <Arduino_PortentaMachineControl.h>\n";
 			}
 			code = code + getGlobalLibrariesCode();
 			
@@ -1011,6 +1189,25 @@ public class ArduinoUnoProcess extends Process {
 		if(segment == ArduinoUnoCodeSegmentProperties.DECLARATION) {
 			if(isRelease4Wifi || isRelease4Minima) {
 				code = code + "FspTimer realtimeLoop_Timer;\n";
+			}
+			if(isPMC) {
+				code = code + "// Real time loop : the ticker interrupt wakes up the real time loop thread, which runs processing().\n";
+				code = code + "// processing() can not be run by the interrupt : with mbed, the ADC, the PWM and the I2C bus use\n";
+				code = code + "// mutexes, which can not be used in an interrupt. The thread has the highest priority.\n";
+				code = code + "mbed::Ticker realtimeLoop_Ticker;\n";
+				code = code + "rtos::Thread realtimeLoop_Thread(osPriorityRealtime, " + PMC_REALTIME_LOOP_STACK_SIZE + ");\n";
+				code = code + "void processing();\n";
+				code = code + "// Ticker interrupt : wakes up the real time loop thread\n";
+				code = code + "void realtimeLoop_Tick() {\n";
+				code = code + "\t\trealtimeLoop_Thread.flags_set(0x1);\n";
+				code = code + "}\n";
+				code = code + "// Real time loop thread : one run of processing() per tick\n";
+				code = code + "void realtimeLoop_Run() {\n";
+				code = code + "\t\twhile(true) {\n";
+				code = code + "\t\t\t\trtos::ThisThread::flags_wait_any(0x1);\n";
+				code = code + "\t\t\t\tprocessing();\n";
+				code = code + "\t\t}\n";
+				code = code + "}\n\n";
 			}
 			String gf = getDACQConfiguration().getProperty(ArduinoUnoDACQConfigurationProperties.GLOBAL_FREQUENCY);
 			code = code + "// Loop frequency in Hz\n";
@@ -1049,8 +1246,8 @@ public class ArduinoUnoProcess extends Process {
 			// Same variable for R3 and R4 WiFi : "time" can not be declared on R4 WiFi (time() C function of
 			// its core), it is an alias of rtTime (see DEFINE segment) so that processes use either name
 			code = code + "// Loop time in second (\"time\" is an alias of rtTime)\n";
-			if(isRelease3 || isRelease4Wifi || isRelease4Minima) code = code + "double rtTime;\n\n";
-			if(!isRelease3 && !isRelease4Wifi && !isRelease4Minima) {
+			if(isRelease3 || isARM) code = code + "double rtTime;\n\n";
+			if(!isRelease3 && !isARM) {
 				IResource dacqResource = ObjectsController.getResourceForObject(getDACQConfiguration());
 				Activator.logErrorMessage(ArduinoUnoMessages.arduinoRevisionNotSpecified);
 				Activator.logErrorMessage(NLS.bind(ArduinoUnoMessages.fixArduinoRevisionProperty, dacqResource.getFullPath().toPortableString()));
@@ -1076,7 +1273,7 @@ public class ArduinoUnoProcess extends Process {
 //			code = code + "bool firstLoop = true;\n\n";
 			code = code + "// String serialMessage\n";
 			code = code + "char serialMessage[64];\n";
-			if(isRelease4Wifi || isRelease4Minima) {
+			if(isARM) {
 				// Messages added in the real time loop interrupt : no dynamic memory (String) in the interrupt, the
 				// memory allocator is not reentrant (interrupt adding messages while loop() releases them)
 				code = code + "// Messages for the PC : added by the real time loop interrupt (globalSerialMessage += ...),\n";
@@ -1084,12 +1281,15 @@ public class ArduinoUnoProcess extends Process {
 				code = code + "#define SERIAL_MESSAGES_SIZE 2048\n";
 				code = code + "class SerialMessages {\n";
 				code = code + "\tpublic:\n";
-				code = code + "\t\tSerialMessages& operator+=(const char* text) {\n";
-				code = code + "\t\t\t\tsize_t length = strlen(text);\n";
+				code = code + "\t\t// Adds length chars of text (see sendTransfer())\n";
+				code = code + "\t\tvoid append(const char* text, size_t length) {\n";
 				code = code + "\t\t\t\tif(sizes[current] + length <= SERIAL_MESSAGES_SIZE) {\n";
 				code = code + "\t\t\t\t\t\tmemcpy(buffers[current] + sizes[current], text, length);\n";
 				code = code + "\t\t\t\t\t\tsizes[current] += length;\n";
 				code = code + "\t\t\t\t} else lost = true;\n";
+				code = code + "\t\t}\n";
+				code = code + "\t\tSerialMessages& operator+=(const char* text) {\n";
+				code = code + "\t\t\t\tappend(text, strlen(text));\n";
 				code = code + "\t\t\t\treturn *this;\n";
 				code = code + "\t\t}\n";
 				code = code + "\t\t// Messages removed (start of the process)\n";
@@ -1163,6 +1363,10 @@ public class ArduinoUnoProcess extends Process {
 			}
 			String baudRate = getDACQConfiguration().getProperty(ArduinoUnoDACQConfigurationProperties.BAUD_RATE);
 			code = code + "\t\tSerial.begin(" + baudRate + ");\n";
+			if(isPMC) {
+				code = code + "\t\t// Real time loop thread, waiting for the ticks of the real time loop (see startProcess())\n";
+				code = code + "\t\trealtimeLoop_Thread.start(mbed::callback(realtimeLoop_Run));\n";
+			}
 			code = code + "\t\tstartProcess();\n";
 			code = code + "}\n\n";
 			
@@ -1174,12 +1378,12 @@ public class ArduinoUnoProcess extends Process {
 			if(value == 0) value = 1;
 			code = code + "\t\tsendTimeWorkload = " + value + ";\n";
 			code = code + "\t\tworkload = 0;\n";
-			if(isRelease3 || isRelease4Wifi || isRelease4Minima) code = code + "\t\trtTime = 0;\n";
+			if(isRelease3 || isARM) code = code + "\t\trtTime = 0;\n";
 			code = code + "\t\ttimeIndex = 0;\n";
 			code = code + "\t\tterminateProcess = false;\n";
 			code = code + "\t\tstartLoop = false;\n";
 			code = code + "\t\trestartRequested = false;\n";
-			if(isRelease4Wifi || isRelease4Minima) code = code + "\t\tglobalSerialMessage = \"\";\n";
+			if(isARM) code = code + "\t\tglobalSerialMessage = \"\";\n";
 			code = code + "\t\t// Tell the PC that the board has (re)started and waits for 'r' char (end handshake)\n";
 			code = code + "\t\tSerial.println('" + READY_MESSAGE + "');\n";
 			code = code + "\t\tSerial.flush();\n";
@@ -1208,7 +1412,16 @@ public class ArduinoUnoProcess extends Process {
 			if(isRelease3) code = "}\n\nISR(TIMER1_COMPA_vect){\n";
 			if(isRelease4Wifi || isRelease4Minima) {
 				code = "}\n\nvoid processing(timer_callback_args_t *p_args){\n\n";
-				code = code + "\t\tunsigned long dt = micros();\n\n";
+				// Prefixed name : a variable "dt" of the process would be hidden by it (its values transferred instead of the
+				// ones of the process) and would change the workload
+				code = code + "\t\tunsigned long realtimeLoop_StartMicros = micros();\n\n";
+			}
+			if(isPMC) {
+				// Run by the real time loop thread (see realtimeLoop_Run())
+				code = "}\n\nvoid processing() {\n\n";
+				// Prefixed name : a variable "dt" of the process would be hidden by it (its values transferred instead of the
+				// ones of the process) and would change the workload
+				code = code + "\t\tunsigned long realtimeLoop_StartMicros = micros();\n\n";
 			}
 			
 			
@@ -1234,7 +1447,7 @@ public class ArduinoUnoProcess extends Process {
 			code = code + "\t\t\t\tstartLoop = ((char)Serial.read()) != 's';\n";
 			code = code + "\t\t\t\tif(!startLoop ) terminateProcess = true;\n";
 			code = code + "\t\t}\n";
-			if(isRelease3 || isRelease4Wifi || isRelease4Minima) code = code + "\t\trtTime = timeIndex*((double)loopPeriod/1000000.0);\n";
+			if(isRelease3 || isARM) code = code + "\t\trtTime = timeIndex*((double)loopPeriod/1000000.0);\n";
 			code = code + "\t\ttimeIndex++;\n";
 			
 			code = code + getCurrentProcess().getScript().getInitializeCode(this, ArduinoUnoCodeSegmentProperties.ACQUISITION);
@@ -1277,24 +1490,14 @@ public class ArduinoUnoProcess extends Process {
 			int prescaler = computeCounter0Prescaler(gf);
 			double dt = 1/(16000000.0/prescaler)*1000000;
 			if(isRelease3) code = code + "\t\t\t\tworkload = computeWorkload(TCNT0*" + dt + ");\n";
-			if(isRelease4Wifi || isRelease4Minima) {
-				code = code + "\t\t\t\tdt = micros() - dt;\n";
-				code = code + "\t\t\t\tworkload = computeWorkload((unsigned long)dt);\n";
+			if(isARM) {
+				code = code + "\t\t\t\tworkload = computeWorkload(micros() - realtimeLoop_StartMicros);\n";
 			}
 //			code = code + "\t\t\t\t\t\tsprintf(serialMessage, \"%d:%lu:%d\", 0, loopTime_MS, workload);\n";
 //			code = code + "\t\t\t\t\t\tsprintf(serialMessage, \"%d:%lu:%d\", 0, 10000.0 /*(unsigned long)(time*1000000)*/, workload);\n";
 			
-			if(isRelease4Wifi || isRelease4Minima) {
-				code = code + "\t\t\t\tsprintf(serialMessage, \"%d:%lu:%d\", 0, (unsigned long)(rtTime*1000000.0), workload);\n";
-				code = code + "\t\t\t\tglobalSerialMessage += serialMessage;\n";
-				code = code + "\t\t\t\tglobalSerialMessage += \"\\n\";\n";
-				
-			}
-			if(isRelease3) {
-				code = code + "\t\t\t\tsprintf(serialMessage, \"%d:%lu:%d\", 0, (unsigned long)(rtTime*1000000.0), workload);\n";
-				code = code + "\t\t\t\tSerial.println(serialMessage);\n";
-				code = code + "\t\t\t\tSerial.flush();\n";
-			}
+			// "0:time:workload" (see ArduinoUnoTransferCode)
+			code = code + "\t\t\t\ttransferTimeWorkload((unsigned long)(rtTime*1000000.0), workload);\n";
 			if(delay > 0) code = code + "\t\t\t\tdelayMicroseconds(" + delay + ");\n";
 			code = code + "\t\t\t\tsendTimeWorkload = 0;\n";
 			
@@ -1323,7 +1526,7 @@ public class ArduinoUnoProcess extends Process {
 				code = code + "\t\t// Propagated parameters, then 's' char, are sent by loop()\n";
 				code = code + "\t\tpropagationInProgress = true;\n";
 			}
-			if(isRelease4Wifi || isRelease4Minima) code = code + "\t\tstartLoop = false;\n";
+			if(isARM) code = code + "\t\tstartLoop = false;\n";
 			if(isRelease3 && !hasPropagatedParameters()) {
 				code = code + "\t\tSerial.println('s');\n";
 				code = code + "\t\tSerial.flush();\n";
@@ -1350,12 +1553,17 @@ public class ArduinoUnoProcess extends Process {
 				code = code + "\t\t// Stop real time loop timer\n";
 				code = code + "\t\trealtimeLoop_Timer.stop();\n";
 			}
+			if(isPMC) {
+				// Called by loop() : the real time loop thread, of higher priority, waits for the next tick
+				code = code + "\t\t// Stop real time loop ticker : the real time loop thread is no more woken up\n";
+				code = code + "\t\trealtimeLoop_Ticker.detach();\n";
+			}
 			code = code + getOutputsResetCode();
 			code = code + "\t\tstartProcess();\n";
 			code = code + "}\n\n";
 			
 			code = code + "void loop() {\n";
-			if(isRelease4Wifi || isRelease4Minima) {
+			if(isARM) {
 				// The end of process state is read BEFORE sending the messages. The real time loop interrupt can occur
 				// while loop() runs : if it ends the process after send() (last samples added, then terminateProcess,
 				// startLoop and propagationInProgress set by finalize()), 's' char was sent before these last samples.
@@ -1441,36 +1649,30 @@ public class ArduinoUnoProcess extends Process {
 			code = code + "}\n\n";
 			// Physical value of an analog input : k * raw value + b (calibration from the raw values, see RawCalibration),
 			// transferred as the IEEE 754 bits of the float in hexadecimal (decoded by ArduinoUnoProcess, see parseValue())
-			code = code + "float acquireAnalogInput(byte inputNumber, float k, float b, bool transfert, byte transferNumber) {\n";
+			// Transfer functions (see ArduinoUnoTransferCode)
+			code = code + ArduinoUnoTransferCode.getFunctionsCode(isARM);
+			code = code + "float acquireAnalogInput(byte inputNumber, float k, float b, bool transfert, const char* transferPrefix) {\n";
 			//code = code + "\t\t//unsigned long dt = micros();\n";
+			// Portenta Machine Control : inputs AI0 to AI2 of its library (analogRead() reads the pins of the Portenta H7)
+			String analogRead = isPMC ? "MachineControl_AnalogIn.read(inputNumber)" : "analogRead(inputNumber)";
 			if(isAnalogInputsReadTwice()) {
 				// Memory effect of the sample-and-hold : the first conversion keeps part of the voltage of the input converted
 				// before (see ArduinoUnoAnInModuleProperties.REDUCE_MEMORY_EFFECT)
-				code = code + "\t\tanalogRead(inputNumber);\n";
+				code = code + "\t\t" + analogRead + ";\n";
 			}
 			if(ArduinoUnoAnInModuleProperties.isR4(getDACQConfiguration())) {
 				// Uno R4 : value converted by the scan of the ADC of the period (see ArduinoUnoAnInModule), in the data register
 				// of the channel of the ADC of the input (A0 : AN009, A1 to A3 : AN000 to AN002, A4 : AN021, A5 : AN022)
 				code = code + "\t\tstatic const byte ADC_CHANNELS[6] = {9, 0, 1, 2, 21, 22};\n";
 				code = code + "\t\tint value = R_ADC0->ADDR[ADC_CHANNELS[inputNumber]];\n";
-			} else code = code + "\t\tint value = analogRead(inputNumber);\n";
+			} else code = code + "\t\tint value = " + analogRead + ";\n";
 			//code = code + "\t\t//dt = micros() - dt;\n";
 			//code = code + "\t\t//Serial.println(dt);\n";
 			//code = code + "\t\t//serialMessage = String(inputNumber) + \":\" + String(loopTime - *lastAcquisitionTime) + \":\" + String(value);\n";
 			code = code + "\t\tfloat physicalValue = k * value + b;\n";
 			code = code + "\t\tif(transfert) {\n";
-//			code = code + "\t\t\t\tsprintf(serialMessage, \"%d:%lu:%d\", transferNumber, (loopTime_MS - *lastAcquisitionTime), value);\n";
-			code = code + "\t\t\t\tuint32_t physicalValueBits;\n";
-			code = code + "\t\t\t\tmemcpy(&physicalValueBits, &physicalValue, sizeof(physicalValueBits));\n";
-			code = code + "\t\t\t\tsprintf(serialMessage, \"%d:%08lX\", transferNumber, (unsigned long)physicalValueBits);\n";
-			if(isRelease3) {
-				code = code + "\t\t\t\tSerial.println(serialMessage);\n";
-				code = code + "\t\t\t\tSerial.flush();\n";
-			}
-			if(isRelease4Wifi || isRelease4Minima) {
-				code = code + "\t\t\t\tglobalSerialMessage += serialMessage;\n";
-				code = code + "\t\t\t\tglobalSerialMessage += \"\\n\";\n";
-			}
+			// IEEE 754 bits of the physical value in hexadecimal (see ArduinoUnoTransferCode)
+			code = code + "\t\t\t\ttransferFloat(transferPrefix, physicalValue);\n";
 			if(delay > 0)code = code + "\t\t\t\tdelayMicroseconds(" + delay + ");\n";
 			code = code + "\t\t}\n";
 			code = code + "\t\treturn physicalValue;\n";
@@ -1479,7 +1681,7 @@ public class ArduinoUnoProcess extends Process {
 			if(((ArduinoUnoDACQConfiguration)getDACQConfiguration()).hasADS1115Module()) {
 				// Signed values (int16_t of the ADS1X15 library) : a voltage slightly lower than 0V gives a small negative value
 				// Physical value : k * raw value + b, transferred as for acquireAnalogInput()
-				code = code + "float acquireADS1115AnalogInput(ADS1115 ads, byte inputNumber, byte gain, float k, float b, bool transfert, byte transferNumber) {\n";
+				code = code + "float acquireADS1115AnalogInput(ADS1115 ads, byte inputNumber, byte gain, float k, float b, bool transfert, const char* transferPrefix) {\n";
 				code = code + "\t\tint value = 0;\n";
 				code = code + "\t\tads.setGain(gain);\n";
 				// R3 : interrupts are disabled in the real time loop interrupt, I2C needs them. R4 : I2C interrupts can
@@ -1490,17 +1692,8 @@ public class ArduinoUnoProcess extends Process {
 				if(isRelease3) code = code + "\t\tnoInterrupts();\n";
 				code = code + "\t\tfloat physicalValue = k * value + b;\n";
 				code = code + "\t\tif(transfert) {\n";
-				code = code + "\t\t\t\tuint32_t physicalValueBits;\n";
-				code = code + "\t\t\t\tmemcpy(&physicalValueBits, &physicalValue, sizeof(physicalValueBits));\n";
-				code = code + "\t\t\t\tsprintf(serialMessage, \"%d:%08lX\", transferNumber, (unsigned long)physicalValueBits);\n";
-				if(isRelease4Wifi || isRelease4Minima) {
-					// Sent by loop() : in the real time loop interrupt, Serial would wait forever (see acquireAnalogInput())
-					code = code + "\t\t\t\tglobalSerialMessage += serialMessage;\n";
-					code = code + "\t\t\t\tglobalSerialMessage += \"\\n\";\n";
-				} else {
-					code = code + "\t\t\t\tSerial.println(serialMessage);\n";
-					code = code + "\t\t\t\tSerial.flush();\n";
-				}
+				// As acquireAnalogInput() : sent by loop() on the ARM boards (see ArduinoUnoTransferCode)
+				code = code + "\t\t\t\ttransferFloat(transferPrefix, physicalValue);\n";
 				code = code + "\t\t}\n";
 				code = code + "\t\treturn physicalValue;\n";
 				code = code + "}\n";
@@ -1557,9 +1750,13 @@ public class ArduinoUnoProcess extends Process {
 			ModuleBehaviour module = getDACQConfiguration().getModule(i);
 			if(!(module instanceof ArduinoUnoDigInOutModule) && !(module instanceof ArduinoUnoAnOutModule)) continue;
 			for (Channel channel : ((Module)module).getChannels()) {
-				if(!Boolean.valueOf(channel.getProperty(ArduinoUnoChannelProperties.USED))) continue;
+				// Used and existing on the board
+				if(!ArduinoUnoBoardChannels.isUsed(channel)) continue;
 				String channelNumber = channel.getProperty(ChannelProperties.CHANNEL_NUMBER);
-				if(module instanceof ArduinoUnoAnOutModule) {
+				if(module instanceof ArduinoUnoAnOutModule && ArduinoUnoBoardChannels.isPMCChannel(channel)) {
+					// Portenta Machine Control : analog outputs AO0 to AO3 to 0 V
+					code = code + "\t\tMachineControl_AnalogOut.write(" + channelNumber + ", 0);\n";
+				} else if(module instanceof ArduinoUnoAnOutModule) {
 					code = code + "\t\tanalogWrite(" + channelNumber + ", 0);\n";
 				} else {
 					String inOut = channel.getProperty(ArduinoUnoDigInOutChannelProperties.IN_OUT);
@@ -1715,10 +1912,10 @@ public class ArduinoUnoProcess extends Process {
 	private boolean hasPropagatedParameters() {
 		return ArduinoUnoParametersCode.hasPropagatedParameters(getPropagatedFlags());
 	}
-	
+
 	/*
-	 * True if the analog inputs are read twice against the memory effect of the sample-and-hold : Uno R3 (the sampling
-	 * time of the Uno R4 is lengthened instead, see ArduinoUnoAnInModule)
+	 * True if the analog inputs are read twice against the memory effect of the sample-and-hold : Uno R3 and Portenta
+	 * Machine Control (the sampling time of the Uno R4 is lengthened instead, see ArduinoUnoAnInModule)
 	 */
 	private boolean isAnalogInputsReadTwice() {
 		if(ArduinoUnoAnInModuleProperties.isR4(getDACQConfiguration())) return false;
@@ -1785,6 +1982,7 @@ public class ArduinoUnoProcess extends Process {
 		boolean isRelease4Wifi = ArduinoUnoDACQConfigurationProperties.REVISION_R4_WIFI.equals(arduinoUnoRelease);
 		boolean isRelease4Minima = ArduinoUnoDACQConfigurationProperties.REVISION_R4_MINIMA.equals(arduinoUnoRelease);
 		boolean isRelease3 = ArduinoUnoDACQConfigurationProperties.REVISION_R3.equals(arduinoUnoRelease);
+		boolean isPMC = ArduinoUnoDACQConfigurationProperties.isPMC(arduinoUnoRelease);
 		
 		reset();
 		
@@ -1879,6 +2077,13 @@ public class ArduinoUnoProcess extends Process {
 					code = code + "\t\t}\n";
 					code = code + "\t\tfirstStart = false;\n";
 				}
+				if(isPMC) {
+					double gf = Double.parseDouble(getDACQConfiguration().getProperty(ArduinoUnoDACQConfigurationProperties.GLOBAL_FREQUENCY));
+					long periodMicroseconds = getPMCRealtimeLoopPeriod(gf);
+					code = code + "\t\t// Real time loop : a tick every " + periodMicroseconds + " us (" + gf + " Hz)\n";
+					code = code + "\t\trealtimeLoop_Ticker.attach(&realtimeLoop_Tick, std::chrono::microseconds(" + periodMicroseconds + "));\n";
+					code = code + "\t\tfirstStart = false;\n";
+				}
 			}
 			if(segments[i].equals(ArduinoUnoCodeSegmentProperties.TRANSFER)) {
 				// Variables transfer
@@ -1908,6 +2113,18 @@ public class ArduinoUnoProcess extends Process {
 		}
 		
 		return code;
+	}
+	
+	/*
+	 * Period of the real time loop of the Portenta Machine Control (ticker), a whole number of microseconds : a warning
+	 * is logged if the global frequency does not give a whole number of microseconds
+	 */
+	private long getPMCRealtimeLoopPeriod(double gf) {
+		double period = 1000000.0/gf;
+		long periodMicroseconds = Math.max(1, Math.round(period));
+		if(Math.abs(period - periodMicroseconds) > 1e-6) 
+			Activator.logWarningMessage(NLS.bind(ArduinoUnoMessages.PMC_PeriodRounded, new Object[] {periodMicroseconds, period, gf}));
+		return periodMicroseconds;
 	}
 	
 	private int computeCounter0Prescaler(double gf) {
@@ -2033,8 +2250,27 @@ public class ArduinoUnoProcess extends Process {
 				marker.setAttribute(IMarker.SEVERITY, IMarker.SEVERITY_WARNING);
 			}
 		}
+		// Errors of the board, which stop the compilation. ARM boards (Uno R4 WiFi, Uno R4 Minima, Portenta Machine
+		// Control) : compiled and uploaded with arduino-cli only (avrdude uploads to the ATmega328P of the Uno R3), baud
+		// rate 1200 forbidden (opening the serial port at 1200 bauds starts the bootloader : native USB of the R4 Minima
+		// and of the Portenta Machine Control, USB bridge of the R4 WiFi, see use_1200bps_touch of its core). Portenta
+		// Machine Control : what it does not support yet
+		String boardLabel = ArduinoUnoDACQConfigurationProperties.getRevisionLabel(value);
+		List<String> boardErrors = new ArrayList<>();
+		if(ArduinoUnoDACQConfigurationProperties.isARM(value) && !"true".equals(getDACQConfiguration().getProperty(ArduinoUnoDACQConfigurationProperties.USE_ARDUINOCLI)))
+			boardErrors.add(NLS.bind(ArduinoUnoMessages.ARM_RequiresArduinoCLI, boardLabel));
+		if(ArduinoUnoDACQConfigurationProperties.isARM(value) && "1200".equals(getDACQConfiguration().getProperty(ArduinoUnoDACQConfigurationProperties.BAUD_RATE)))
+			boardErrors.add(NLS.bind(ArduinoUnoMessages.ARM_SerialPortBaudRate, boardLabel));
+		if(ArduinoUnoDACQConfigurationProperties.isPMC(value)) boardErrors.addAll(getPMCConfigurationErrors());
+		for (String boardError : boardErrors) {
+			IMarker marker = getDACQConfiguration().getResource().createMarker(DocometreBuilder.MARKER_ID);
+			marker.setAttribute(IMarker.MESSAGE, boardError);
+			marker.setAttribute(IMarker.SEVERITY, IMarker.SEVERITY_ERROR);
+			Activator.logErrorMessage(boardError);
+		}
 		ExperimentsView.refresh(getDACQConfiguration().getResource(), null);
-		
+		if(!boardErrors.isEmpty()) throw new Exception(boardErrors.get(0));
+
 		IResource processResource = ObjectsController.getResourceForObject(this);
 		IPath wsPath = new Path(Platform.getInstanceLocation().getURL().getPath());
 		String currentFolder = wsPath.append(processResource.getParent().getFullPath()).toOSString();
@@ -2179,6 +2415,33 @@ public class ArduinoUnoProcess extends Process {
 		
 	}
 	
+	/*
+	 * Portenta Machine Control : errors of the DACQ configuration, which stop the compilation. Only its analog inputs
+	 * and outputs are supported : no other channel of the modules can be used, no ADS1115 module. (arduino-cli and baud
+	 * rate 1200 : see the ARM boards in compile())
+	 */
+	private List<String> getPMCConfigurationErrors() {
+		List<String> errors = new ArrayList<>();
+		DACQConfiguration dacqConfiguration = getDACQConfiguration();
+		for (int i = 0; i < dacqConfiguration.getModulesNumber(); i++) {
+			ModuleBehaviour module = dacqConfiguration.getModule(i);
+			if(!(module instanceof Module)) continue;
+			// ADS1115 module : its code is generated even if none of its channels is used
+			if(module instanceof ArduinoUnoADS1115Module) {
+				errors.add(NLS.bind(ArduinoUnoMessages.PMC_ADS1115NotSupported, ArduinoUnoModulesList.getDescription((Module)module)));
+				continue;
+			}
+			for (Channel channel : ((Module)module).getChannels()) {
+				if(!Boolean.valueOf(channel.getProperty(ArduinoUnoChannelProperties.USED))) continue;
+				// Analog inputs AIN0 to AIN2 and outputs AO0 to AO3 : supported (see ArduinoUnoBoardChannels). Digital inputs
+				// DI0 to DI7 and outputs DO0 to DO7 : not supported yet (code generation to come)
+				if(ArduinoUnoBoardChannels.isAvailable(channel) && !(module instanceof ArduinoUnoDigInOutModule)) continue;
+				errors.add(NLS.bind(ArduinoUnoMessages.PMC_InputsOutputsNotSupported, channel.getProperty(ChannelProperties.NAME), ArduinoUnoModulesList.getDescription((Module)module)));
+			}
+		}
+		return errors;
+	}
+
 	private void createMarker(int severity, IResource processResource, final int numLine, final int numColumn, final String message) {
 		PlatformUI.getWorkbench().getDisplay().syncExec(new Runnable() {
 			@Override
@@ -2244,12 +2507,7 @@ public class ArduinoUnoProcess extends Process {
 		cmd = cmd + "mkdir \"" + outputFolder + File.separator + "Build\"\n";
 		
 		String arduinoUnoRelease = getDACQConfiguration().getProperty(ArduinoUnoDACQConfigurationProperties.REVISION);
-		boolean isRelease4Wifi = ArduinoUnoDACQConfigurationProperties.REVISION_R4_WIFI.equals(arduinoUnoRelease);
-		boolean isRelease4Minima = ArduinoUnoDACQConfigurationProperties.REVISION_R4_MINIMA.equals(arduinoUnoRelease);
-//		boolean isRelease3 = ArduinoUnoDACQConfigurationProperties.REVISION_R3.equals(arduinoUnoRelease);
-		String fullQualifiedBoardName = "arduino:avr:uno"; //$NON-NLS-N$ default is release 3
-		if(isRelease4Wifi) fullQualifiedBoardName = "arduino:renesas_uno:unor4wifi"; //$NON-NLS-N$ Release 4 Wifi
-		if(isRelease4Minima) fullQualifiedBoardName = "arduino:renesas_uno:minima"; //$NON-NLS-N$ Release 4 Minima
+		String fullQualifiedBoardName = ArduinoUnoDACQConfigurationProperties.getFullyQualifiedBoardName(arduinoUnoRelease);
 		
 		boolean useCLI = "true".equals(getDACQConfiguration().getProperty(ArduinoUnoDACQConfigurationProperties.USE_ARDUINOCLI))?true:false;
 		if(!useCLI) {			
@@ -2292,11 +2550,7 @@ public class ArduinoUnoProcess extends Process {
 		cmd = cmd + "mkdir " + outputFolder + File.separator + "Build\n";
 		
 		String arduinoUnoRelease = getDACQConfiguration().getProperty(ArduinoUnoDACQConfigurationProperties.REVISION);
-		boolean isRelease4Wifi = ArduinoUnoDACQConfigurationProperties.REVISION_R4_WIFI.equals(arduinoUnoRelease);
-		boolean isRelease4Minima = ArduinoUnoDACQConfigurationProperties.REVISION_R4_MINIMA.equals(arduinoUnoRelease);
-		String fullQualifiedBoardName = "arduino:avr:uno"; //$NON-NLS-N$ default is release 3
-		if(isRelease4Wifi) fullQualifiedBoardName = "arduino:renesas_uno:unor4wifi"; //$NON-NLS-N$ Release 4 Wifi
-		if(isRelease4Minima) fullQualifiedBoardName = "arduino:renesas_uno:minima"; //$NON-NLS-N$ Release 4 Minima
+		String fullQualifiedBoardName = ArduinoUnoDACQConfigurationProperties.getFullyQualifiedBoardName(arduinoUnoRelease);
 		
 		boolean useCLI = "true".equals(getDACQConfiguration().getProperty(ArduinoUnoDACQConfigurationProperties.USE_ARDUINOCLI))?true:false;
 		if(!useCLI) {
@@ -2337,11 +2591,7 @@ public class ArduinoUnoProcess extends Process {
 		cmd = cmd + "mkdir " + outputFolder + File.separator + "Build\n";
 		
 		String arduinoUnoRelease = getDACQConfiguration().getProperty(ArduinoUnoDACQConfigurationProperties.REVISION);
-		boolean isRelease4Wifi = ArduinoUnoDACQConfigurationProperties.REVISION_R4_WIFI.equals(arduinoUnoRelease);
-		boolean isRelease4Minima = ArduinoUnoDACQConfigurationProperties.REVISION_R4_MINIMA.equals(arduinoUnoRelease);
-		String fullQualifiedBoardName = "arduino:avr:uno"; //$NON-NLS-N$ default is release 3
-		if(isRelease4Wifi) fullQualifiedBoardName = "arduino:renesas_uno:unor4wifi"; //$NON-NLS-N$ Release 4 Wifi
-		if(isRelease4Minima) fullQualifiedBoardName = "arduino:renesas_uno:minima"; //$NON-NLS-N$ Release 4 Minima
+		String fullQualifiedBoardName = ArduinoUnoDACQConfigurationProperties.getFullyQualifiedBoardName(arduinoUnoRelease);
 		
 		boolean useCLI = "true".equals(getDACQConfiguration().getProperty(ArduinoUnoDACQConfigurationProperties.USE_ARDUINOCLI))?true:false;
 		if(!useCLI) {
@@ -2449,9 +2699,8 @@ public class ArduinoUnoProcess extends Process {
 		String resourcePath = processResource.getParent().getLocation().toOSString() + File.separatorChar + "BinSource" + File.separator + processResource.getName().replaceAll(Activator.processFileExtension + "$", "") + File.separator + "Build" + File.separator;
 		String inoHexFilePath = resourcePath + processResource.getName().replaceAll(Activator.processFileExtension + "$", "") + ".ino.hex";
 		String arduinoUnoRelease = getDACQConfiguration().getProperty(ArduinoUnoDACQConfigurationProperties.REVISION);
-		boolean isRelease4Wifi = ArduinoUnoDACQConfigurationProperties.REVISION_R4_WIFI.equals(arduinoUnoRelease);
-		boolean isRelease4Minima = ArduinoUnoDACQConfigurationProperties.REVISION_R4_MINIMA.equals(arduinoUnoRelease);
-		if(isRelease4Wifi || isRelease4Minima) inoHexFilePath = resourcePath + processResource.getName().replaceAll(Activator.processFileExtension + "$", "") + ".ino.bin";
+		if(ArduinoUnoDACQConfigurationProperties.isUploadedAsBinFile(arduinoUnoRelease)) inoHexFilePath = resourcePath + processResource.getName().replaceAll(Activator.processFileExtension + "$", "") + ".ino.bin";
+		uploadedForThisTrial = false;
 		if(previousINOHexFilePath.equals(inoHexFilePath) && !forceUpload) {
 			appendToEventDiary("Process " + processResource.getFullPath() + " was already loaded\n" );
 			return true;
@@ -2465,22 +2714,27 @@ public class ArduinoUnoProcess extends Process {
 		cmd = createUploadProcess(outputFolder);
 		
 		try {
-			java.lang.Process processCMD = Runtime.getRuntime().exec(new String[] {cmd});
-			processCMD.waitFor();
-			String line;
-			BufferedReader error = new BufferedReader(new InputStreamReader(processCMD.getErrorStream()));
-			String message = "";
-			while((line = error.readLine()) != null){
-				message = message + line + "\n";
+			// Outputs of the upload tool read while it runs (dfu-util writes its progress : a full pipe, never read,
+			// blocked the upload forever), upload stopped after a time out
+			ArduinoUnoUploadDelegate.UploadResult uploadResult = ArduinoUnoUploadDelegate.runUpload(cmd, ArduinoUnoUploadDelegate.UPLOAD_TIMEOUT_MS);
+			String message = uploadResult.getErrorOutput();
+			// Native USB boards (Uno R4 Minima, Portenta Machine Control) : dfu-util can write an error when the board
+			// restarts at the end of a successful upload, only its exit code is used
+			boolean nativeUSB = ArduinoUnoDACQConfigurationProperties.isNativeUSB(arduinoUnoRelease);
+			boolean failed = uploadResult.hasFailed(nativeUSB);
+			if(!message.equals("")) {
+				if(failed) Activator.logErrorMessage(message);
+				else Activator.logInfoMessage(message, ArduinoUnoProcess.class);
 			}
-			error.close();
-			
-			if(!message.equals("")) Activator.logErrorMessage(message);
-			if(message.toLowerCase().contains("error")) {
+			if(failed) {
+				if(uploadResult.isTimedOut()) appendToEventDiary("ERROR : upload of " + processResource.getFullPath() + " stopped after " + ArduinoUnoUploadDelegate.UPLOAD_TIMEOUT_MS/1000 + " s");
+				else appendToEventDiary("ERROR : upload of " + processResource.getFullPath() + " failed (exit code " + uploadResult.getExitCode() + ")");
+				appendErrorMarkerAtCurrentDiaryLine("ERROR");
 				forceUpload = true;
 				return false;
 			}
 			appendToEventDiary("Process " + processResource.getFullPath() + " loaded\n" );
+			uploadedForThisTrial = true;
 			return true;
 //			message = "";
 //			BufferedReader input = new BufferedReader(new InputStreamReader(processCMD.getInputStream()));
@@ -2499,13 +2753,10 @@ public class ArduinoUnoProcess extends Process {
 	private String createUploadProcess(String outputFolder) throws IOException, InterruptedException {
 		IResource processResource = ObjectsController.getResourceForObject(this);
 		String resourcePath = processResource.getParent().getLocation().toOSString() + File.separatorChar + "BinSource" + File.separator + processResource.getName().replaceAll(Activator.processFileExtension + "$", "") + File.separator + "Build" + File.separator;
-		boolean useCLI = "true".equals(getDACQConfiguration().getProperty(ArduinoUnoDACQConfigurationProperties.USE_ARDUINOCLI))?true:false;
 		String arduinoUnoRelease = getDACQConfiguration().getProperty(ArduinoUnoDACQConfigurationProperties.REVISION);
-		boolean isRelease4Wifi = ArduinoUnoDACQConfigurationProperties.REVISION_R4_WIFI.equals(arduinoUnoRelease);
-		boolean isRelease4Minima = ArduinoUnoDACQConfigurationProperties.REVISION_R4_MINIMA.equals(arduinoUnoRelease);
-		// .hex file with avrdude, .bin file with arduino-cli for R4 WiFi
+		// .hex file for the Uno R3 (avrdude or arduino-cli), .bin file for the ARM boards (arduino-cli only, see compile())
 		String inoHexFilePath = resourcePath + processResource.getName().replaceAll(Activator.processFileExtension + "$", "") + ".ino.hex";
-		if(useCLI && (isRelease4Wifi || isRelease4Minima)) inoHexFilePath = resourcePath + processResource.getName().replaceAll(Activator.processFileExtension + "$", "") + ".ino.bin";
+		if(ArduinoUnoDACQConfigurationProperties.isUploadedAsBinFile(arduinoUnoRelease)) inoHexFilePath = resourcePath + processResource.getName().replaceAll(Activator.processFileExtension + "$", "") + ".ino.bin";
 		previousINOHexFilePath = inoHexFilePath;
 		String cmd = ArduinoUnoUploadDelegate.getUploadCommand(getDACQConfiguration(), devicePath, inoHexFilePath);
 		forceUpload = false;

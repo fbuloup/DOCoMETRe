@@ -140,6 +140,13 @@ public class ArduinoUnoRawCalibrationTest {
 		intVariable.setProperty(ChannelProperties.NAME, "intVariable");
 		intVariable.setProperty(ArduinoUnoVariableProperties.TYPE, ArduinoUnoVariableProperties.INT);
 		assertFalse(dacqConfiguration.isFloatTransfer("intVariable"));
+		// Analog outputs : PWM values (integers) as decimal values, volts of the outputs of the Portenta Machine Control as floats
+		assertFalse(dacqConfiguration.isFloatTransfer("AOUT3"));
+		dacqConfiguration.setProperty(ArduinoUnoDACQConfigurationProperties.REVISION, ArduinoUnoDACQConfigurationProperties.REVISION_PMC);
+		ArduinoUnoBoardChannels.update(dacqConfiguration);
+		assertTrue(dacqConfiguration.isFloatTransfer(ArduinoUnoBoardChannels.PMC_ANALOG_OUTPUT_NAME + "0"));
+		assertFalse(dacqConfiguration.isFloatTransfer("AOUT3"));
+		dacqConfiguration.setProperty(ArduinoUnoDACQConfigurationProperties.REVISION, ArduinoUnoDACQConfigurationProperties.REVISION_R3);
 		// Invalid calibration : explicit error
 		channel.setProperty(ArduinoUnoAnInChannelProperties.AMPLITUDE_MAX, "0");
 		assertThrows(IllegalArgumentException.class, () -> ArduinoUnoAnInChannelProperties.getCoefficientsCode(channel));

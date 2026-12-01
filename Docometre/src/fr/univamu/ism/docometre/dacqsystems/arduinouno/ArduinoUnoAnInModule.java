@@ -58,13 +58,14 @@ public class ArduinoUnoAnInModule extends Module {
 	}
 	
 	/*
-	 * Analog reference or voltage of the EXTERNAL reference changed : default calibration of the analog inputs which
-	 * are not calibrated
+	 * Analog reference, voltage of the EXTERNAL reference or type of sensor (Portenta Machine Control) changed : default
+	 * calibration of the analog inputs which are not calibrated
 	 */
 	@Override
 	public void setProperty(Property property, String value) {
 		super.setProperty(property, value);
-		if(ArduinoUnoAnInModuleProperties.ANALOG_REFERENCE.equals(property) || ArduinoUnoAnInModuleProperties.EXTERNAL_REFERENCE_VOLTAGE.equals(property))
+		if(ArduinoUnoAnInModuleProperties.ANALOG_REFERENCE.equals(property) || ArduinoUnoAnInModuleProperties.EXTERNAL_REFERENCE_VOLTAGE.equals(property)
+				|| ArduinoUnoAnInModuleProperties.SENSOR_TYPE.equals(property))
 			updateDefaultCalibration();
 	}
 	
@@ -80,7 +81,16 @@ public class ArduinoUnoAnInModule extends Module {
 	public String getCodeSegment(Object segment) throws Exception {
 		String code = "";
 		
-		if (segment == ArduinoUnoCodeSegmentProperties.INITIALIZATION) {
+		// Portenta Machine Control : no analogReference() (DEFAULT, AR_DEFAULT... are not defined by its mbed core),
+		// its analog inputs are configured with the Arduino_PortentaMachineControl library
+		boolean isPMC = ArduinoUnoDACQConfigurationProperties.isPMC(dacqConfiguration.getProperty(ArduinoUnoDACQConfigurationProperties.REVISION));
+		if (segment == ArduinoUnoCodeSegmentProperties.INITIALIZATION && isPMC && hasUsedChannel()) {
+			// Portenta Machine Control : type of sensor of the three inputs, ADC on 16 bits. Done once : the inputs keep
+			// their configuration when the process is restarted by software
+			code = code + "\t\t// Analog inputs : sensor type, ADC on 16 bits\n";
+			code = code + "\t\tif(firstStart) MachineControl_AnalogIn.begin(SensorType::" + ArduinoUnoAnInModuleProperties.getSensorType(this) + ", 16);\n";
+		}
+		if (segment == ArduinoUnoCodeSegmentProperties.INITIALIZATION && !isPMC) {
 			// Reference of the revision of the board (configurations saved with a reference of the other revision)
 			String analogReference = ArduinoUnoAnInModuleProperties.getReferenceOfRevision(getProperty(ArduinoUnoAnInModuleProperties.ANALOG_REFERENCE), ArduinoUnoAnInModuleProperties.isR4(dacqConfiguration));
 			code = code +  "\t\t// Set analog ref.\n";
@@ -125,8 +135,8 @@ public class ArduinoUnoAnInModule extends Module {
 			
 			Channel channel = getChannel(i);
 			
-			String used = channel.getProperty(ArduinoUnoChannelProperties.USED);
-			boolean isUsed = Boolean.valueOf(used);
+			// Used and existing on the board (AIN0 to AIN2 only on the Portenta Machine Control)
+			boolean isUsed = ArduinoUnoBoardChannels.isUsed(channel);
 			String name = channel.getProperty(ChannelProperties.NAME);
 			String transferNumber = channel.getProperty(ChannelProperties.TRANSFER_NUMBER);
 			String channelNumber = channel.getProperty(ChannelProperties.CHANNEL_NUMBER);
@@ -162,7 +172,7 @@ public class ArduinoUnoAnInModule extends Module {
 					code = code + "\t\t\t\tacquire_" + name + "_index = 0;\n";
 					// Physical value = k * raw value + b (calibration from the raw values, see RawCalibration)
 					String[] coefficients = ArduinoUnoAnInChannelProperties.getCoefficientsCode(channel);
-					code = code + "\t\t\t\t" + name + " = acquireAnalogInput(" + channelNumber + ", " + coefficients[0] + ", " + coefficients[1] + ", " + transfer + ", " + transferNumber + ");\n";
+					code = code + "\t\t\t\t" + name + " = acquireAnalogInput(" + channelNumber + ", " + coefficients[0] + ", " + coefficients[1] + ", " + transfer + ", " + ArduinoUnoTransferCode.getPrefix(transferNumber) + ");\n";
 					code = code + "\t\t}\n";
 					code = code + "\t\tacquire_" + name + "_index += 1;\n\n";
 					
@@ -181,15 +191,18 @@ public class ArduinoUnoAnInModule extends Module {
 	}
 
 	/*
-	 * True if a channel of the module is used
+	 * True if a channel of the module is used and exists on the board
 	 */
 	private boolean hasUsedChannel() {
 		for (Channel channel : getChannels()) if(isUsed(channel)) return true;
 		return false;
 	}
 	
+	/*
+	 * True if the channel is used and exists on the board (see ArduinoUnoBoardChannels)
+	 */
 	private static boolean isUsed(Channel channel) {
-		return Boolean.valueOf(channel.getProperty(ArduinoUnoChannelProperties.USED));
+		return ArduinoUnoBoardChannels.isUsed(channel);
 	}
 	
 	/*
@@ -228,6 +241,8 @@ public class ArduinoUnoAnInModule extends Module {
 			newValueIsR4 = newValueIsR4 || ArduinoUnoDACQConfigurationProperties.REVISION_R4_MINIMA.equals(newValue);
 			String newReference = ArduinoUnoAnInModuleProperties.getReferenceOfRevision(reference, newValueIsR4);
 			if(!newReference.equals(reference)) setProperty(ArduinoUnoAnInModuleProperties.ANALOG_REFERENCE, newReference);
+			// Levels and voltages of the new board (Portenta Machine Control : 16 bits, type of sensor)
+			updateDefaultCalibration();
 		}
 	}
 
