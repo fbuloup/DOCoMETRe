@@ -61,7 +61,7 @@ Without this argument, nothing is measured nor written : the acquisition is not 
   wait at each trial, the serial port of an Uno R3 is kept open at the end of a trial when its end handshake succeeded, and reused by the
   next trial when the device and the baud rate are the same : <i>serial port kept open since the previous trial (Arduino not restarted)</i>
   is then written instead of the opening. The port is closed before an upload and at the end of the session. The Uno R4 (WiFi and
-  Minima) is not reset when its serial port is opened.
+  Minima) and the Portenta Machine Control are not reset when their serial port is opened.
   With parameters, the sending of their values is measured as a step, and the delay of their acknowledgement by the Arduino is written
   (<i>Arduino parameters (number, bytes) acknowledged after ... ms</i>). With propagated parameters, the reception of their values at the end
   of the process is written (<i>Arduino propagated parameters (number) received and acknowledged in ... ms</i>) and the wait for the 's' reply

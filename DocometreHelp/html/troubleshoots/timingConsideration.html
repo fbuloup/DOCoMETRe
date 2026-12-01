@@ -37,7 +37,7 @@ The calibration of the analog inputs is nevertheless applied on the board, in ea
 computed from the raw value of the converter with float operations, and the data of the trials are recorded in physical units (see
 <a href="../dacqsystems/ArduinoUnoTopic.html#calibration">Arduino Uno : calibration and monitoring</a>). On the Uno R3, these computations
 and those of your processes count in the <b>workload</b> : check it, and keep the computations of the real time loop light. The Uno R4
-(WiFi and Minima) has a single precision floating point unit.
+(WiFi and Minima) has a single precision floating point unit, the Portenta Machine Control a double precision one.
 </p>
 
 <p>Other points that change the duration of each period or the time between two trials :</p>

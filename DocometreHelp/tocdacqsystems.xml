@@ -15,6 +15,8 @@
 			<topic href="html/dacqsystems/ads1115.html" label="ADS1115 Module">
 			</topic>
 		</topic>
+		<topic href="html/dacqsystems/PortentaMachineControlTopic.html" label="Portenta Machine Control">
+		</topic>
 	</topic>	
 	<topic href="html/dacqsystems/plannedsystems.html" label="Planned Systems">
 	</topic>

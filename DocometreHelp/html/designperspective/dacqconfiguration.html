@@ -165,7 +165,8 @@
 
 	<p>See <a href="../dacqsystems/ArduinoTopic.html">Arduino DACQ Systems</a>
 		for the installation of the Arduino tools and the differences between
-		the Uno R3, Uno R4 WiFi and Uno R4 Minima boards.</p>
+		the Uno R3, Uno R4 WiFi, Uno R4 Minima and Portenta Machine Control
+		boards.</p>
 
 	<table>
 		<tr>
@@ -189,11 +190,14 @@
 		</tr>
 		<tr>
 			<td>Board</td>
-			<td>Board of the Arduino system: Uno R3, Uno R4 WiFi or Uno R4
-				Minima (saved as <code>R3</code>, <code>R4_WIFI</code> or
-				<code>R4_MINIMA</code> in the configuration file). See
+			<td>Board of the Arduino system: Uno R3, Uno R4 WiFi, Uno R4
+				Minima or Portenta Machine Control (saved as <code>R3</code>,
+				<code>R4_WIFI</code>, <code>R4_MINIMA</code> or <code>PMC</code>
+				in the configuration file). See
 				<a href="../dacqsystems/ArduinoUnoTopic.html#revisions">Uno R3,
-				Uno R4 WiFi or Uno R4 Minima ?</a></td>
+				Uno R4 WiFi or Uno R4 Minima ?</a> and
+				<a href="../dacqsystems/PortentaMachineControlTopic.html">Portenta
+				Machine Control</a></td>
 		</tr>
 		<tr>
 			<td>Serial port name</td>
@@ -203,7 +207,10 @@
 		</tr>
 		<tr>
 			<td>Baud rate</td>
-			<td>Speed of the serial link.</td>
+			<td>Speed of the serial link. The Uno R4 Minima and the Portenta
+				Machine Control use the native USB link of their
+				micro-controller: its speed doesn't depend on the baud rate, and
+				1200 can't be used (it starts their bootloader).</td>
 		</tr>
 		<tr>
 			<td>Global Frequency</td>
@@ -354,14 +361,24 @@
 				check the ones you use),
 				<a href="#calibrationvalues">calibration values</a> (Unit, UMax,
 				UMin, AMax, AMin, Calibrated). By default, 0 / 1024 (R3) or 0 /
-				16384 (R4) correspond to 0V / voltage of the reference.</td>
+				16384 (R4) correspond to 0V / voltage of the reference.<br/>
+				Portenta Machine Control: no analog reference, the <b>Sensor
+				type</b> (0 - 10 V, 4 - 20 mA or NTC) is common to its three
+				inputs AIN0 to AIN2, and 0 / 65536 correspond by default to 0 /
+				the full scale of the sensor type (see
+				<a href="../dacqsystems/PortentaMachineControlTopic.html#analoginputs">Portenta
+				Machine Control</a>).</td>
 		</tr>
 		<tr>
 			<td>Analog outputs, digital inputs/outputs (Arduino)</td>
 			<td>Channels: <b>Used</b>, and for digital channels
 				<b>Inp./Out.</b> (input or output). With an R4 WiFi or an R4
 				Minima, the analog outputs module also has the true analog output of the DAC
-				(<code>AOUT_DAC</code>, pin A0, 12 bits).</td>
+				(<code>AOUT_DAC</code>, pin A0, 12 bits). With a Portenta Machine
+				Control, the modules have its analog outputs <code>AO0</code> to
+				<code>AO3</code> (volts) and its digital inputs <code>DI0</code>
+				to <code>DI7</code> and outputs <code>DO0</code> to
+				<code>DO7</code> (direction fixed).</td>
 		</tr>
 		<tr>
 			<td>ADS1115 (Arduino)</td>
@@ -612,7 +629,8 @@
 		acquisition process has been replaced on the board by
 		the firmware, it is uploaded again before the next trial. See
 		<a href="../dacqsystems/ArduinoUnoTopic.html#calibration">Arduino Uno
-		system</a>.</p>
+		system</a>. The dialog is not available yet with the Portenta Machine
+		Control.</p>
 
 </body>
 </html>

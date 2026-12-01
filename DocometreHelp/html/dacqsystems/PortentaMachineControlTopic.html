@@ -1,0 +1,233 @@
+<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.0 Transitional//EN">
+
+<html>
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=iso-8859-1">
+<title>Portenta Machine Control</title>
+<style type="text/css">
+	table { border-collapse: collapse; margin-bottom: 1em; }
+	th, td { border: 1px solid #A0A0A0; padding: 4px 8px; text-align: left; vertical-align: top; }
+</style>
+</head>
+
+<body>
+	<h1>Portenta Machine Control</h1>
+
+	<p>The <a href="https://docs.arduino.cc/hardware/portenta-machine-control/"
+		target="_blank" rel="noopener noreferrer">Arduino Portenta Machine
+		Control</a> is an industrial controller with 24V digital inputs and
+		outputs, 0-10V analog inputs and outputs. In DOCoMETRe, it is a board of
+		the <b>Arduino</b> system: choose <b>Portenta Machine Control</b> in the
+		<b>Board</b> field of the General tab of the DACQ configuration. Read
+		<a href="ArduinoTopic.html">Arduino DACQ Systems</a> first for the
+		installation of the Arduino tools and the connection of the board, and
+		<a href="ArduinoUnoTopic.html">Arduino Uno R3, R4 WiFi and R4
+		Minima</a> for what is common to all the Arduino boards (sample
+		frequencies, variables and reserved names...).</p>
+
+	<p>Contents of this page:</p>
+	<ul>
+		<li><a href="#board">The board</a></li>
+		<li><a href="#install">Installing its core and its library</a></li>
+		<li><a href="#pins">Inputs and outputs</a></li>
+		<li><a href="#analoginputs">Analog inputs</a></li>
+		<li><a href="#analogoutputs">Analog outputs</a></li>
+		<li><a href="#digital">Digital inputs and outputs</a></li>
+		<li><a href="#frequency">Choosing the global frequency</a></li>
+		<li><a href="#serial">Serial link and upload</a></li>
+		<li><a href="#unavailable">What is not available</a></li>
+	</ul>
+
+	<h2><a name="board">The board</a></h2>
+
+	<table>
+		<tr><td>Board field (value saved in the DACQ configuration)</td><td>Portenta Machine Control (<code>PMC</code>)</td></tr>
+		<tr><td>Micro-controller</td><td>Portenta H7: STM32H747, the processes run on its ARM Cortex-M7 core (480 MHz, floating point unit)</td></tr>
+		<tr><td>Board name used to compile (FQBN)</td><td><code>arduino:mbed_portenta:envie_m7</code></td></tr>
+		<tr><td>Compilation and upload</td><td>arduino-cli only</td></tr>
+		<tr><td>Real time loop</td><td>a timer (mbed <code>Ticker</code>) wakes up a thread of the highest priority, which runs the real time loop: its inputs and outputs use the bus and the converters through the mbed operating system, which can't be done in an interrupt</td></tr>
+		<tr><td>Size of an <code>int</code></td><td>32 bits</td></tr>
+		<tr><td>Link with the computer</td><td>native USB of the micro-controller (USB-C connector of the board)</td></tr>
+		<tr><td>Power supply</td><td>24V on the power connector of the board; the digital outputs need their own 24V supply (24V IN of the digital outputs connector)</td></tr>
+	</table>
+	<p>The inputs and outputs of the board are driven with the
+		<b>Arduino_PortentaMachineControl</b> library, included by the
+		generated code.</p>
+
+	<h2><a name="install">Installing its core and its library</a></h2>
+
+	<p>Besides arduino-cli (see
+		<a href="ArduinoTopic.html#install">Installing the Arduino
+		tools</a>), install, in a terminal:</p>
+<pre>
+arduino-cli core update-index
+arduino-cli core install arduino:mbed_portenta
+arduino-cli lib install Arduino_PortentaMachineControl
+</pre>
+	<p>On Linux, run once as root the <code>post_install.sh</code> script of
+		the <code>arduino:mbed_portenta</code> core (folder
+		<code>packages/arduino/hardware/mbed_portenta/</code><i>version</i> of the
+		Arduino data folder, <code>~/.arduino15</code> by default): it gives
+		your user the right to upload to the board.</p>
+	<p>The compilation of a process takes longer than with an Uno (the mbed
+		core is larger); it is done only when the process has changed.</p>
+
+	<h2><a name="pins">Inputs and outputs</a></h2>
+
+	<p>The modules are those of the Arduino Uno, created automatically with
+		the configuration: check the <b>Used</b> column of the channels you
+		need. With the board Portenta Machine Control, only the channels that
+		exist on the board can be used; a used channel that does not exist on
+		it (D0 to D13 for example) is reported at the compilation of the
+		processes.</p>
+	<table>
+		<tr>
+			<th>Module</th>
+			<th>Channels</th>
+			<th>Board connectors</th>
+			<th>Values in the processes</th>
+		</tr>
+		<tr>
+			<td>Analog inputs</td>
+			<td><code>AIN0</code> to <code>AIN2</code></td>
+			<td>AI0 to AI2</td>
+			<td>physical values (float), volts by default, computed from the
+				raw values 0 to 65535 (16 bits)</td>
+		</tr>
+		<tr>
+			<td>Analog outputs</td>
+			<td><code>AO0</code> to <code>AO3</code></td>
+			<td>AO0 to AO3</td>
+			<td>volts (float), 0 to 10.5V</td>
+		</tr>
+		<tr>
+			<td>Digital inputs/outputs</td>
+			<td><code>DI0</code> to <code>DI7</code> (inputs),
+				<code>DO0</code> to <code>DO7</code> (outputs)</td>
+			<td>DIGITAL INPUTS and DIGITAL OUTPUTS connectors</td>
+			<td>0 or 1; the direction of each channel is fixed</td>
+		</tr>
+	</table>
+	<p>The channels <code>AO0</code> to <code>AO3</code>, <code>DI0</code> to
+		<code>DI7</code> and <code>DO0</code> to <code>DO7</code> are added to
+		the modules when the board Portenta Machine Control is selected. In the
+		processes, they are used like the channels of the Uno, with the same
+		function blocks (Acquire analog input, Analog Wait, Digital input,
+		Digital output, Digital Wait, Compute expression(s)...).</p>
+
+	<h2><a name="analoginputs">Analog inputs</a></h2>
+
+	<p>The <b>Sensor type</b> field of the analog inputs module configures the
+		three inputs together (it is common to them):</p>
+	<table>
+		<tr>
+			<th>Sensor type</th>
+			<th>Default calibration (raw value 65535)</th>
+		</tr>
+		<tr><td><code>0 - 10 V</code></td><td>about 11V</td></tr>
+		<tr><td><code>4 - 20 mA</code></td><td>about 25.8mA</td></tr>
+		<tr><td><code>NTC (thermistor)</code></td><td>voltage of the converter (about 3.1V): the resistance of the thermistor is not linear with the raw value, use your own computation</td></tr>
+	</table>
+	<p>The default calibration comes from the divider of the inputs and from
+		the reference of the converter, which differ a little from one board to
+		the other: calibrate the inputs (set Unit, UMax, UMin, AMax, AMin, see
+		<a href="../designperspective/dacqconfiguration.html#calibrationvalues">calibration
+		values</a>) for accurate values. There is no analog reference to choose
+		with this board.</p>
+	<p>AI0 and AI1 share the same converter. The option <b>Reduce the memory
+		effect of the sample-and-hold</b> reads each input twice and keeps the
+		second value (about 10&micro;s more per input), as on the Uno R3 (see
+		<a href="ArduinoUnoTopic.html#memoryeffect">Memory effect of the analog
+		inputs</a>).</p>
+
+	<h2><a name="analogoutputs">Analog outputs</a></h2>
+
+	<p>Give a value in volts, from 0 to 10.5V, to <code>AO0</code> to
+		<code>AO3</code> (for example <code>AO0 = 2.5</code> with the
+		<b>Compute expression(s)</b> function). The outputs are PWM signals
+		(period 2ms) filtered on the board: their voltage changes slowly, a few
+		milliseconds after a new value, and a fast signal can't be generated
+		with them. Transferred outputs are recorded in volts. At the end of
+		each trial, the outputs are set to 0V.</p>
+
+	<h2><a name="digital">Digital inputs and outputs</a></h2>
+
+	<ul>
+		<li><b>Inputs DI0 to DI7</b>: 24V inputs. They are read through the
+			I2C bus of the board, all together, once per period of the real
+			time loop when at least one of them is acquired. A reading takes
+			about 0.2ms, sometimes up to 0.75ms: <b>use a global frequency of
+			2000Hz at most</b> with the digital inputs. A warning is displayed
+			at the compilation of the processes beyond this frequency.</li>
+		<li><b>Outputs DO0 to DO7</b>: 24V high side outputs. They need a 24V
+			supply on the <b>24V IN</b> pin of the digital outputs connector.
+			An output in overload or short circuit is switched off by its
+			thermal protection until it is written again. At the end of each
+			trial, the outputs are set to 0 (LOW).</li>
+	</ul>
+	<p>An output looped back to an input is read one period later: the
+		input acquired in the period following the write gives its new
+		value.</p>
+
+	<h2><a name="frequency">Choosing the global frequency</a></h2>
+
+	<p>The period of the real time loop is a whole number of microseconds:
+		when the global frequency does not give one, a message gives the
+		period that will actually be used. As with the Uno, check the
+		<b>workload</b> displayed during a test or a trial: it must stay well
+		below 100%. As a guide, measured with a few analog and digital
+		channels transferred:</p>
+	<table>
+		<tr>
+			<th>Global frequency</th>
+			<th>Workload with the digital inputs</th>
+			<th>Workload without the digital inputs</th>
+		</tr>
+		<tr><td>1000Hz</td><td>about 25%</td><td></td></tr>
+		<tr><td>2000Hz</td><td>50 to 55%</td><td></td></tr>
+		<tr><td>2500Hz</td><td>60 to 65% (beyond the advised limit)</td><td></td></tr>
+		<tr><td>5000Hz</td><td>period exceeded: not usable</td><td>about 30%</td></tr>
+	</table>
+	<p>The real time loop has the highest priority: when its period is
+		exceeded, the board has no time left to send the samples. The workload is then 200% and the
+		message <i>period exceeded</i> is written in the diary: lower the
+		global frequency or the work done in each period.</p>
+
+	<h2><a name="serial">Serial link and upload</a></h2>
+
+	<ul>
+		<li>The serial link is the native USB link of the micro-controller:
+			the <b>Baud rate</b> of the DACQ configuration doesn't limit its
+			speed, but the baud rate <b>1200</b> can't be used (opening the
+			serial port at 1200 bauds starts the bootloader of the
+			board).</li>
+		<li>During an upload, the serial port of the board disappears, then
+			comes back when the uploaded process has started: DOCoMETRe waits
+			for it (up to 15s) before starting the trial.</li>
+		<li>As on the Uno R4, the messages for the computer are added to
+			<code>globalSerialMessage</code> and sent by <code>loop()</code>
+			outside the real time loop: in your own functions, never use
+			<code>Serial.print</code> (see
+			<a href="../troubleshoots/arduinouno.html#r4serial">Troubleshoots
+			with Arduino Uno system</a>).</li>
+	</ul>
+
+	<h2><a name="unavailable">What is not available</a></h2>
+
+	<ul>
+		<li>the digital pins <code>DIGITAL0</code> to <code>DIGITAL13</code>,
+			the PWM outputs <code>AOUT3</code> to <code>AOUT11</code>,
+			<code>AOUT_DAC</code> and the analog inputs <code>AIN3</code> to
+			<code>AIN5</code> of the Uno;</li>
+		<li>the <a href="ads1115.html">ADS1115</a> modules;</li>
+		<li>the <b>Calibration, monitoring</b> dialog: it is not available yet
+			for this board. Check the wiring and the calibration with a test
+			process (see <a href="../designperspective/processtest.html">Testing
+			a Process</a>);</li>
+		<li>the other interfaces of the board (encoders, RS485, CAN, temperature
+			probes, programmable digital inputs/outputs, Ethernet...) are not
+			driven by DOCoMETRe.</li>
+	</ul>
+
+</body>
+</html>

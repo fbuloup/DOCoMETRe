@@ -17,7 +17,7 @@
  Using parameters in acquisition configuration files is very often a good way to reduce acquisition process files number. Doing so, a set of parameters values will
  be pushed to the real time process before current trial begins. There is also an option to propagate parameters values from a trial to its next one : it can be useful
  if you need to keep and update specific values during all session execution. You can configure parameters in Variables tab of the acquisition configuration file.
- This feature is available with ADwin devices and with Arduino Uno devices (R3, R4 WiFi and R4 Minima). Once these parameters are configured, you must add a parameters file in the root of each
+ This feature is available with ADwin devices and with Arduino devices (Uno R3, Uno R4 WiFi, Uno R4 Minima and Portenta Machine Control). Once these parameters are configured, you must add a parameters file in the root of each
  session : it's a simple text file you can manage from DOCoMETRe or create elsewhere. You can see below an example of this kind of file :
  </p>
  <pre>
@@ -73,7 +73,7 @@
  	<tr><th>Type</th><th>ADwin</th><th>Arduino Uno</th></tr>
  	<tr><td>float</td><td>Decimal number.</td><td>Decimal number, with an optional exponent (e.g. -1.5, 2.5E-3).</td></tr>
  	<tr><td>int</td><td>Integer. It is sent to ADwin as a float : values are exact only up to &plusmn;16 777 216 (2<sup>24</sup>).</td>
- 		<td>Integer on 16 bits with R3 (-32768 to 32767), on 32 bits with R4 WiFi and R4 Minima.</td></tr>
+ 		<td>Integer on 16 bits with R3 (-32768 to 32767), on 32 bits with R4 WiFi, R4 Minima and Portenta Machine Control.</td></tr>
  	<tr><td>long</td><td>-</td><td>Integer on 32 bits.</td></tr>
  	<tr><td>bool</td><td>-</td><td>0, 1, true or false.</td></tr>
  	<tr><td>char</td><td>-</td><td>One printable ASCII character.</td></tr>
