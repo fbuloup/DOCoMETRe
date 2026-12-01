@@ -6,6 +6,56 @@
       provider-name="ISM">
 
    <description>
+-- 2026-12-01
+ADDED :
+* Arduino : new board Portenta Machine Control (Board field, compiled
+and uploaded with arduino-cli, core arduino:mbed_portenta and library
+Arduino_PortentaMachineControl) : analog inputs AIN0 to AIN2 (16
+bits, sensor type 0 - 10 V, 4 - 20 mA or NTC common to the three
+inputs, default calibration from the sensor type), analog outputs AO0
+to AO3 in volts (0 to 10.5 V, filtered PWM), 24 V digital inputs DI0
+to DI7 and outputs DO0 to DO7 (fixed direction, outputs set to 0 at the
+end of the trials). The real time loop is a thread of the highest
+priority woken up by a timer (period in whole microseconds). The
+channels which do not exist on the board and the ADS1115 modules are
+refused at the compilation of the processes
+* Portenta Machine Control : warning at the compilation beyond 2000 Hz
+with its digital inputs (read through the I2C bus in each period)
+* Portenta Machine Control : acquire analog input, analog wait,
+digital input, digital output and digital wait blocks
+* Portenta Machine Control : calibration and monitoring dialog, with
+its own calibration firmware (outputs AO0 to AO3 set in volts). The
+calibration firmware is now version 3 : it is uploaded again once on
+the Uno R3, R4 WiFi and R4 Minima
+* Arduino : values transferred to the computer written without
+sprintf() (shorter work in the real time loop, above all on the Uno
+R3). Processes must be compiled again
+* Arduino : stop request sent again (up to 5 times) when the Arduino
+still runs 0.3 s after it (stop request lost on the serial link of the
+Uno R3)
+* Arduino diary : last time and workload received at the end of a
+trial (green), period of the real time loop exceeded (workload 200 %),
+data lost or corrupted on the serial link, error messages of the
+Arduino during the trial (red, with an error marker)
+* Arduino : baud rate 1200 refused with the Uno R4 WiFi, the Uno R4
+Minima and the Portenta Machine Control (it starts their bootloader),
+arduino-cli required for these three boards
+* Arduino : digital input block with the inputs with pull up resistor
+(input_pullup)
+* Arduino : output of the upload tool read while it runs (the upload
+to the Portenta Machine Control could block), upload stopped after
+120 s
+* Help : Portenta Machine Control page (installation, inputs and
+outputs, global frequency and workload, native USB link,
+calibration), board removed from the planned systems and added to the
+pages listing the Arduino boards
+FIXED :
+* Arduino Uno R3 : the analog wait and digital wait blocks did not
+compile (globalSerialMessage was not declared)
+* Opening a DACQ configuration with a real time XY or XYZ chart failed
+(NullPointerException when a property of a channel changes)
+* Arduino : comments of the generated code of the analog wait and
+analog output blocks
 -- 2026-11-29 (3)
 ADDED :
 * Help : Arduino Uno R4 Minima documented as a supported board
