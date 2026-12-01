@@ -215,6 +215,8 @@ public class ArduinoUnoProcess extends Process {
 		private float realTime, workload;
 		// True when a "0:time:workload" message has been received during the trial
 		private boolean timeWorkloadReceived;
+		// True when the period exceeded has been written in the diary (once per trial, see checkWorkload())
+		private boolean periodExceededReported;
 		private Channel[] transferedChannelsOrderedByTransferNumber;
 		// True for the channels whose values are transferred as the IEEE 754 bits of a float in hexadecimal, in the
 		// order of the transfer numbers (see ArduinoUnoDACQConfiguration#isFloatTransfer)
@@ -427,6 +429,7 @@ public class ArduinoUnoProcess extends Process {
 		                    		realTime = time;
 		                    		workload = value;
 		                    		timeWorkloadReceived = true;
+		                    		checkWorkload();
 		                    		timeAfter = System.currentTimeMillis()/1000d;
 		                    		if(timeAfter - timeBefore > 1) {
 		                    			String name;
@@ -857,6 +860,7 @@ public class ArduinoUnoProcess extends Process {
 					realTime = Float.parseFloat(segments[1])/1000000f;
 					workload = Float.parseFloat(segments[2]);
 					timeWorkloadReceived = true;
+					checkWorkload();
 					showWorkloadTime();
 					return;
 				}
@@ -879,8 +883,18 @@ public class ArduinoUnoProcess extends Process {
 		}
 		
 		/*
-		 * Time and workload of the last "0:time:workload" message shown in the status bar
+		 * Period of the real time loop exceeded (workload of 200 %) : error written once per trial
 		 */
+		private void checkWorkload() {
+			// Workload of 200 % : the real time loop lasts more than its period (see computeWorkload() in the generated
+			// code). Its periods are lengthened and, on the Uno R3, the serial port is no more read (the real time loop
+			// interrupt has priority over the reception interrupt) : a stop requested by the user is not received
+			if(workload < 200 || periodExceededReported) return;
+			periodExceededReported = true;
+			appendToEventDiary("ERROR : period of the real time loop exceeded at " + formater.format(realTime) + "sec. (workload " + workload + "%) : reduce the frequency or the number of transferred channels");
+			appendErrorMarkerAtCurrentDiaryLine("Period of the real time loop exceeded (workload " + workload + "%)");
+		}
+		
 		/*
 		 * End of the trial : time and workload of the last "0:time:workload" message. The ones written while the
 		 * process runs, once per second at most, can be missing for a trial of about one second or less.
@@ -889,6 +903,9 @@ public class ArduinoUnoProcess extends Process {
 			if(timeWorkloadReceived) appendToEventDiary("Last time and workload received : " + formater.format(realTime) + "sec. - Workload : " + workload + "%");
 		}
 		
+		/*
+		 * Time and workload of the last "0:time:workload" message shown in the status bar
+		 */
 		private void showWorkloadTime() {
 			PlatformUI.getWorkbench().getDisplay().asyncExec(new Runnable() {
 				@Override
