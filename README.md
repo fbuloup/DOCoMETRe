@@ -27,9 +27,10 @@ DOCoMETRe stands for "Dispositif d'Observation et de COntrôle du Mouvement En T
 
 * [ADwin Gold](https://www.adwin.de/us/products/gold1.html) and [ADwin Gold II](https://www.adwin.de/us/products/gold2.html) 
 * [ADwin Pro](https://www.adwin.de/us/products/pro1total.html) and [ADwin Pro II](https://www.adwin.de/us/products/pro2total.html)
-* [Arduino UNO R3 and R4](https://store.arduino.cc/arduino-uno-rev3) (with support for [ADS1115](https://www.adafruit.com/product/1085?srsltid=AfmBOoqnt6zaNOScCpEz-Lrld_ugPS9gVksIbEYY5uhDtfzFVi7tzfjg), ADC 16bits - I2C)
+* [Arduino UNO R3 and R4 (Wifi and Minima)](https://store.arduino.cc/arduino-uno-rev3) (with support for [ADS1115](https://www.adafruit.com/product/1085?srsltid=AfmBOoqnt6zaNOScCpEz-Lrld_ugPS9gVksIbEYY5uhDtfzFVi7tzfjg), ADC 16bits - I2C)
+* [Portenta Machine Control](https://store.arduino.cc/products/arduino-portenta-machine-control?selectedStore=eu)
 
-Enhanced Arduino Uno with support for [MCP4725](https://www.microchip.com/en-us/product/MCP4725) (DAC 12 bits - I2C), [Portenta Machine Control](https://store.arduino.cc/products/arduino-portenta-machine-control?selectedStore=eu) or [Teensy 4.0](https://www.pjrc.com/store/teensy40.html) support are planned.
+Enhanced Arduino Uno with support for [MCP4725](https://www.microchip.com/en-us/product/MCP4725) (DAC 12 bits - I2C) or [Teensy 4.0](https://www.pjrc.com/store/teensy40.html) support are planned.
 
 If you want to use DOCoMETRe, you must first download Java 21 or later from [AdoptOpenJDK](https://adoptopenjdk.net), [Azul](https://www.azul.com/downloads/?package=jre), [Amazon](https://docs.aws.amazon.com/corretto/index.html), [Liberica](https://bell-sw.com), [OpenJDK](https://openjdk.java.net) or [Oracle](https://www.oracle.com/fr/java/technologies/downloads/#java17).
 
