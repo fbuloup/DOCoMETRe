@@ -206,6 +206,14 @@ public class ArduinoUnoProcess extends Process {
 		// propagated : the Arduino sends them before 's' and waits for the answer of the PC (2 attempts of
 		// about 500 ms at most, see ArduinoUnoParametersCode).
 		private static final long STOP_REPLY_WITH_PROPAGATION_TIMEOUT_MS = 1500;
+		// Stop request ('s' char) sent again when the Arduino still runs this time (s) after the time it had when the stop was
+		// requested (see waitForStopReply()) : 's' lost or kept on the way (Uno R3 at 500 Hz, about one stop out of three)
+		private static final float STOP_SENT_AGAIN_AFTER_S = 0.3f;
+		// Stop request sent again at most this number of times
+		private static final int STOP_SENT_AGAIN_MAXIMUM = 5;
+		// Stop request sent again : wait for the 'w' char before requesting the restart, the Arduino may have been
+		// restarted by an 's' char sent again after its own 's' char
+		private static final long READY_AFTER_STOP_SENT_AGAIN_TIMEOUT_MS = 100;
 		
 		private SerialPort serialPort;
 		private boolean terminate;
@@ -238,6 +246,9 @@ public class ArduinoUnoProcess extends Process {
 		private long propagationStartNanos;
 		// 'w' char received while waiting for the 's' char of the Arduino (see waitForStopReply())
 		private boolean readyReceived;
+		// Stop request sent again (see waitForStopReply()) : time of the Arduino at the last stop request, number of requests sent again
+		private float stopRequestRealTime;
+		private int stopSentAgainCount;
 		// Samples received during the end handshake, kept (see handleMessageAtEnd())
 		private int samplesReceivedAtEnd;
 		// A message of the process has been received : the Arduino has received the 'r' char (see run())
@@ -514,7 +525,9 @@ public class ArduinoUnoProcess extends Process {
 	    					// then wait for the 's' of the Arduino (process terminated)
 	    					appendToEventDiary("\nStop 's' char not received !");
                     		appendToEventDiary("\nSend 's' char");
-	    					serialPort.writeByte((byte) 's');
+	    					// Time of the Arduino when the stop is requested : the 's' char is sent again if it still runs (see waitForStopReply())
+	    					stopRequestRealTime = realTime;
+	    					writeStopChar("stop request");
 	    					long replyStartNanos = System.nanoTime();
 	    					// Propagated parameters are sent by the Arduino before its 's' char
 	    					long stopReplyTimeOut = propagationExpected ? STOP_REPLY_WITH_PROPAGATION_TIMEOUT_MS : STOP_REPLY_TIMEOUT_MS;
@@ -535,11 +548,17 @@ public class ArduinoUnoProcess extends Process {
 	    				// by the 's' of the stop request, it now waits for 'r' : no other 's')
 	    				long resetStartNanos = System.nanoTime();
 	    				boolean ready = readyReceived;
-	    				if(!readyReceived) {
+	    				// Stop request sent again : it may have restarted the Arduino after its 's' char (the restart must not be
+	    				// requested again, the 's' char would be read as parameters)
+	    				if(!ready && stopSentAgainCount > 0) {
+	    					ready = waitForReady(READY_AFTER_STOP_SENT_AGAIN_TIMEOUT_MS);
+	    					if(ready) appendToEventDiary("\nArduino already restarted by the stop request sent again ('w' char received)");
+	    				}
+	    				if(!ready) {
 	    					appendToEventDiary("\nSend 's' char to start reset");
-	    					serialPort.writeByte((byte) 's');
+	    					writeStopChar("restart request");
 	    					ready = waitForReady(READY_TIMEOUT_MS);
-	    				} else appendToEventDiary("\nArduino already restarted ('w' char received while waiting for its 's' char)");
+	    				} else if(readyReceived) appendToEventDiary("\nArduino already restarted ('w' char received while waiting for its 's' char)");
 	    				if(samplesReceivedAtEnd > 0) {
 	    					String samplesMessage = samplesReceivedAtEnd + " sample(s) received during the end handshake : kept";
 	    					// After the 's' char of the Arduino : process compiled before the last samples were sent first
@@ -756,6 +775,16 @@ public class ArduinoUnoProcess extends Process {
 			StringBuilder line = takePendingLine();
 			long deadline = System.nanoTime() + timeOutMs*1_000_000L;
 			while(System.nanoTime() < deadline) {
+				// The Arduino still runs STOP_SENT_AGAIN_AFTER_S after the stop request (its "0:time:workload" messages) :
+				// the 's' char has been lost or kept on the way, it is sent again and the time out starts again
+				if(timeWorkloadReceived && realTime > stopRequestRealTime + STOP_SENT_AGAIN_AFTER_S && stopSentAgainCount < STOP_SENT_AGAIN_MAXIMUM) {
+					stopSentAgainCount++;
+					appendToEventDiary("\nStop 's' char sent again (Arduino still running at " + formater.format(realTime) + "sec.)");
+					TrialTimings.log("stop request ('s') sent again : Arduino still running at " + formater.format(realTime) + " s");
+					stopRequestRealTime = realTime;
+					writeStopChar("stop request sent again");
+					deadline = System.nanoTime() + timeOutMs*1_000_000L;
+				}
 				if(serialPort.getInputBufferBytesCount() > 0) {
 					byte[] bytes = serialPort.readBytes(1);
 					if(bytes == null || bytes.length == 0) continue;
@@ -775,6 +804,10 @@ public class ArduinoUnoProcess extends Process {
 					else line.append((char)b);
 				} else Thread.sleep(1);
 			}
+			// Line in progress kept for the next reading of the serial port (see waitForReady()) : before, it was lost and
+			// its end was read as a message of its own (a sample lost)
+			message.setLength(0);
+			message.append(line);
 			return false;
 		}
 
@@ -801,7 +834,21 @@ public class ArduinoUnoProcess extends Process {
 					}
 				} else Thread.sleep(1);
 			}
+			// Line in progress kept for the next reading of the serial port (see waitForStopReply())
+			message.setLength(0);
+			message.append(line);
 			return false;
+		}
+		
+		/*
+		 * Writes the 's' char (stop or restart request), written again once if the serial port has not written it
+		 */
+		private void writeStopChar(String request) throws SerialPortException {
+			if(serialPort.writeByte((byte) 's')) return;
+			appendToEventDiary("ERROR : 's' char (" + request + ") not written by the serial port : written again");
+			appendErrorMarkerAtCurrentDiaryLine("'s' char (" + request + ") not written by the serial port");
+			TrialTimings.log("'s' char (" + request + ") not written by the serial port : written again");
+			if(!serialPort.writeByte((byte) 's')) appendToEventDiary("ERROR : 's' char (" + request + ") not written by the serial port again");
 		}
 
 		/*
