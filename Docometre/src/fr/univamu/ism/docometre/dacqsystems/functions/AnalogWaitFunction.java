@@ -249,7 +249,7 @@ public final class AnalogWaitFunction extends GenericFunction {
 			if(step == ScriptSegmentType.INITIALIZE || step == ScriptSegmentType.LOOP || step == ScriptSegmentType.FINALIZE) {
 				// Récupérer la bonne propriété dans le fichier functionFileName en fonction du bon device 
 				String indent = (step == ScriptSegmentType.FINALIZE) ? UNO_FINALIZE_INDENT : UNO_DEFAULT_INDENT;
-				code = code + "\n" +  indent + "// Analog Input Function\n";
+				code = code + "\n" +  indent + "// Analog Wait Function\n";
 				String key = FUNCTION_CODE;
 				String temporaryCode = getArduinoProperty(process, functionFileName, key.toUpperCase(), dacqConfiguration);
 
