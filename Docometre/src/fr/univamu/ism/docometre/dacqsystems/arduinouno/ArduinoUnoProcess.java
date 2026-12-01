@@ -110,7 +110,6 @@ import fr.univamu.ism.docometre.dacqsystems.arduinouno.ui.processeditor.ArduinoU
 import fr.univamu.ism.docometre.dacqsystems.ui.DeviceSelectionDialog;
 import fr.univamu.ism.docometre.dacqsystems.ui.DeviceSelectionHandler.DeviceType;
 import fr.univamu.ism.docometre.dacqsystems.ui.ProcessEditor;
-import fr.univamu.ism.docometre.preferences.GeneralPreferenceConstants;
 import fr.univamu.ism.docometre.views.ExperimentsView;
 import fr.univamu.ism.process.GlobalDeclarations;
 import fr.univamu.ism.process.ScriptSegmentType;
@@ -1147,7 +1146,7 @@ public class ArduinoUnoProcess extends Process {
 		// Uno R4 WiFi and Portenta Machine Control : messages of the real time loop sent by loop() (see SerialMessages)
 		boolean isARM = ArduinoUnoDACQConfigurationProperties.isARM(arduinoUnoRelease);
 		
-		int delay = Activator.getDefault().getPreferenceStore().getInt(GeneralPreferenceConstants.ARDUINO_DELAY_TIME_AFTER_SERIAL_PRINT);
+		int delay = ArduinoUnoTransferCode.getDelayAfterTransfer();
 		
 		if(segment == ArduinoUnoCodeSegmentProperties.INCLUDE) {
 			if(isRelease4Wifi || isRelease4Minima) {

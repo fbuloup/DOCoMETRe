@@ -41,14 +41,12 @@
  ******************************************************************************/
 package fr.univamu.ism.docometre.dacqsystems.arduinouno;
 
-import fr.univamu.ism.docometre.Activator;
 import fr.univamu.ism.docometre.dacqsystems.AbstractElement;
 import fr.univamu.ism.docometre.dacqsystems.Channel;
 import fr.univamu.ism.docometre.dacqsystems.ChannelProperties;
 import fr.univamu.ism.docometre.dacqsystems.DACQConfiguration;
 import fr.univamu.ism.docometre.dacqsystems.Module;
 import fr.univamu.ism.docometre.dacqsystems.Property;
-import fr.univamu.ism.docometre.preferences.GeneralPreferenceConstants;
 
 public class ArduinoUnoDigInOutModule extends Module {
 	
@@ -118,7 +116,7 @@ public class ArduinoUnoDigInOutModule extends Module {
 		
 		String code = "";
 		
-		int delay = Activator.getDefault().getPreferenceStore().getInt(GeneralPreferenceConstants.ARDUINO_DELAY_TIME_AFTER_SERIAL_PRINT);
+		int delay = ArduinoUnoTransferCode.getDelayAfterTransfer();
 		
 		// Portenta Machine Control : inputs read through the I2C bus, outputs (see begin())
 		boolean pmcInputs = hasUsedPMCChannel(true);

@@ -41,9 +41,7 @@
  ******************************************************************************/
 package fr.univamu.ism.docometre.dacqsystems.arduinouno;
 
-import fr.univamu.ism.docometre.Activator;
 import fr.univamu.ism.docometre.dacqsystems.ChannelProperties;
-import fr.univamu.ism.docometre.preferences.GeneralPreferenceConstants;
 
 public class VariablesCodeGenerationDelegate {
 	
@@ -89,7 +87,7 @@ public class VariablesCodeGenerationDelegate {
 
 	private static String getTransferCode() {
 		String  code = "";
-		int delay = Activator.getDefault().getPreferenceStore().getInt(GeneralPreferenceConstants.ARDUINO_DELAY_TIME_AFTER_SERIAL_PRINT);
+		int delay = ArduinoUnoTransferCode.getDelayAfterTransfer();
 		ArduinoUnoVariable[] variables = ((ArduinoUnoDACQConfiguration)process.getDACQConfiguration()).getVariables();
 		for (ArduinoUnoVariable variable : variables) {
 			String name = variable.getProperty(ChannelProperties.NAME);
