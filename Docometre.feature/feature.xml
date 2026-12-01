@@ -6,13 +6,23 @@
       provider-name="ISM">
 
    <description>
-      -- 2026-12-01 (2)
+      -- 2026-12-01 (3)
 ADDED : Nothing
 FIXED :
-* Updates : the release of 2026-12-01 could not be installed (missing
-requirement org.apache.batik.awt.util of GEF Classic Draw2d - SVG
+* Updates : the release 2 of 2026-12-01 could not be
+installed either : the Tycho build took GEF Classic from
+its &quot;latest&quot; repository (pom.xml), not from the target
+platform. GEF Classic 3.29.0 is now used by the build too
+-- 2026-12-01 (2)
+ADDED : Nothing
+FIXED :
+* Updates : the release of 2026-12-01 could not be installed
+(missing
+requirement org.apache.batik.awt.util of GEF Classic Draw2d -
+SVG
 Support) : GEF Classic is pinned to version 3.29.0 in the target
-platform (GEF 3.30.0, released on 2026-11-29, was taken by the build)
+platform (GEF 3.30.0, released on 2026-11-29, was taken by the
+build)
 -- 2026-12-01
 ADDED :
 * Arduino : new board Portenta Machine Control (Board field,
