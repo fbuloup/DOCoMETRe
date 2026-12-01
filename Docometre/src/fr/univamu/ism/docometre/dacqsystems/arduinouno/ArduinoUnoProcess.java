@@ -214,6 +214,9 @@ public class ArduinoUnoProcess extends Process {
 		// Stop request sent again : wait for the 'w' char before requesting the restart, the Arduino may have been
 		// restarted by an 's' char sent again after its own 's' char
 		private static final long READY_AFTER_STOP_SENT_AGAIN_TIMEOUT_MS = 100;
+		// Data message ("transferNumber:value" or "0:time:workload") : a line which starts so and can not be read has been
+		// corrupted on the serial link (chars lost or mixed, see handleMessageAtEnd())
+		private static final Pattern DATA_MESSAGE = Pattern.compile("^-?\\d+:.*");
 		
 		private SerialPort serialPort;
 		private boolean terminate;
@@ -626,6 +629,7 @@ public class ArduinoUnoProcess extends Process {
 				appendToEventDiary(ObjectsController.getResourceForObject(ArduinoUnoProcess.this).getName() + " duration (s) is about : " + Double.toString(processEndTime - processBeginTime));
 				appendToEventDiary("End time : " + Double.toString(processEndTime) + " sec.\n");
 				
+				checkSamplesNumbers();
 				appendToEventDiary("Total samples for transferred channels :");
 				for (int i = 0; i < nbSamples.length; i++) {
 					appendToEventDiary(transferedChannelsOrderedByTransferNumber[i].getProperty(ChannelProperties.NAME) + " : " + nbSamples[i]);
@@ -873,7 +877,12 @@ public class ArduinoUnoProcess extends Process {
 		private float parseValue(int transferNumber, String value) {
 			boolean floatTransfer = floatTransferedChannels != null && transferNumber >= 1 && transferNumber <= floatTransferedChannels.length 
 					&& floatTransferedChannels[transferNumber - 1];
-			if(floatTransfer) return Float.intBitsToFloat(Integer.parseUnsignedInt(value.trim(), 16));
+			if(floatTransfer) {
+				// Always 8 hexadecimal chars (see ArduinoUnoTransferCode) : another length is a corrupted message
+				String hexadecimal = value.trim();
+				if(hexadecimal.length() != 8) throw new NumberFormatException("IEEE 754 float in hexadecimal of " + hexadecimal.length() + " chars instead of 8 : " + hexadecimal);
+				return Float.intBitsToFloat(Integer.parseUnsignedInt(hexadecimal, 16));
+			}
 			return Float.parseFloat(value);
 		}
 		
@@ -924,9 +933,53 @@ public class ArduinoUnoProcess extends Process {
 					}
 				}
 			} catch (NumberFormatException e) {
-				// Not a data message : written in the diary below
+				// Not a data message which can be read : written in the diary below
 			}
+			// 's' char of the Arduino received after the time out of the PC : late end of the handshake, no data lost
+			if("s".equals(line)) {
+				appendToEventDiary("Arduino 's' char received late (after the time out of the PC)");
+				return;
+			}
+			// Error of the Arduino (e.g. "ERROR : messages lost, messages buffer full") : data lost
+			if(line.startsWith("ERROR")) {
+				appendToEventDiary(line);
+				appendErrorMarkerAtCurrentDiaryLine(line);
+				return;
+			}
+			// Data message which can not be read : chars lost or mixed on the serial link, data lost
+			if(DATA_MESSAGE.matcher(line).matches()) {
+				appendToEventDiary("ERROR : message corrupted on the serial link (data lost) : " + line);
+				appendErrorMarkerAtCurrentDiaryLine("Message corrupted on the serial link (data lost)");
+				return;
+			}
+			// Other message (e.g. text written by a block of the process)
 			appendToEventDiary("Message received during the end handshake : " + line);
+		}
+		
+		/*
+		 * End of the trial : the transferred channels of the same sample frequency must have the same number of samples
+		 * (acquired, generated or transferred in the same periods of the real time loop). Fewer samples : samples lost or
+		 * corrupted on the serial link (a corrupted message which can still be read can not be detected otherwise).
+		 */
+		private void checkSamplesNumbers() {
+			if(nbSamples == null || transferedChannelsOrderedByTransferNumber == null) return;
+			Map<String, Integer> maximumByFrequency = new LinkedHashMap<>();
+			for (int i = 0; i < nbSamples.length; i++) {
+				if(transferedChannelsOrderedByTransferNumber[i] == null) continue;
+				String frequency = transferedChannelsOrderedByTransferNumber[i].getProperty(ChannelProperties.SAMPLE_FREQUENCY);
+				maximumByFrequency.merge(String.valueOf(frequency), nbSamples[i], Math::max);
+			}
+			boolean markerAdded = false;
+			for (int i = 0; i < nbSamples.length; i++) {
+				if(transferedChannelsOrderedByTransferNumber[i] == null) continue;
+				String frequency = transferedChannelsOrderedByTransferNumber[i].getProperty(ChannelProperties.SAMPLE_FREQUENCY);
+				int expected = maximumByFrequency.get(String.valueOf(frequency));
+				if(nbSamples[i] >= expected) continue;
+				String name = transferedChannelsOrderedByTransferNumber[i].getProperty(ChannelProperties.NAME);
+				appendToEventDiary("ERROR : " + name + " : " + nbSamples[i] + " samples instead of " + expected + " (samples lost or corrupted on the serial link)");
+				if(!markerAdded) appendErrorMarkerAtCurrentDiaryLine("Samples lost or corrupted on the serial link");
+				markerAdded = true;
+			}
 		}
 		
 		/*
