@@ -2157,14 +2157,16 @@ public class ArduinoUnoProcess extends Process {
 			}
 		}
 		// Errors of the board, which stop the compilation. ARM boards (Uno R4 WiFi, Uno R4 Minima, Portenta Machine
-		// Control) : compiled and uploaded with arduino-cli only (avrdude uploads to the ATmega328P of the Uno R3). Native
-		// USB boards : baud rate 1200 forbidden. Portenta Machine Control : what it does not support yet
+		// Control) : compiled and uploaded with arduino-cli only (avrdude uploads to the ATmega328P of the Uno R3), baud
+		// rate 1200 forbidden (opening the serial port at 1200 bauds starts the bootloader : native USB of the R4 Minima
+		// and of the Portenta Machine Control, USB bridge of the R4 WiFi, see use_1200bps_touch of its core). Portenta
+		// Machine Control : what it does not support yet
 		String boardLabel = ArduinoUnoDACQConfigurationProperties.getRevisionLabel(value);
 		List<String> boardErrors = new ArrayList<>();
 		if(ArduinoUnoDACQConfigurationProperties.isARM(value) && !"true".equals(getDACQConfiguration().getProperty(ArduinoUnoDACQConfigurationProperties.USE_ARDUINOCLI)))
 			boardErrors.add(NLS.bind(ArduinoUnoMessages.ARM_RequiresArduinoCLI, boardLabel));
-		if(ArduinoUnoDACQConfigurationProperties.isNativeUSB(value) && "1200".equals(getDACQConfiguration().getProperty(ArduinoUnoDACQConfigurationProperties.BAUD_RATE)))
-			boardErrors.add(NLS.bind(ArduinoUnoMessages.NativeUSB_SerialPortBaudRate, boardLabel));
+		if(ArduinoUnoDACQConfigurationProperties.isARM(value) && "1200".equals(getDACQConfiguration().getProperty(ArduinoUnoDACQConfigurationProperties.BAUD_RATE)))
+			boardErrors.add(NLS.bind(ArduinoUnoMessages.ARM_SerialPortBaudRate, boardLabel));
 		if(ArduinoUnoDACQConfigurationProperties.isPMC(value)) boardErrors.addAll(getPMCConfigurationErrors());
 		for (String boardError : boardErrors) {
 			IMarker marker = getDACQConfiguration().getResource().createMarker(DocometreBuilder.MARKER_ID);
@@ -2322,7 +2324,7 @@ public class ArduinoUnoProcess extends Process {
 	/*
 	 * Portenta Machine Control : errors of the DACQ configuration, which stop the compilation. Only its analog inputs
 	 * and outputs are supported : no other channel of the modules can be used, no ADS1115 module. (arduino-cli and baud
-	 * rate 1200 : see the ARM and native USB boards in compile())
+	 * rate 1200 : see the ARM boards in compile())
 	 */
 	private List<String> getPMCConfigurationErrors() {
 		List<String> errors = new ArrayList<>();
