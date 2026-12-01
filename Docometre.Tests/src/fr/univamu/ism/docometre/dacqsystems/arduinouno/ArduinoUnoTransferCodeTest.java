@@ -77,9 +77,9 @@ public class ArduinoUnoTransferCodeTest {
 		String arm = ArduinoUnoTransferCode.getFunctionsCode(true);
 		assertTrue(arm.contains("globalSerialMessage.append(serialMessage, p - serialMessage);"));
 		assertFalse(arm.contains("Serial.write"));
-		// No sprintf() in the transfers
-		assertFalse(r3.contains("printf"));
-		assertFalse(arm.contains("printf"));
+		// No call to sprintf() or snprintf() in the transfers (the comments can name them)
+		assertFalse(r3.contains("printf(serialMessage"));
+		assertFalse(arm.contains("printf(serialMessage"));
 	}
 	
 	@Test
