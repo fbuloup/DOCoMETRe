@@ -35,6 +35,7 @@
 		<li><a href="#digital">Digital inputs and outputs</a></li>
 		<li><a href="#frequency">Choosing the global frequency</a></li>
 		<li><a href="#serial">Serial link and upload</a></li>
+		<li><a href="#calibration">Calibration and monitoring</a></li>
 		<li><a href="#unavailable">What is not available</a></li>
 	</ul>
 
@@ -212,6 +213,28 @@ arduino-cli lib install Arduino_PortentaMachineControl
 			with Arduino Uno system</a>).</li>
 	</ul>
 
+	<h2><a name="calibration">Calibration and monitoring</a></h2>
+
+	<p>The <b>Calibration, monitoring</b> button of the General tab works as
+		with the Uno boards (see
+		<a href="ArduinoUnoTopic.html#calibration">Calibration and
+		monitoring</a>): a precompiled calibration firmware, one for this board,
+		is uploaded with arduino-cli when the board does not run it, then
+		configured through the serial port. After its upload, DOCoMETRe waits
+		for the serial port of the board (up to 15s). The dialog:</p>
+	<ul>
+		<li>shows the raw values of the analog inputs <code>AIN0</code> to
+			<code>AIN2</code> (0 to 65535, with the sensor type of the analog
+			inputs module, each input read twice), from which their calibration
+			values are captured, and the values of the digital inputs
+			<code>DI0</code> to <code>DI7</code> (0 or 1);</li>
+		<li>sets the analog outputs <code>AO0</code> to <code>AO3</code> in
+			volts (0 to 10.5V, to the millivolt) and the digital outputs
+			<code>DO0</code> to <code>DO7</code>.</li>
+	</ul>
+	<p>The outputs are set to 0 when the dialog is closed. The acquisition
+		process is uploaded again at the next trial.</p>
+
 	<h2><a name="unavailable">What is not available</a></h2>
 
 	<ul>
@@ -220,10 +243,6 @@ arduino-cli lib install Arduino_PortentaMachineControl
 			<code>AOUT_DAC</code> and the analog inputs <code>AIN3</code> to
 			<code>AIN5</code> of the Uno;</li>
 		<li>the <a href="ads1115.html">ADS1115</a> modules;</li>
-		<li>the <b>Calibration, monitoring</b> dialog: it is not available yet
-			for this board. Check the wiring and the calibration with a test
-			process (see <a href="../designperspective/processtest.html">Testing
-			a Process</a>);</li>
 		<li>the other interfaces of the board (encoders, RS485, CAN, temperature
 			probes, programmable digital inputs/outputs, Ethernet...) are not
 			driven by DOCoMETRe.</li>

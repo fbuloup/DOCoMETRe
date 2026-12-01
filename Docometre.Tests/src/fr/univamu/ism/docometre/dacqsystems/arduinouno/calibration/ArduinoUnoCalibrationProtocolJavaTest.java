@@ -102,7 +102,41 @@ public class ArduinoUnoCalibrationProtocolJavaTest {
 		for (String reference : new String[] {"AR_DEFAULT", "AR_INTERNAL", "AR_EXTERNAL"}) {
 			assertTrue(ArduinoUnoCalibrationProtocol.isReferenceOfBoard(reference, "R4"), reference);
 			assertFalse(ArduinoUnoCalibrationProtocol.isReferenceOfBoard(reference, "R3"), reference);
+			assertFalse(ArduinoUnoCalibrationProtocol.isReferenceOfBoard(reference, "PMC"), reference);
 		}
+		// Portenta Machine Control : sensor type of its analog inputs
+		for (String sensorType : new String[] {"V_0_10", "MA_4_20", "NTC"}) {
+			assertTrue(ArduinoUnoCalibrationProtocol.isReferenceOfBoard(sensorType, "PMC"), sensorType);
+			assertFalse(ArduinoUnoCalibrationProtocol.isReferenceOfBoard(sensorType, "R3"), sensorType);
+			assertFalse(ArduinoUnoCalibrationProtocol.isReferenceOfBoard(sensorType, "R4"), sensorType);
+		}
+		assertFalse(ArduinoUnoCalibrationProtocol.isReferenceOfBoard("DEFAULT", "PMC"));
+		assertTrue(Double.isNaN(ArduinoUnoCalibrationProtocol.getReferenceVoltage("V_0_10", "PMC")));
+	}
+	
+	@Test
+	public void sensorTypesOfThePortentaMachineControl() {
+		// Same sensor types as the analog inputs module (ArduinoUnoAnInModuleProperties.SENSOR_TYPES), sent instead of the
+		// analog reference
+		assertArrayEquals(new String[] {"V_0_10", "MA_4_20", "NTC"}, ArduinoUnoCalibrationProtocol.PMC_SENSOR_TYPES);
+		List<String> commands = ArduinoUnoCalibrationProtocol.getConfigurationCommands("MA_4_20", new ArrayList<>(), Arrays.asList(Input.analog(2), Input.digital(7, false)), Arrays.asList(0), Arrays.asList(0, 3));
+		assertEquals(Arrays.asList("C", "FMA_4_20", "T20", "A2", "D7:0", "P0", "Q0", "Q3"), commands);
+	}
+	
+	@Test
+	public void analogOutputsOfThePortentaMachineControl() {
+		// Volts, sent in millivolts, limited to 0 - 10.5 V
+		// Same maximum as ArduinoUnoBoardChannels.PMC_ANALOG_OUTPUT_MAXIMUM (compile time constant : no class loaded)
+		assertEquals(fr.univamu.ism.docometre.dacqsystems.arduinouno.ArduinoUnoBoardChannels.PMC_ANALOG_OUTPUT_MAXIMUM, ArduinoUnoCalibrationProtocol.PMC_ANALOG_OUTPUT_MAXIMUM);
+		assertEquals("O0:2500", ArduinoUnoCalibrationProtocol.getPMCAnalogOutputCommand(0, 2.5));
+		assertEquals("O3:1235", ArduinoUnoCalibrationProtocol.getPMCAnalogOutputCommand(3, 1.2345));
+		assertEquals("O1:10500", ArduinoUnoCalibrationProtocol.getPMCAnalogOutputCommand(1, 12));
+		assertEquals("O2:0", ArduinoUnoCalibrationProtocol.getPMCAnalogOutputCommand(2, -1));
+		assertEquals("O2:0", ArduinoUnoCalibrationProtocol.getPMCAnalogOutputCommand(2, Double.NaN));
+		// Value displayed in the viewer of the output : voltage written
+		assertEquals(1.235, ArduinoUnoCalibrationProtocol.getPMCAnalogOutputValue(1.2345), 1e-12);
+		assertEquals(10.5, ArduinoUnoCalibrationProtocol.getPMCAnalogOutputValue(11), 1e-12);
+		assertEquals(0, ArduinoUnoCalibrationProtocol.getPMCAnalogOutputValue(-0.5), 1e-12);
 	}
 	
 	@Test
@@ -126,6 +160,7 @@ public class ArduinoUnoCalibrationProtocolJavaTest {
 		int version = ArduinoUnoCalibrationProtocol.VERSION;
 		assertEquals("R3", ArduinoUnoCalibrationProtocol.getBoard("CAL" + version + ":R3"));
 		assertEquals("R4", ArduinoUnoCalibrationProtocol.getBoard("CAL" + version + ":R4\r"));
+		assertEquals("PMC", ArduinoUnoCalibrationProtocol.getBoard("CAL" + version + ":PMC"));
 		// Other version (firmware uploaded again) : not the expected firmware, but an identification
 		assertNull(ArduinoUnoCalibrationProtocol.getBoard("CAL" + (version - 1) + ":R4"));
 		assertTrue(ArduinoUnoCalibrationProtocol.isIdentification("CAL" + (version - 1) + ":R4"));

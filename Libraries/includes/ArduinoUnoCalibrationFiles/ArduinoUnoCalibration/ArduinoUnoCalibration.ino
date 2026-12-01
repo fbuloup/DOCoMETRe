@@ -40,27 +40,65 @@
  *  - Frank Buloup - frank.buloup@univ-amu.fr - initial API and implementation [11/11/2026]
  ******************************************************************************/
 /*
- * Generic calibration and monitoring firmware for Arduino Uno R3, R4 WiFi and R4 Minima,
- * precompiled and uploaded by DOCoMETRe (Calibration, monitoring dialog of the
- * Arduino DACQ configurations). See CalibrationProtocol.h for the serial protocol
- * and README.txt to compile it again.
+ * Generic calibration and monitoring firmware for Arduino Uno R3, R4 WiFi, R4 Minima and
+ * Portenta Machine Control, precompiled and uploaded by DOCoMETRe (Calibration, monitoring
+ * dialog of the Arduino DACQ configurations). See CalibrationProtocol.h for the serial
+ * protocol and README.txt to compile it again.
  */
 #include <Wire.h>
+#if defined(ARDUINO_PORTENTA_H7_M7)
+// Portenta Machine Control : its inputs and outputs, no ADS1115 module
+#include <Arduino_PortentaMachineControl.h>
+#define CAL_PMC
+#else
 #include "ADS1X15.h"
+#endif
 #include "CalibrationProtocol.h"
 
 // Fixed baud rate : the firmware is precompiled
 #define CAL_BAUD_RATE 115200
 
+#if defined(CAL_PMC)
+// Started when the first input or output of their type is added, as in the acquisition processes (see
+// ArduinoUnoDigInOutModule, ArduinoUnoAnInModule, ArduinoUnoAnOutModule)
+static bool pmcDigitalInputsStarted = false;
+static bool pmcDigitalOutputsStarted = false;
+static bool pmcAnalogOutputsStarted = false;
+
+// Digital inputs and outputs : expander TCA6424A and outputs driver on the I2C bus (400 kHz)
+static void pmcStartI2C() {
+	if(!pmcDigitalInputsStarted && !pmcDigitalOutputsStarted) Wire.begin();
+}
+
+static void pmcStartDigitalInputs() {
+	if(pmcDigitalInputsStarted) return;
+	pmcStartI2C();
+	MachineControl_DigitalInputs.begin();
+	Wire.setClock(400000);
+	pmcDigitalInputsStarted = true;
+}
+
+static void pmcStartDigitalOutputs() {
+	if(pmcDigitalOutputsStarted) return;
+	pmcStartI2C();
+	// Latch : an output in overload stays off until it is written again
+	MachineControl_DigitalOutputs.begin(true);
+	Wire.setClock(400000);
+	pmcDigitalOutputsStarted = true;
+}
+#else
 static ADS1115 ads0(0x48);
 static ADS1115 ads1(0x49);
 static ADS1115 ads2(0x4A);
 static ADS1115 ads3(0x4B);
 static ADS1115* ads[CAL_MAX_ADS] = {&ads0, &ads1, &ads2, &ads3};
 static bool wireStarted = false;
+#endif
 
 const char* calBoardName() {
-#if defined(ARDUINO_ARCH_RENESAS)
+#if defined(CAL_PMC)
+	return "PMC";
+#elif defined(ARDUINO_ARCH_RENESAS)
 	return "R4";
 #else
 	return "R3";
@@ -72,7 +110,13 @@ const char* calBoardName() {
  * EXTERNAL on R3, AR_DEFAULT, AR_INTERNAL or AR_EXTERNAL on R4 WiFi and Minima
  */
 bool calAnalogReference(const char* name) {
-#if defined(ARDUINO_ARCH_RENESAS)
+#if defined(CAL_PMC)
+	// Sensor type of the three analog inputs (common to them), ADC on 16 bits as in the acquisition processes
+	if(strcmp(name, "V_0_10") == 0) MachineControl_AnalogIn.begin(SensorType::V_0_10, 16);
+	else if(strcmp(name, "MA_4_20") == 0) MachineControl_AnalogIn.begin(SensorType::MA_4_20, 16);
+	else if(strcmp(name, "NTC") == 0) MachineControl_AnalogIn.begin(SensorType::NTC, 16);
+	else return false;
+#elif defined(ARDUINO_ARCH_RENESAS)
 	if(strcmp(name, "AR_DEFAULT") == 0) analogReference(AR_DEFAULT);
 	else if(strcmp(name, "AR_INTERNAL") == 0) analogReference(AR_INTERNAL);
 	else if(strcmp(name, "AR_EXTERNAL") == 0) analogReference(AR_EXTERNAL);
@@ -87,11 +131,25 @@ bool calAnalogReference(const char* name) {
 }
 
 long calAnalogRead(uint8_t pin) {
+#if defined(CAL_PMC)
+	// AI0 to AI2 only. Read twice, only the second value is kept : AI0 and AI1 share the same converter (memory
+	// effect of its sample-and-hold, see ArduinoUnoAnInModuleProperties)
+	if(pin > 2) return 0;
+	MachineControl_AnalogIn.read(pin);
+	return MachineControl_AnalogIn.read(pin);
+#else
 	return analogRead(pin);
+#endif
 }
 
 bool calADSBegin(uint8_t index, uint8_t address, uint8_t dataRate) {
 	(void)address;
+#if defined(CAL_PMC)
+	// No ADS1115 module with the Portenta Machine Control
+	(void)index;
+	(void)dataRate;
+	return false;
+#else
 	if(!wireStarted) {
 		Wire.begin();
 		wireStarted = true;
@@ -101,31 +159,82 @@ bool calADSBegin(uint8_t index, uint8_t address, uint8_t dataRate) {
 	ads[index]->setMode(1);
 	ads[index]->setDataRate(dataRate);
 	return true;
+#endif
 }
 
 long calADSRead(uint8_t index, uint8_t channel, uint8_t gain) {
+#if defined(CAL_PMC)
+	(void)index;
+	(void)channel;
+	(void)gain;
+	return 0;
+#else
 	ads[index]->setGain(gain);
 	return ads[index]->readADC(channel);
+#endif
 }
 
 int calDigitalRead(uint8_t pin) {
+#if defined(CAL_PMC)
+	// DI0 to DI7 : pins of the expander, as in the acquisition processes (see ArduinoUnoDigInOutModule)
+	static const int pmcDigitalInputPins[8] = {DIN_READ_CH_PIN_00, DIN_READ_CH_PIN_01, DIN_READ_CH_PIN_02, DIN_READ_CH_PIN_03,
+											   DIN_READ_CH_PIN_04, DIN_READ_CH_PIN_05, DIN_READ_CH_PIN_06, DIN_READ_CH_PIN_07};
+	if(pin > 7) return 0;
+	return MachineControl_DigitalInputs.read(pmcDigitalInputPins[pin]) ? 1 : 0;
+#else
 	return digitalRead(pin);
+#endif
 }
 
 void calPinModeInput(uint8_t pin, bool pullUp) {
+#if defined(CAL_PMC)
+	// Fixed direction, no pull up resistor
+	(void)pin;
+	(void)pullUp;
+	pmcStartDigitalInputs();
+#else
 	pinMode(pin, pullUp ? INPUT_PULLUP : INPUT);
+#endif
 }
 
-void calPinModeOutput(uint8_t pin) {
+void calPinModeOutput(uint8_t pin, bool analog) {
+#if defined(CAL_PMC)
+	(void)pin;
+	if(analog) {
+		// PWM of the analog outputs, period 2 ms as in the acquisition processes
+		if(!pmcAnalogOutputsStarted) MachineControl_AnalogOut.begin();
+		pmcAnalogOutputsStarted = true;
+	} else pmcStartDigitalOutputs();
+#else
+	(void)analog;
 	pinMode(pin, OUTPUT);
+#endif
+}
+
+void calReleaseDigitalOutput(uint8_t pin) {
+#if defined(CAL_PMC)
+	// Fixed direction : the output stays LOW (written by calResetOutputs())
+	(void)pin;
+#else
+	pinMode(pin, INPUT);
+#endif
 }
 
 void calDigitalWrite(uint8_t pin, uint8_t value) {
+#if defined(CAL_PMC)
+	// DO0 to DO7
+	if(pin <= 7) MachineControl_DigitalOutputs.write(pin, value ? HIGH : LOW);
+#else
 	digitalWrite(pin, value ? HIGH : LOW);
+#endif
 }
 
 void calAnalogWrite(uint8_t pin, int value) {
-#if defined(ARDUINO_ARCH_RENESAS)
+#if defined(CAL_PMC)
+	// AO0 to AO3, value in millivolts (0 to 10500)
+	if(pin <= 3) MachineControl_AnalogOut.write(pin, value / 1000.0f);
+	return;
+#elif defined(ARDUINO_ARCH_RENESAS)
 	if(pin == DAC) {
 		// DAC (pin A0) : 12 bits, the resolution is common to all the analog outputs (PWM outputs stay 8 bits)
 		analogWriteResolution(12);

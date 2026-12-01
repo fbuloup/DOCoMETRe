@@ -624,13 +624,14 @@
 		then it is configured from the DACQ configuration: analog reference of
 		the analog inputs module, used channels, ADS1115 addresses, gains and
 		conversion times. Analog values are displayed as raw values of the
-		converters (0 to 1023 on R3, 0 to 16383 on R4, signed values of the
-		ADS1115), or in physical units with "Show calibrated values". As the
+		converters (0 to 1023 on R3, 0 to 16383 on R4, 0 to 65535 on the
+		Portenta Machine Control, signed values of the ADS1115), or in physical units with "Show calibrated values". As the
 		acquisition process has been replaced on the board by
 		the firmware, it is uploaded again before the next trial. See
 		<a href="../dacqsystems/ArduinoUnoTopic.html#calibration">Arduino Uno
-		system</a>. The dialog is not available yet with the Portenta Machine
-		Control.</p>
+		system</a> and
+		<a href="../dacqsystems/PortentaMachineControlTopic.html#calibration">Portenta
+		Machine Control</a> (analog outputs AO0 to AO3 in volts).</p>
 
 </body>
 </html>

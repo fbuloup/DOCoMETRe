@@ -65,6 +65,7 @@ import fr.univamu.ism.docometre.dacqsystems.arduinouno.ArduinoUnoAnInChannelProp
 import fr.univamu.ism.docometre.dacqsystems.arduinouno.ArduinoUnoAnInModule;
 import fr.univamu.ism.docometre.dacqsystems.arduinouno.ArduinoUnoAnInModuleProperties;
 import fr.univamu.ism.docometre.dacqsystems.arduinouno.ArduinoUnoAnOutModule;
+import fr.univamu.ism.docometre.dacqsystems.arduinouno.ArduinoUnoBoardChannels;
 import fr.univamu.ism.docometre.dacqsystems.arduinouno.ArduinoUnoDACQConfiguration;
 import fr.univamu.ism.docometre.dacqsystems.arduinouno.ArduinoUnoDACQConfigurationProperties;
 import fr.univamu.ism.docometre.dacqsystems.arduinouno.ArduinoUnoDigInOutChannelProperties;
@@ -79,7 +80,7 @@ import jssc.SerialPort;
 import jssc.SerialPortException;
 
 /**
- * Calibration and monitoring of an Arduino Uno board with the generic calibration firmware (see
+ * Calibration and monitoring of an Arduino board (Uno or Portenta Machine Control) with the generic calibration firmware (see
  * ArduinoUnoCalibrationProtocol) : the constructor connects to the firmware (uploaded when the board does
  * not run it), configures it from the channels of the viewers and starts the measures. Then, run() (every
  * 10 ms, see CalibrationFactory) displays the measures in the viewers of the inputs and sends the values of
@@ -90,6 +91,9 @@ public class ArduinoUnoCalibrationTask extends CalibrationTimerTask {
 	// The R3 restarts when the serial port is opened (about 1.5 s in its bootloader), the R4 USB port is
 	// available again some time after an upload
 	private static final long IDENTIFICATION_TIMEOUT_MS = 5000;
+	// Native USB boards (Uno R4 Minima, Portenta Machine Control) : their USB serial port is available again when the
+	// uploaded firmware has started (same time out as after the upload of a process, see ArduinoUnoProcess)
+	private static final long NATIVE_USB_IDENTIFICATION_AFTER_UPLOAD_TIMEOUT_MS = 15000;
 	private static final long IDENTIFICATION_REPEAT_MS = 500;
 	private static final long ANSWER_TIMEOUT_MS = 2000;
 	
@@ -110,6 +114,8 @@ public class ArduinoUnoCalibrationTask extends CalibrationTimerTask {
 	private Map<ChannelViewer, Boolean> outputsAnalog = new HashMap<>();
 	// Maximum value of analog outputs : PWM or DAC (R4 WiFi)
 	private Map<ChannelViewer, Integer> outputsMaximum = new HashMap<>();
+	// Analog outputs AO0 to AO3 of the Portenta Machine Control : values in volts
+	private List<ChannelViewer> pmcAnalogOutputs = new ArrayList<>();
 	// ADS1115 modules : address, data rate
 	private Map<Integer, Integer> ads1115Modules = new LinkedHashMap<>();
 	private List<Integer> digitalOutputs = new ArrayList<>();
@@ -125,11 +131,13 @@ public class ArduinoUnoCalibrationTask extends CalibrationTimerTask {
 		ArduinoUnoCalibration.clearLastValues();
 		if(channelsViewers.length == 0) throw new Exception(ArduinoUnoMessages.Calibration_NoChannel);
 		dacqConfiguration = (ArduinoUnoDACQConfiguration) channelsViewers[0].getChannel().getModule().getDACQConfiguration();
-		// Reference of the revision of the board, as in acquisition processes (see ArduinoUnoAnInModule)
+		// Reference of the revision of the board, as in acquisition processes (see ArduinoUnoAnInModule). Portenta Machine
+		// Control : sensor type of its analog inputs instead
 		analogReference = null;
+		boolean isPMC = ArduinoUnoDACQConfigurationProperties.isPMC(dacqConfiguration.getProperty(ArduinoUnoDACQConfigurationProperties.REVISION));
 		for (Module module : dacqConfiguration.getModules()) 
-			if(module instanceof ArduinoUnoAnInModule) analogReference = module.getProperty(ArduinoUnoAnInModuleProperties.ANALOG_REFERENCE);
-		analogReference = ArduinoUnoAnInModuleProperties.getReferenceOfRevision(analogReference, ArduinoUnoAnInModuleProperties.isR4(dacqConfiguration));
+			if(module instanceof ArduinoUnoAnInModule) analogReference = isPMC ? ArduinoUnoAnInModuleProperties.getSensorType(module) : module.getProperty(ArduinoUnoAnInModuleProperties.ANALOG_REFERENCE);
+		if(!isPMC) analogReference = ArduinoUnoAnInModuleProperties.getReferenceOfRevision(analogReference, ArduinoUnoAnInModuleProperties.isR4(dacqConfiguration));
 		for (ChannelViewer channelViewer : channelsViewers) addChannel(channelViewer);
 		// Pin A0 of R4 WiFi : analog input AIN0 or DAC output, not both
 		Channel analogInputA0 = null, dacOutput = null;
@@ -177,6 +185,7 @@ public class ArduinoUnoCalibrationTask extends CalibrationTimerTask {
 			analogOutputs.add(channelNumber);
 			outputsValues.put(channelViewer, null);
 			outputsAnalog.put(channelViewer, true);
+			if(ArduinoUnoBoardChannels.isPMCChannel(channel)) pmcAnalogOutputs.add(channelViewer);
 			outputsMaximum.put(channelViewer, ArduinoUnoAnOutModule.isDACChannel(channel) ? ArduinoUnoCalibrationProtocol.DAC_OUTPUT_MAXIMUM : ArduinoUnoCalibrationProtocol.ANALOG_OUTPUT_MAXIMUM);
 		} else if(module instanceof ArduinoUnoDigInOutModule) {
 			String inOut = channel.getProperty(ArduinoUnoDigInOutChannelProperties.IN_OUT);
@@ -195,6 +204,7 @@ public class ArduinoUnoCalibrationTask extends CalibrationTimerTask {
 	 * Board of the revision of the DACQ configuration
 	 */
 	private String getExpectedBoard() {
+		if(ArduinoUnoDACQConfigurationProperties.isPMC(dacqConfiguration.getProperty(ArduinoUnoDACQConfigurationProperties.REVISION))) return ArduinoUnoCalibrationProtocol.BOARD_PMC;
 		if(ArduinoUnoDACQConfigurationProperties.REVISION_R4_WIFI.equals(dacqConfiguration.getProperty(ArduinoUnoDACQConfigurationProperties.REVISION))) return ArduinoUnoCalibrationProtocol.BOARD_R4;
 		else if(ArduinoUnoDACQConfigurationProperties.REVISION_R4_MINIMA.equals(dacqConfiguration.getProperty(ArduinoUnoDACQConfigurationProperties.REVISION))) return ArduinoUnoCalibrationProtocol.BOARD_R4;
 		else return ArduinoUnoCalibrationProtocol.BOARD_R3;
@@ -209,33 +219,40 @@ public class ArduinoUnoCalibrationTask extends CalibrationTimerTask {
 	 * Connection to the firmware, uploaded when the board does not run it (or another version)
 	 */
 	private void connect(IProgressMonitor monitor) throws Exception {
-		// No calibration firmware for the Portenta Machine Control yet
-		if(ArduinoUnoDACQConfigurationProperties.isPMC(dacqConfiguration.getProperty(ArduinoUnoDACQConfigurationProperties.REVISION))) 
-			throw new Exception(ArduinoUnoMessages.Calibration_PMCNotAvailable);
 		String expectedBoard = getExpectedBoard();
 		monitor.subTask(NLS.bind(ArduinoUnoMessages.Calibration_Connecting, devicePath));
-		board = identify();
+		board = identify(IDENTIFICATION_TIMEOUT_MS);
 		if(board == null) {
 			closePort();
 			monitor.subTask(ArduinoUnoMessages.Calibration_Uploading);
 			upload(expectedBoard);
 			monitor.subTask(NLS.bind(ArduinoUnoMessages.Calibration_Connecting, devicePath));
-			board = identify();
+			boolean nativeUSB = ArduinoUnoDACQConfigurationProperties.isNativeUSB(dacqConfiguration.getProperty(ArduinoUnoDACQConfigurationProperties.REVISION));
+			board = identify(nativeUSB ? NATIVE_USB_IDENTIFICATION_AFTER_UPLOAD_TIMEOUT_MS : IDENTIFICATION_TIMEOUT_MS);
 			if(board == null) throw new Exception(NLS.bind(ArduinoUnoMessages.Calibration_NoAnswer, devicePath));
 		}
 		// The process loaded on the board has been replaced by the firmware : it must be uploaded again
 		ArduinoUnoProcess.forceUpload = true;
-		if(!board.equals(expectedBoard)) throw new Exception(NLS.bind(ArduinoUnoMessages.Calibration_WrongBoard, new Object[] {devicePath, board, expectedBoard}));
+		if(!board.equals(expectedBoard)) throw new Exception(NLS.bind(ArduinoUnoMessages.Calibration_WrongBoard, new Object[] {devicePath, getBoardLabel(board), getBoardLabel(expectedBoard)}));
+	}
+	
+	/*
+	 * Name of a board of the firmware in the messages
+	 */
+	private static String getBoardLabel(String board) {
+		if(ArduinoUnoCalibrationProtocol.BOARD_PMC.equals(board)) return "Portenta Machine Control";
+		if(ArduinoUnoCalibrationProtocol.BOARD_R4.equals(board)) return "Arduino Uno R4";
+		return "Arduino Uno R3";
 	}
 	
 	/*
 	 * Sends identification commands until the firmware answers : its board, null if it does not answer
 	 * (other program on the board, or firmware of another version)
 	 */
-	private String identify() throws Exception {
+	private String identify(long timeout) throws Exception {
 		long start = System.currentTimeMillis();
 		long lastRequest = 0;
-		while (System.currentTimeMillis() - start < IDENTIFICATION_TIMEOUT_MS) {
+		while (System.currentTimeMillis() - start < timeout) {
 			if(serialPort == null || !serialPort.isOpened()) {
 				// The port can be unavailable for some time after an upload (R4 USB port)
 				if(!openPort()) {
@@ -259,7 +276,8 @@ public class ArduinoUnoCalibrationTask extends CalibrationTimerTask {
 	
 	private void upload(String expectedBoard) throws Exception {
 		boolean useCLI = "true".equals(dacqConfiguration.getProperty(ArduinoUnoDACQConfigurationProperties.USE_ARDUINOCLI));
-		if(ArduinoUnoCalibrationProtocol.BOARD_R4.equals(expectedBoard) && !useCLI) throw new Exception(ArduinoUnoMessages.Calibration_R4RequiresArduinoCLI);
+		// Uno R4 WiFi, Uno R4 Minima, Portenta Machine Control : arduino-cli only
+		if(!ArduinoUnoCalibrationProtocol.BOARD_R3.equals(expectedBoard) && !useCLI) throw new Exception(ArduinoUnoMessages.Calibration_R4RequiresArduinoCLI);
 		File firmwareFile = ArduinoUnoCalibration.getFirmwareFile(dacqConfiguration);
 		String command = ArduinoUnoUploadDelegate.getUploadCommand(dacqConfiguration, devicePath, firmwareFile.getAbsolutePath());
 		String scriptPath = ArduinoUnoUploadDelegate.createUploadScript(ArduinoUnoCalibration.getWorkingFolder(), command);
@@ -332,7 +350,8 @@ public class ArduinoUnoCalibrationTask extends CalibrationTimerTask {
 	
 	/*
 	 * Value displayed for an input : raw value of the converter for analog inputs (the calibration is made from the raw
-	 * values, as in the acquisition processes : 0 .. 1023 on R3, 0 .. 16383 on R4, signed value of the ADS1115), 0 or 1
+	 * values, as in the acquisition processes : 0 .. 1023 on R3, 0 .. 16383 on R4, 0 .. 65535 on the Portenta Machine
+	 * Control, signed value of the ADS1115), 0 or 1
 	 * for digital inputs
 	 */
 	private double getValue(Input input, long raw) {
@@ -372,7 +391,8 @@ public class ArduinoUnoCalibrationTask extends CalibrationTimerTask {
 				if(Objects.equals(value, output.getValue())) continue;
 				int channelNumber = Integer.parseInt(channelViewer.getChannel().getProperty(ChannelProperties.CHANNEL_NUMBER));
 				String command;
-				if(outputsAnalog.get(channelViewer)) command = ArduinoUnoCalibrationProtocol.getAnalogOutputCommand(channelNumber, (double) value, outputsMaximum.get(channelViewer));
+				if(pmcAnalogOutputs.contains(channelViewer)) command = ArduinoUnoCalibrationProtocol.getPMCAnalogOutputCommand(channelNumber, (double) value);
+				else if(outputsAnalog.get(channelViewer)) command = ArduinoUnoCalibrationProtocol.getAnalogOutputCommand(channelNumber, (double) value, outputsMaximum.get(channelViewer));
 				else command = ArduinoUnoCalibrationProtocol.getDigitalOutputCommand(channelNumber, (boolean) value);
 				serialPort.writeString(command + "\n");
 				output.setValue(value);
@@ -391,7 +411,8 @@ public class ArduinoUnoCalibrationTask extends CalibrationTimerTask {
 				for (Map.Entry<ChannelViewer, Object> output : outputsValues.entrySet()) {
 					if(output.getValue() == null) continue;
 					outputsViewers.add(output.getKey());
-					if(outputsAnalog.get(output.getKey())) outputsDisplayedValues.add((double) ArduinoUnoCalibrationProtocol.getAnalogOutputValue((double) output.getValue(), outputsMaximum.get(output.getKey())));
+					if(pmcAnalogOutputs.contains(output.getKey())) outputsDisplayedValues.add(ArduinoUnoCalibrationProtocol.getPMCAnalogOutputValue((double) output.getValue()));
+					else if(outputsAnalog.get(output.getKey())) outputsDisplayedValues.add((double) ArduinoUnoCalibrationProtocol.getAnalogOutputValue((double) output.getValue(), outputsMaximum.get(output.getKey())));
 					else outputsDisplayedValues.add((boolean) output.getValue() ? 1.0 : 0.0);
 				}
 				Display display = Display.getDefault();

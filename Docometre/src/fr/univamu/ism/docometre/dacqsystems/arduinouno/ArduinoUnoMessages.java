@@ -85,7 +85,6 @@ public class ArduinoUnoMessages extends NLS {
 	public static String SensorType_NTC;
 	public static String ARM_SerialPortBaudRate;
 	public static String PMC_PeriodRounded;
-	public static String Calibration_PMCNotAvailable;
 	
 	// Variables
 	public static String Size_Label;

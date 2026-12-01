@@ -137,11 +137,10 @@ compiled with a previous version of DOCoMETRe which transfer analog outputs (PWM
 
 <h2><a name="calibration">Calibration, monitoring : "The calibration firmware does not answer" or "Upload of the calibration firmware failed".</a></h2>
 <ul>
-	<li>The calibration and monitoring dialog is not available yet with the Portenta Machine Control.</li>
-	<li>Check the serial port (Device path) and the board (Uno R3, Uno R4 WiFi or Uno R4 Minima) in the General tab of the DACQ configuration, and
+	<li>Check the serial port (Device path) and the board (Uno R3, Uno R4 WiFi, Uno R4 Minima or Portenta Machine Control) in the General tab of the DACQ configuration, and
 	that no other program (Arduino IDE serial monitor for example) uses the serial port.</li>
-	<li>Check the upload tool : avrdude (R3) or arduino-cli (all boards, required for the R4 WiFi and the R4 Minima) and its path in the General tab, as for
-	the upload of the processes.</li>
+	<li>Check the upload tool : avrdude (R3) or arduino-cli (all boards, required for the R4 WiFi, the R4 Minima and the Portenta Machine Control) and
+	its path in the General tab, as for the upload of the processes.</li>
 	<li>"The calibration firmware refused the command S0x48..." : the ADS1115 module at this address does not answer on the I2C bus
 	(wiring, address).</li>
 	<li>After a calibration, the acquisition process is uploaded again at the next trial : this is normal, the calibration firmware had

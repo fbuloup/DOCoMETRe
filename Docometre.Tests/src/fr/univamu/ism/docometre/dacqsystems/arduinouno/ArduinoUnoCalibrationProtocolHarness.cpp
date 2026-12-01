@@ -28,7 +28,8 @@ bool calADSBegin(uint8_t index, uint8_t address, uint8_t dataRate) { adsIndex = 
 long calADSRead(uint8_t index, uint8_t channel, uint8_t gain) { adsIndex = index; adsChannel = channel; adsGain = gain; return adsValue; }
 int calDigitalRead(uint8_t pin) { return digitalValues[pin]; }
 void calPinModeInput(uint8_t pin, bool pullUp) { pinModes[pin] = pullUp ? "INPUT_PULLUP" : "INPUT"; }
-void calPinModeOutput(uint8_t pin) { pinModes[pin] = "OUTPUT"; }
+void calPinModeOutput(uint8_t pin, bool analog) { pinModes[pin] = analog ? "ANALOG_OUTPUT" : "OUTPUT"; }
+void calReleaseDigitalOutput(uint8_t pin) { pinModes[pin] = "INPUT"; }
 void calDigitalWrite(uint8_t pin, uint8_t value) { digitalWrites[pin] = value; }
 void calAnalogWrite(uint8_t pin, int value) { analogWrites[pin] = value; }
 void calPrintLine(const char* line) { output += line; output += "\n"; }
@@ -74,7 +75,7 @@ int main(int argc, char** argv) {
 	CHECK(pinModes[7] == "INPUT_PULLUP" && pinModes[8] == "INPUT");
 	CHECK(adsIndex == 1 && adsDataRate == 4);
 	CHECK(send("P13\nQ9\n") == "K\nK\n");
-	CHECK(pinModes[13] == "OUTPUT" && pinModes[9] == "OUTPUT" && digitalWrites[13] == 0 && analogWrites[9] == 0);
+	CHECK(pinModes[13] == "OUTPUT" && pinModes[9] == "ANALOG_OUTPUT" && digitalWrites[13] == 0 && analogWrites[9] == 0);
 	// No measures before G
 	CHECK(update(100) == "");
 	CHECK(send("G\n") == "K\n");
@@ -103,6 +104,15 @@ int main(int argc, char** argv) {
 	CHECK(send("Q9\nO9:4095\n") == "K\n");
 	CHECK(pinModes[9] == "UNCHANGED" && analogWrites[9] == 4095);
 	CHECK(send("C\n") == "K\n");
+	// Analog and digital outputs of the same number are different outputs (Portenta Machine Control : AO0 and DO0),
+	// analog values up to 10500 (millivolts of the AO outputs of the Portenta Machine Control)
+	CHECK(send("P0\nQ1\n") == "K\nK\n");
+	CHECK(send("W0:1\nO1:10500\n") == "");
+	CHECK(digitalWrites[0] == 1 && analogWrites[1] == 10500);
+	CHECK(send("O0:5\n") == "E:O0:5\n");
+	CHECK(send("W1:1\n") == "E:W1:1\n");
+	CHECK(send("C\n") == "K\n");
+	CHECK(digitalWrites[0] == 0 && analogWrites[1] == 0 && pinModes[0] == "INPUT");
 	CHECK(send("G\n") == "K\n");
 	CHECK(update(100) == "M:\n");
 	CHECK(send("H\n") == "K\n");
