@@ -69,7 +69,7 @@ import fr.univamu.ism.docometre.dacqsystems.adwin.ADWinDigInOutChannelProperties
 import fr.univamu.ism.docometre.dacqsystems.adwin.ADWinDigInOutModule;
 import fr.univamu.ism.docometre.dacqsystems.adwin.ADWinModuleProperties;
 import fr.univamu.ism.docometre.dacqsystems.adwin.ADWinProcess;
-import fr.univamu.ism.docometre.dacqsystems.arduinouno.ArduinoUnoChannelProperties;
+import fr.univamu.ism.docometre.dacqsystems.arduinouno.ArduinoUnoBoardChannels;
 import fr.univamu.ism.docometre.dacqsystems.arduinouno.ArduinoUnoCodeSegmentProperties;
 import fr.univamu.ism.docometre.dacqsystems.arduinouno.ArduinoUnoDigInOutChannelProperties;
 import fr.univamu.ism.docometre.dacqsystems.arduinouno.ArduinoUnoDigInOutModule;
@@ -128,7 +128,8 @@ public final class DigitalWaitFunction extends GenericFunction {
 					if(module instanceof ArduinoUnoDigInOutModule) {
 						addChannel = channel.getProperty(ArduinoUnoDigInOutChannelProperties.IN_OUT).equals(ArduinoUnoDigInOutChannelProperties.INPUT);
 						addChannel = addChannel || channel.getProperty(ArduinoUnoDigInOutChannelProperties.IN_OUT).equals(ArduinoUnoDigInOutChannelProperties.INPUT_PULLUP);
-						addChannel = addChannel && channel.getProperty(ArduinoUnoChannelProperties.USED).equals("true");
+						// Used and existing on the board (pins of the Uno, digital inputs DI0 to DI7 of the Portenta Machine Control)
+						addChannel = addChannel && ArduinoUnoBoardChannels.isUsed(channel);
 					}
 					if(addChannel) channels.add(channel);
 				}
@@ -228,7 +229,7 @@ public final class DigitalWaitFunction extends GenericFunction {
 				String indent = (step == ScriptSegmentType.FINALIZE) ? UNO_FINALIZE_INDENT : UNO_DEFAULT_INDENT;
 				code = code + "\n" +  indent + "// Digital Wait Function\n";
 				String key = FUNCTION_CODE;
-				// Code of the board (FUNCTION_CODE_R3 for the Uno R3, see getArduinoProperty())
+				// Code of the board (FUNCTION_CODE_R3 for the Uno R3, FUNCTION_CODE_PMC for the Portenta Machine Control, see getArduinoProperty())
 				String temporaryCode = getArduinoProperty(process, functionFileName, key.toUpperCase(), dacqConfiguration);
 
 				channelName  = getProperty(channelNameKey, "");

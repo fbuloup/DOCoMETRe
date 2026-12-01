@@ -110,7 +110,6 @@ import fr.univamu.ism.docometre.dacqsystems.arduinouno.ui.processeditor.ArduinoU
 import fr.univamu.ism.docometre.dacqsystems.ui.DeviceSelectionDialog;
 import fr.univamu.ism.docometre.dacqsystems.ui.DeviceSelectionHandler.DeviceType;
 import fr.univamu.ism.docometre.dacqsystems.ui.ProcessEditor;
-import fr.univamu.ism.docometre.preferences.GeneralPreferenceConstants;
 import fr.univamu.ism.docometre.views.ExperimentsView;
 import fr.univamu.ism.process.GlobalDeclarations;
 import fr.univamu.ism.process.ScriptSegmentType;
@@ -386,6 +385,14 @@ public class ArduinoUnoProcess extends Process {
 		                    	ArduinoUnoParameterFrames.Frame parametersFrame = ArduinoUnoParameterFrames.parse(messageString);
 		                    	if(parametersFrame != null) {
 		                    		handleParametersFrame(parametersFrame);
+		                    		continue;
+		                    	}
+		                    	// Error of the Arduino (e.g. "ERROR : messages lost, messages buffer full" : data lost, "Error : unable to
+		                    	// start real time loop timer !") : written in red, not read as a data message (no exception in the log)
+		                    	if(messageString.regionMatches(true, 0, "ERROR", 0, 5)) {
+		                    		String error = messageString.startsWith("ERROR") ? messageString : "ERROR : " + messageString;
+		                    		appendToEventDiary(error);
+		                    		appendErrorMarkerAtCurrentDiaryLine(error);
 		                    		continue;
 		                    	}
 		                    	String[] segments = messageString.split(":");
@@ -1147,7 +1154,7 @@ public class ArduinoUnoProcess extends Process {
 		// Uno R4 WiFi and Portenta Machine Control : messages of the real time loop sent by loop() (see SerialMessages)
 		boolean isARM = ArduinoUnoDACQConfigurationProperties.isARM(arduinoUnoRelease);
 		
-		int delay = Activator.getDefault().getPreferenceStore().getInt(GeneralPreferenceConstants.ARDUINO_DELAY_TIME_AFTER_SERIAL_PRINT);
+		int delay = ArduinoUnoTransferCode.getDelayAfterTransfer();
 		
 		if(segment == ArduinoUnoCodeSegmentProperties.INCLUDE) {
 			if(isRelease4Wifi || isRelease4Minima) {
@@ -1761,7 +1768,9 @@ public class ArduinoUnoProcess extends Process {
 				} else {
 					String inOut = channel.getProperty(ArduinoUnoDigInOutChannelProperties.IN_OUT);
 					boolean isOutput = !ArduinoUnoDigInOutChannelProperties.INPUT.equals(inOut) && !ArduinoUnoDigInOutChannelProperties.INPUT_PULLUP.equals(inOut);
-					if(isOutput) {
+					// Portenta Machine Control : digital outputs DO0 to DO7 off
+					if(isOutput && ArduinoUnoBoardChannels.isPMCChannel(channel)) code = code + "\t\tMachineControl_DigitalOutputs.write(" + channelNumber + ", LOW);\n";
+					else if(isOutput) {
 						code = code + "\t\tdigitalWrite(" + channelNumber + ", LOW);\n";
 						code = code + "\t\tpinMode(" + channelNumber + ", INPUT);\n";
 					}
@@ -2250,6 +2259,19 @@ public class ArduinoUnoProcess extends Process {
 				marker.setAttribute(IMarker.SEVERITY, IMarker.SEVERITY_WARNING);
 			}
 		}
+		// Portenta Machine Control : its digital inputs are read through the I2C bus in a period of the real time loop (see
+		// ArduinoUnoDigInOutModule) : above PMC_DIGITAL_INPUTS_MAXIMUM_FREQUENCY, the period can be exceeded (warning only)
+		if(ArduinoUnoDACQConfigurationProperties.isPMC(value) && ArduinoUnoBoardChannels.hasUsedPMCDigitalInput(getDACQConfiguration())) {
+			double frequency = Double.parseDouble(getDACQConfiguration().getProperty(ArduinoUnoDACQConfigurationProperties.GLOBAL_FREQUENCY));
+			if(frequency > ArduinoUnoBoardChannels.PMC_DIGITAL_INPUTS_MAXIMUM_FREQUENCY) {
+				String message = NLS.bind(ArduinoUnoMessages.PMC_DigitalInputsFrequencyWarning, new Object[] {Math.round(1000000/frequency), 
+						getDACQConfiguration().getProperty(ArduinoUnoDACQConfigurationProperties.GLOBAL_FREQUENCY), ArduinoUnoBoardChannels.PMC_DIGITAL_INPUTS_MAXIMUM_FREQUENCY});
+				IMarker marker = getDACQConfiguration().getResource().createMarker(DocometreBuilder.MARKER_ID);
+				marker.setAttribute(IMarker.MESSAGE, message);
+				marker.setAttribute(IMarker.SEVERITY, IMarker.SEVERITY_WARNING);
+				Activator.logWarningMessage(message);
+			}
+		}
 		// Errors of the board, which stop the compilation. ARM boards (Uno R4 WiFi, Uno R4 Minima, Portenta Machine
 		// Control) : compiled and uploaded with arduino-cli only (avrdude uploads to the ATmega328P of the Uno R3), baud
 		// rate 1200 forbidden (opening the serial port at 1200 bauds starts the bootloader : native USB of the R4 Minima
@@ -2417,8 +2439,8 @@ public class ArduinoUnoProcess extends Process {
 	
 	/*
 	 * Portenta Machine Control : errors of the DACQ configuration, which stop the compilation. Only its analog inputs
-	 * and outputs are supported : no other channel of the modules can be used, no ADS1115 module. (arduino-cli and baud
-	 * rate 1200 : see the ARM boards in compile())
+	 * and outputs and its digital inputs and outputs are supported : no other channel of the modules can be used (pins of
+	 * the Uno), no ADS1115 module. (arduino-cli and baud rate 1200 : see the ARM boards in compile())
 	 */
 	private List<String> getPMCConfigurationErrors() {
 		List<String> errors = new ArrayList<>();
@@ -2433,9 +2455,9 @@ public class ArduinoUnoProcess extends Process {
 			}
 			for (Channel channel : ((Module)module).getChannels()) {
 				if(!Boolean.valueOf(channel.getProperty(ArduinoUnoChannelProperties.USED))) continue;
-				// Analog inputs AIN0 to AIN2 and outputs AO0 to AO3 : supported (see ArduinoUnoBoardChannels). Digital inputs
-				// DI0 to DI7 and outputs DO0 to DO7 : not supported yet (code generation to come)
-				if(ArduinoUnoBoardChannels.isAvailable(channel) && !(module instanceof ArduinoUnoDigInOutModule)) continue;
+				// Analog inputs AIN0 to AIN2, outputs AO0 to AO3, digital inputs DI0 to DI7 and outputs DO0 to DO7 : supported
+				// (see ArduinoUnoBoardChannels)
+				if(ArduinoUnoBoardChannels.isAvailable(channel)) continue;
 				errors.add(NLS.bind(ArduinoUnoMessages.PMC_InputsOutputsNotSupported, channel.getProperty(ChannelProperties.NAME), ArduinoUnoModulesList.getDescription((Module)module)));
 			}
 		}

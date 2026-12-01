@@ -41,14 +41,12 @@
  ******************************************************************************/
 package fr.univamu.ism.docometre.dacqsystems.arduinouno;
 
-import fr.univamu.ism.docometre.Activator;
 import fr.univamu.ism.docometre.dacqsystems.AbstractElement;
 import fr.univamu.ism.docometre.dacqsystems.Channel;
 import fr.univamu.ism.docometre.dacqsystems.ChannelProperties;
 import fr.univamu.ism.docometre.dacqsystems.DACQConfiguration;
 import fr.univamu.ism.docometre.dacqsystems.Module;
 import fr.univamu.ism.docometre.dacqsystems.Property;
-import fr.univamu.ism.docometre.preferences.GeneralPreferenceConstants;
 
 public class ArduinoUnoAnOutModule extends Module {
 
@@ -119,7 +117,7 @@ public class ArduinoUnoAnOutModule extends Module {
 	public String getCodeSegment(Object segment) throws Exception {
 		String code = "";
 		
-		int delay = Activator.getDefault().getPreferenceStore().getInt(GeneralPreferenceConstants.ARDUINO_DELAY_TIME_AFTER_SERIAL_PRINT);
+		int delay = ArduinoUnoTransferCode.getDelayAfterTransfer();
 		String revision = dacqConfiguration.getProperty(ArduinoUnoDACQConfigurationProperties.REVISION);
 		
 		// Portenta Machine Control : PWM of its analog outputs (period 2 ms), configured once

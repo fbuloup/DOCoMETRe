@@ -78,6 +78,11 @@ public final class ArduinoUnoBoardChannels {
 	public static final String PMC_DIGITAL_INPUT_NAME = "DI";
 	/** Prefix of the names of the digital outputs of the Portenta Machine Control (DO0 to DO7) */
 	public static final String PMC_DIGITAL_OUTPUT_NAME = "DO";
+	/**
+	 * Maximum frequency (Hz) of the real time loop when digital inputs of the Portenta Machine Control are used : they are
+	 * read through the I2C bus (readAll() : about 183 us at 400 kHz, up to about 750 us measured) in a period of the loop
+	 */
+	public static final int PMC_DIGITAL_INPUTS_MAXIMUM_FREQUENCY = 2000;
 	
 	private ArduinoUnoBoardChannels() {
 	}
@@ -199,6 +204,18 @@ public final class ArduinoUnoBoardChannels {
 	public static boolean isPMCDigitalInput(Channel channel) {
 		return channel.getModule() instanceof ArduinoUnoDigInOutModule && isPMCChannel(channel) 
 				&& ArduinoUnoDigInOutChannelProperties.INPUT.equals(channel.getProperty(ArduinoUnoDigInOutChannelProperties.IN_OUT));
+	}
+	
+	/**
+	 * @return true if a digital input of the Portenta Machine Control (DI0 to DI7) is used by the DACQ configuration and
+	 * exists on its board
+	 */
+	public static boolean hasUsedPMCDigitalInput(DACQConfiguration dacqConfiguration) {
+		for (Module module : dacqConfiguration.getModules()) {
+			if(!(module instanceof ArduinoUnoDigInOutModule)) continue;
+			for (Channel channel : module.getChannels()) if(isPMCDigitalInput(channel) && isUsed(channel)) return true;
+		}
+		return false;
 	}
 	
 	/*

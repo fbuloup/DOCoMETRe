@@ -77,6 +77,7 @@ public class ArduinoUnoMessages extends NLS {
 	public static String ARM_RequiresArduinoCLI;
 	public static String PMC_InputsOutputsNotSupported;
 	public static String PMC_ADS1115NotSupported;
+	public static String PMC_DigitalInputsFrequencyWarning;
 	public static String SensorType_Label;
 	public static String SensorType_Tooltip;
 	public static String SensorType_V_0_10;

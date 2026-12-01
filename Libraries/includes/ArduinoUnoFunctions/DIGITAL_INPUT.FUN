@@ -14,3 +14,7 @@ DESCRIPTION_PL = Akwizycja wartości wejścia cyfrowego w trybie asynchronicznym
 # any of segments INITIALIZATION, LOOP or FINALIZE depending on the actual function position.
 # Take care of the fact that each key must be upper case !
 FUNCTION_CODE = channelName = digitalRead(channelNumber);
+
+# Portenta Machine Control : FUNCTION_CODE_PMC replaces FUNCTION_CODE : its digital inputs DI0 to DI7 are read and its outputs DO0
+# to DO7 written with the Arduino_PortentaMachineControl library (inputs : I2C expander, DIN_READ_CH_PIN_00 to DIN_READ_CH_PIN_07)
+FUNCTION_CODE_PMC = channelName = MachineControl_DigitalInputs.read(DIN_READ_CH_PIN_0channelNumber);

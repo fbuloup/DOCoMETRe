@@ -15,3 +15,8 @@ DESCRIPTION_PL = Generowanie wartości wyjścia cyfrowego w trybie asynchroniczn
 # Take care of the fact that each key must be upper case !
 FUNCTION_CODE = channelName = channelValue;\n\
 digitalWrite(channelNumber, channelName); //Channel name is channel value
+
+# Portenta Machine Control : FUNCTION_CODE_PMC replaces FUNCTION_CODE : its digital inputs DI0 to DI7 are read and its outputs DO0
+# to DO7 written with the Arduino_PortentaMachineControl library (inputs : I2C expander, DIN_READ_CH_PIN_00 to DIN_READ_CH_PIN_07)
+FUNCTION_CODE_PMC = channelName = channelValue;\n\
+MachineControl_DigitalOutputs.write(channelNumber, channelName ? HIGH : LOW); //Channel name is channel value

@@ -61,6 +61,16 @@ public final class ArduinoUnoTransferCode {
 	}
 
 	/**
+	 * @return the delay (us) after each transfer, preference of the Arduino Uno system (0 : no delay), 0 outside the
+	 * application (Docometre plug-in not started, e.g. unit tests of the code generation)
+	 */
+	public static int getDelayAfterTransfer() {
+		fr.univamu.ism.docometre.Activator activator = fr.univamu.ism.docometre.Activator.getDefault();
+		if(activator == null) return 0;
+		return activator.getPreferenceStore().getInt(fr.univamu.ism.docometre.preferences.GeneralPreferenceConstants.ARDUINO_DELAY_TIME_AFTER_SERIAL_PRINT);
+	}
+	
+	/**
 	 * @param transferNumber transfer number of a channel
 	 * @return the C string literal of the prefix of its messages : "transferNumber:"
 	 */

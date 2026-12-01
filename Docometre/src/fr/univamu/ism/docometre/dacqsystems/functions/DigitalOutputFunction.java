@@ -74,7 +74,7 @@ import fr.univamu.ism.docometre.dacqsystems.adwin.ADWinDigInOutChannelProperties
 import fr.univamu.ism.docometre.dacqsystems.adwin.ADWinDigInOutModule;
 import fr.univamu.ism.docometre.dacqsystems.adwin.ADWinModuleProperties;
 import fr.univamu.ism.docometre.dacqsystems.adwin.ADWinProcess;
-import fr.univamu.ism.docometre.dacqsystems.arduinouno.ArduinoUnoChannelProperties;
+import fr.univamu.ism.docometre.dacqsystems.arduinouno.ArduinoUnoBoardChannels;
 import fr.univamu.ism.docometre.dacqsystems.arduinouno.ArduinoUnoDigInOutChannelProperties;
 import fr.univamu.ism.docometre.dacqsystems.arduinouno.ArduinoUnoDigInOutModule;
 import fr.univamu.ism.docometre.dacqsystems.arduinouno.ArduinoUnoProcess;
@@ -140,7 +140,8 @@ public class DigitalOutputFunction extends GenericFunction {
 			else if(module instanceof ArduinoUnoDigInOutModule) {
 				Channel[] channelsArray = module.getChannels();
 				for (Channel channel : channelsArray) {
-					if(channel.getProperty(ArduinoUnoChannelProperties.USED).equalsIgnoreCase("true"))
+					// Used and existing on the board (pins of the Uno, digital outputs DO0 to DO7 of the Portenta Machine Control)
+					if(ArduinoUnoBoardChannels.isUsed(channel))
 						if(channel.getProperty(ArduinoUnoDigInOutChannelProperties.IN_OUT).equals(ArduinoUnoDigInOutChannelProperties.OUTPUT)) channels.add(channel);
 				}
 			}
@@ -233,7 +234,8 @@ public class DigitalOutputFunction extends GenericFunction {
 
 			if(process instanceof ArduinoUnoProcess) {
 				String indent = (step == ScriptSegmentType.FINALIZE) ? UNO_FINALIZE_INDENT : UNO_DEFAULT_INDENT;
-				String temporaryCode = FunctionFactory.getProperty(process, functionFileName, FUNCTION_CODE);
+				// Code of the board (FUNCTION_CODE_PMC for the Portenta Machine Control, see getArduinoProperty())
+				String temporaryCode = getArduinoProperty(process, functionFileName, FUNCTION_CODE, dacqConfiguration);
 				// Retrieve associated analog input module
 				channelName  = getProperty(channelNameKey, "");
 				channelValue = getProperty(channelValueKey, "");
