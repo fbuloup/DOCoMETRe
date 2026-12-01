@@ -65,6 +65,8 @@ public class ArduinoDiaryScanner extends RuleBasedScanner {
 
 	private static final String RECOVERING_CHANNEL = "Total number of transferred samples for";
 	private static final String AT_WORKLOAD = "At :";
+	// Time and workload of the last message received, written at the end of the trial (see ArduinoUnoProcess)
+	private static final String LAST_WORKLOAD = "Last time and workload received";
 	private static final String RECEIVED_STOP = "Received stop";
 	private static final String START_FOOTER = "Total samples for transferred channels";
 	private static final String STOP_FOOTER = " end.";
@@ -80,6 +82,7 @@ public class ArduinoDiaryScanner extends RuleBasedScanner {
 		for (String anomaly : ANOMALIES) rules.add(createRule(new EndOfLineRule(anomaly, errorToken)));
 		rules.add(createRule(new EndOfLineRule(RECOVERING_CHANNEL, createToken(DocometreApplication.ORANGE))));
 		rules.add(createRule(new EndOfLineRule(AT_WORKLOAD, createToken(DocometreApplication.GREEN))));
+		rules.add(createRule(new EndOfLineRule(LAST_WORKLOAD, createToken(DocometreApplication.GREEN))));
 		rules.add(createRule(new EndOfLineRule(RECEIVED_STOP, createToken(DocometreApplication.MAROON))));
 		// Final block : transferred samples per channel up to the "... end." line
 		rules.add(createRule(new MultiLineRule(START_FOOTER, STOP_FOOTER, createToken(DocometreApplication.BLUE))));
