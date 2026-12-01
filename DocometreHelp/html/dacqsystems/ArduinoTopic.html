@@ -143,8 +143,9 @@ arduino-cli core install arduino:mbed_portenta
 			High values are needed to transfer many samples with the Uno R3 and
 			the Uno R4 WiFi; the Uno R4 Minima and the Portenta Machine Control
 			use the native USB link of their micro-controller, whose speed
-			doesn't depend on it (1200 can't be used with them: it starts their
-			bootloader);</li>
+			doesn't depend on it. 1200 can't be used with the Uno R4 WiFi, the
+			Uno R4 Minima and the Portenta Machine Control: opening their serial
+			port at 1200 bauds starts their bootloader;</li>
 		<li><b>Global Frequency</b>: frequency of the real time loop (default
 			100Hz).</li>
 	</ul>
