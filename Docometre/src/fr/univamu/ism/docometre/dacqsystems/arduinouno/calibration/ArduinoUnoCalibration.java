@@ -69,7 +69,7 @@ import fr.univamu.ism.docometre.widgets.CalibrationHeader;
 import fr.univamu.ism.docometre.widgets.CalibrationListener;
 
 /**
- * Calibration of the analog inputs of Arduino Uno systems (analog inputs of the board and ADS1115 inputs) : same
+ * Calibration of the analog inputs of Arduino systems (analog inputs of the board and ADS1115 inputs) : same
  * calibration values as ADwin analog inputs (amplitudes in volts and corresponding values in unit). The values
  * are captured from the generic calibration firmware (see ArduinoUnoCalibrationTask).
  */
@@ -166,6 +166,7 @@ public final class ArduinoUnoCalibration {
 		String fileName = null;
 		if(isRelease4Wifi) fileName = "ArduinoUnoCalibration_R4WiFi.bin";
 		else if(isRelease4Minima) fileName = "ArduinoUnoCalibration_R4Minima.bin";
+		else if(ArduinoUnoDACQConfigurationProperties.isPMC(arduinoUnoRelease)) fileName = "ArduinoUnoCalibration_PMC.bin";
 		else fileName = "ArduinoUnoCalibration_R3.hex";
 		Bundle librariesBundle = Platform.getBundle("Libraries");
 		URL url = librariesBundle == null ? null : librariesBundle.getEntry(FIRMWARE_FOLDER + fileName);

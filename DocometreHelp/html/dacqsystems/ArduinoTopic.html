@@ -17,10 +17,13 @@
 		The supported boards are the <a href="ArduinoUnoTopic.html">Arduino
 		Uno R3, Arduino Uno R4 WiFi and Arduino Uno R4 Minima</a>, which can be
 		extended with up to four <a href="ads1115.html">ADS1115</a> 16 bits
-		analog to digital converters. In DOCoMETRe, the system is named
+		analog to digital converters, and the
+		<a href="PortentaMachineControlTopic.html">Portenta Machine Control</a>,
+		an industrial controller with 24V digital and 0-10V analog inputs and
+		outputs. In DOCoMETRe, the system is named
 		<b>Arduino</b> and the board is chosen in the <b>Board</b> field of the
-		DACQ configuration. Other Arduino boards (Due, Mega, Portenta,
-		Teensy...) are <b>not supported</b>: see
+		DACQ configuration. Other Arduino boards (Due, Mega, other Portenta
+		boards, Teensy...) are <b>not supported</b>: see
 		<a href="plannedsystems.html">Planned systems</a>.</p>
 
 	<p>Contents of this page:</p>
@@ -60,8 +63,9 @@
 		</tr>
 		<tr>
 			<td><b>arduino-cli</b> (recommended)</td>
-			<td>Uno R3, Uno R4 WiFi and Uno R4 Minima</td>
-			<td>Required for the Uno R4 WiFi and the Uno R4 Minima. Check <b>Use command line tool</b>
+			<td>All the boards</td>
+			<td>Required for the Uno R4 WiFi, the Uno R4 Minima and the
+				Portenta Machine Control. Check <b>Use command line tool</b>
 				in the DACQ configuration and give the path of the
 				<code>arduino-cli</code> executable.</td>
 		</tr>
@@ -84,10 +88,14 @@
 arduino-cli core update-index
 arduino-cli core install arduino:avr
 arduino-cli core install arduino:renesas_uno
+arduino-cli core install arduino:mbed_portenta
 </pre>
 			(<code>arduino:avr</code> for the Uno R3,
 			<code>arduino:renesas_uno</code> for the Uno R4 WiFi and the Uno R4
-			Minima);</li>
+			Minima, <code>arduino:mbed_portenta</code> for the Portenta Machine
+			Control, which also needs the Arduino_PortentaMachineControl
+			library: see <a href="PortentaMachineControlTopic.html#install">Portenta
+			Machine Control</a>);</li>
 		<li>if you use ADS1115 modules, install the ADS1X15 library (see
 			<a href="ads1115.html#install">ADS1115 Module</a>).</li>
 	</ol>
@@ -120,9 +128,11 @@ arduino-cli core install arduino:renesas_uno
 		<a href="../designperspective/dacqconfiguration.html#generalarduino">DACQ
 		Configuration</a>. In particular:</p>
 	<ul>
-		<li><b>Board</b>: Uno R3, Uno R4 WiFi or Uno R4 Minima, see
-			<a href="ArduinoUnoTopic.html">Arduino Uno R3, R4 WiFi and R4
-			Minima</a>;</li>
+		<li><b>Board</b>: Uno R3, Uno R4 WiFi, Uno R4 Minima or Portenta
+			Machine Control, see <a href="ArduinoUnoTopic.html">Arduino Uno R3,
+			R4 WiFi and R4 Minima</a> and
+			<a href="PortentaMachineControlTopic.html">Portenta Machine
+			Control</a>;</li>
 		<li><b>Arduino Libraries path</b>: folder of the DOCoMETRe Arduino
 			functions, shipped with DOCoMETRe. A warning is displayed when it
 			points to an older version of these functions;</li>
@@ -130,7 +140,12 @@ arduino-cli core install arduino:renesas_uno
 			Arduino libraries, only needed when they are not installed in the
 			standard libraries folder of the Arduino tools;</li>
 		<li><b>Baud rate</b>: speed of the serial link (default 2000000).
-			High values are needed to transfer many samples;</li>
+			High values are needed to transfer many samples with the Uno R3 and
+			the Uno R4 WiFi; the Uno R4 Minima and the Portenta Machine Control
+			use the native USB link of their micro-controller, whose speed
+			doesn't depend on it. 1200 can't be used with the Uno R4 WiFi, the
+			Uno R4 Minima and the Portenta Machine Control: opening their serial
+			port at 1200 bauds starts their bootloader;</li>
 		<li><b>Global Frequency</b>: frequency of the real time loop (default
 			100Hz).</li>
 	</ul>
@@ -152,14 +167,16 @@ arduino-cli core install arduino:renesas_uno
 		<li>the Uno R3 has no floating point unit: floating point computations
 			are slow (emulated), including the computation of the physical
 			values of the analog inputs from their raw values (the R4 has a
-			single precision floating point unit). The time base of the R3
+			single precision floating point unit, the Portenta Machine Control
+			a double precision one). The time base of the R3
 			is a ceramic resonator, less stable than a crystal: see
 			<a href="../troubleshoots/timingConsideration.html">Timing
 			consideration</a>;</li>
 		<li>the analog outputs are PWM outputs, except the 12 bits DAC output
 			of the Uno R4 WiFi and of the Uno R4 Minima (see
 			<a href="ArduinoUnoTopic.html#analogoutputs">Analog outputs in
-			processes</a>), and some functions of the
+			processes</a>) and the filtered 0-10V outputs of the Portenta Machine
+			Control, and some functions of the
 			processes are only available for ADwin (stimulus, filters, serial
 			port functions...): see the functions table of
 			<a href="../designperspective/dacqprocess.html#functions">DACQ

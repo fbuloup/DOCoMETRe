@@ -40,7 +40,7 @@
  *  - Frank Buloup - frank.buloup@univ-amu.fr - initial API and implementation [11/11/2026]
  ******************************************************************************/
 /*
- * Generic calibration and monitoring firmware for Arduino Uno R3, R4 WiFi and Minima :
+ * Generic calibration and monitoring firmware for Arduino Uno R3, R4 WiFi, R4 Minima and Portenta Machine Control :
  * serial protocol, independent of the board (see ArduinoUnoCalibration.ino for
  * the hardware functions). This file is also compiled on the computer to test the
  * protocol (see ArduinoUnoCalibrationProtocolTest in Docometre.Tests).
@@ -49,9 +49,10 @@
  * configuration, then it sends the values of the inputs periodically.
  *
  * Commands (one line each, ended by '\n') and answers :
- *   I                          identification : "CAL<version>:<board>" (e.g. "CAL2:R3")
+ *   I                          identification : "CAL<version>:<board>" (e.g. "CAL3:R3"), board R3, R4 or PMC
  *   C                          clear : stop, outputs reset, inputs and outputs removed -> "K"
- *   F<reference>               analog reference (DEFAULT, INTERNAL, EXTERNAL on R3 ; AR_DEFAULT, AR_INTERNAL, AR_EXTERNAL on R4) -> "K"
+ *   F<reference>               analog reference (DEFAULT, INTERNAL, EXTERNAL on R3 ; AR_DEFAULT, AR_INTERNAL, AR_EXTERNAL on R4) ;
+ *                              Portenta Machine Control : sensor type of its analog inputs (V_0_10, MA_4_20, NTC) -> "K"
  *   T<period>                  period of the measures in ms (5 to 1000, default 20) -> "K"
  *   A<pin>                     adds an analog input -> "K"
  *   B<address>:<data rate>     starts an ADS1115 module (address 0x48 to 0x4B) -> "K"
@@ -62,10 +63,13 @@
  *   G                          starts the measures -> "K"
  *   H                          stops the measures, outputs reset -> "K"
  *   W<pin>:<value>             writes a digital output (0 or 1), no answer
- *   O<pin>:<value>             writes an analog output (0 to 255 ; 0 to 4095 for the DAC of R4 WiFi and Minima, pin A0 = 14), no answer
+ *   O<pin>:<value>             writes an analog output (0 to 255 ; 0 to 4095 for the DAC of R4 WiFi and Minima, pin A0 = 14 ;
+ *                              millivolts 0 to 10500 for the outputs AO0 to AO3 of the Portenta Machine Control), no answer
+ * Portenta Machine Control : the pins of the analog inputs are AI0 to AI2 (0 to 2), of the digital inputs DI0 to DI7 (0
+ * to 7), of the digital outputs DO0 to DO7 (0 to 7), of the analog outputs AO0 to AO3 (0 to 3).
  * A wrong command is answered by "E:<command>".
  * While started, the values of the inputs, in the order they were added, are sent
- * every period : "M:<value 1>;<value 2>;..." (raw values of the converters).
+ * every period : "M:<value 1>;<value 2>;..." (raw values of the converters : 0 to 65535 on the Portenta Machine Control).
  */
 #ifndef CALIBRATION_PROTOCOL_H
 #define CALIBRATION_PROTOCOL_H
@@ -77,8 +81,9 @@
 
 // Version of the firmware, in its identification : DOCoMETRe uploads the firmware when the board runs another
 // version. Increase it with each modification of the firmware (and ArduinoUnoCalibrationProtocol.VERSION)
-// 1 : first version ; 2 : DAC of R4 WiFi in 12 bits, references of each board
-#define CAL_PROTOCOL_VERSION 2
+// 1 : first version ; 2 : DAC of R4 WiFi in 12 bits, references of each board ; 3 : Portenta Machine Control (outputs
+// numbered by type : the analog and digital outputs of the same number are different outputs)
+#define CAL_PROTOCOL_VERSION 3
 #define CAL_MAX_INPUTS 24
 #define CAL_MAX_OUTPUTS 24
 #define CAL_ADS_FIRST_ADDRESS 0x48
@@ -95,7 +100,10 @@ bool calADSBegin(uint8_t index, uint8_t address, uint8_t dataRate);
 long calADSRead(uint8_t index, uint8_t channel, uint8_t gain);
 int calDigitalRead(uint8_t pin);
 void calPinModeInput(uint8_t pin, bool pullUp);
-void calPinModeOutput(uint8_t pin);
+// Mode of an output : analog output (analogWrite) or digital output
+void calPinModeOutput(uint8_t pin, bool analog);
+// Digital output removed : set in high impedance (input) when the board allows it
+void calReleaseDigitalOutput(uint8_t pin);
 void calDigitalWrite(uint8_t pin, uint8_t value);
 void calAnalogWrite(uint8_t pin, int value);
 void calPrintLine(const char* line);
@@ -162,7 +170,7 @@ static void calResetOutputs(bool release) {
 		if(calOutputs[i].analog) calAnalogWrite(calOutputs[i].pin, 0);
 		else {
 			calDigitalWrite(calOutputs[i].pin, 0);
-			if(release) calPinModeInput(calOutputs[i].pin, false);
+			if(release) calReleaseDigitalOutput(calOutputs[i].pin);
 		}
 	}
 }
@@ -193,11 +201,11 @@ static bool calAddOutput(uint8_t pin, bool analog) {
 	calOutputsNumber++;
 	if(analog) {
 		bool modeSet = pin < 32 && (calAnalogOutputModeSet & ((uint32_t)1 << pin));
-		if(!modeSet) calPinModeOutput(pin);
+		if(!modeSet) calPinModeOutput(pin, true);
 		if(pin < 32) calAnalogOutputModeSet |= (uint32_t)1 << pin;
 		calAnalogWrite(pin, 0);
 	} else {
-		calPinModeOutput(pin);
+		calPinModeOutput(pin, false);
 		calDigitalWrite(pin, 0);
 	}
 	return true;

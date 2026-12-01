@@ -19,7 +19,8 @@
 		<a href="../designperspective/dacqprocess.html">processes</a> you
 		design, compiles it, loads it in the system, then receives the
 		transferred samples during each trial. Two families of systems are
-		supported: <b>ADwin</b> and <b>Arduino Uno</b>.</p>
+		supported: <b>ADwin</b> and <b>Arduino</b> (Uno boards and Portenta
+		Machine Control).</p>
 
 	<p>Contents of this page:</p>
 	<ul>
@@ -50,11 +51,14 @@
 		<tr>
 			<td><a href="ArduinoTopic.html">Arduino</a></td>
 			<td><a href="ArduinoUnoTopic.html">Uno R3, Uno R4 WiFi, Uno R4 Minima</a>, with
-				up to four <a href="ads1115.html">ADS1115</a> modules</td>
+				up to four <a href="ads1115.html">ADS1115</a> modules;
+				<a href="PortentaMachineControlTopic.html">Portenta Machine
+				Control</a></td>
 			<td>USB (serial link)</td>
 			<td>Windows, Linux, Mac OS</td>
 			<td>arduino-cli (or arduino-builder and avrdude for Uno R3), ADS1X15
-				library for ADS1115 modules</td>
+				library for ADS1115 modules, Arduino_PortentaMachineControl
+				library for the Portenta Machine Control</td>
 		</tr>
 	</table>
 
@@ -67,15 +71,16 @@
 		<tr>
 			<th></th>
 			<th>ADwin</th>
-			<th>Arduino Uno</th>
+			<th>Arduino</th>
 		</tr>
 		<tr>
 			<td>Real time loop</td>
 			<td>Several kHz to tens of kHz, very stable (dedicated real time
 				processor)</td>
 			<td>Typically a few hundred Hz, up to about one kHz with few
-				channels: limited by the serial link and the work done in each
-				period (see
+				channels (Uno), up to 2 kHz with the digital inputs of the
+				Portenta Machine Control: limited by the serial link and the
+				work done in each period (see
 				<a href="../troubleshoots/timingConsideration.html">Timing
 				consideration</a>)</td>
 		</tr>
@@ -84,18 +89,21 @@
 			<td>16 bits, &plusmn;10V, &plusmn;5V or 0-10V, gains 1 to 8,
 				single ended or differential</td>
 			<td>10 bits (R3) or 14 bits (R4 WiFi and R4 Minima), 0-5V; 15 useful bits with
-				ADS1115 modules</td>
+				ADS1115 modules; three 16 bits inputs 0-10V, 4-20mA or NTC on the
+				Portenta Machine Control</td>
 		</tr>
 		<tr>
 			<td>Analog outputs</td>
 			<td>16 bits, stimulus files</td>
 			<td>PWM outputs (8 bits); one 12 bits DAC output with the Uno R4
-				WiFi and the Uno R4 Minima</td>
+				WiFi and the Uno R4 Minima; four filtered 0-10V outputs on the
+				Portenta Machine Control</td>
 		</tr>
 		<tr>
 			<td>Floating point computations, filters, calibration</td>
 			<td>Yes</td>
-			<td>Limited (no floating point unit on R3), no calibration tool</td>
+			<td>Limited (no floating point unit on R3), no filters;
+				calibration and monitoring dialog</td>
 		</tr>
 		<tr>
 			<td>CAN and RS232 interfaces (Codamotion, Optitrack, gyroscopes,
@@ -106,13 +114,14 @@
 		<tr>
 			<td>Cost, ease of installation</td>
 			<td>Expensive, requires the ADwin software</td>
-			<td>Cheap, only requires the Arduino tools</td>
+			<td>Cheap (Uno boards), only requires the Arduino tools</td>
 		</tr>
 	</table>
 
 	<p>In short: choose ADwin for demanding experiments (high frequencies,
 		precise timing, many channels, external motion capture systems),
-		and Arduino Uno for simple, low cost or portable set-ups.</p>
+		and Arduino for simple, low cost or portable set-ups (Uno boards), or
+		for 24V industrial inputs and outputs (Portenta Machine Control).</p>
 
 	<h2><a name="configuration">Declaring a system in DOCoMETRe</a></h2>
 

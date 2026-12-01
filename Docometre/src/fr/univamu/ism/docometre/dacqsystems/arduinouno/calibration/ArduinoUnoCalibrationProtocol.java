@@ -47,8 +47,8 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Computer side of the serial protocol of the generic calibration firmware for Arduino Uno R3 and
- * R4 WiFi (Libraries/includes/ArduinoUnoCalibrationFiles, see CalibrationProtocol.h), without Eclipse
+ * Computer side of the serial protocol of the generic calibration firmware for Arduino Uno R3, R4 WiFi,
+ * R4 Minima and Portenta Machine Control (Libraries/includes/ArduinoUnoCalibrationFiles, see CalibrationProtocol.h), without Eclipse
  * dependencies : commands sent to the firmware, answers and measures received, conversion of the raw
  * values of the converters in volts.
  */
@@ -58,7 +58,7 @@ public final class ArduinoUnoCalibrationProtocol {
 	 * Version of the firmware expected in its identification (CAL_PROTOCOL_VERSION of CalibrationProtocol.h) : the
 	 * firmware is uploaded when the board runs another version
 	 */
-	public static final int VERSION = 2;
+	public static final int VERSION = 3;
 	
 	/**
 	 * Baud rate of the firmware (precompiled)
@@ -75,6 +75,18 @@ public final class ArduinoUnoCalibrationProtocol {
 	
 	public static final String BOARD_R3 = "R3";
 	public static final String BOARD_R4 = "R4";
+	public static final String BOARD_PMC = "PMC";
+	
+	/**
+	 * Portenta Machine Control : sensor types of its analog inputs, sent instead of the analog reference (see
+	 * ArduinoUnoAnInModuleProperties.SENSOR_TYPE)
+	 */
+	public static final String[] PMC_SENSOR_TYPES = {"V_0_10", "MA_4_20", "NTC"};
+	
+	/**
+	 * Portenta Machine Control : maximum value of its analog outputs AO0 to AO3 (volts, sent in millivolts)
+	 */
+	public static final double PMC_ANALOG_OUTPUT_MAXIMUM = 10.5;
 	
 	/**
 	 * Period of the measures sent by the firmware (ms)
@@ -180,14 +192,14 @@ public final class ArduinoUnoCalibrationProtocol {
 	
 	/**
 	 * @param line a line received from the board
-	 * @return the board of the firmware (BOARD_R3 or BOARD_R4) when line is its identification with the expected
+	 * @return the board of the firmware (BOARD_R3, BOARD_R4 or BOARD_PMC) when line is its identification with the expected
 	 * version of the protocol, null otherwise
 	 */
 	public static String getBoard(String line) {
 		Matcher matcher = IDENTIFICATION_PATTERN.matcher(line.trim());
 		if(!matcher.matches() || Integer.parseInt(matcher.group(1)) != VERSION) return null;
 		String board = matcher.group(2);
-		return BOARD_R3.equals(board) || BOARD_R4.equals(board) ? board : null;
+		return BOARD_R3.equals(board) || BOARD_R4.equals(board) || BOARD_PMC.equals(board) ? board : null;
 	}
 	
 	/**
@@ -199,19 +211,24 @@ public final class ArduinoUnoCalibrationProtocol {
 	
 	/**
 	 * @param reference an analog reference
-	 * @param board BOARD_R3 or BOARD_R4
+	 * @param board BOARD_R3, BOARD_R4 or BOARD_PMC
 	 * @return true if the reference is known by the board : DEFAULT, INTERNAL or EXTERNAL for R3, AR_DEFAULT,
-	 * AR_INTERNAL or AR_EXTERNAL for R4
+	 * AR_INTERNAL or AR_EXTERNAL for R4, sensor type of the analog inputs for the Portenta Machine Control (see
+	 * PMC_SENSOR_TYPES)
 	 */
 	public static boolean isReferenceOfBoard(String reference, String board) {
 		reference = reference.trim();
+		if(BOARD_PMC.equals(board)) {
+			for (String sensorType : PMC_SENSOR_TYPES) if(sensorType.equals(reference)) return true;
+			return false;
+		}
 		if(BOARD_R4.equals(board)) return "AR_DEFAULT".equals(reference) || "AR_INTERNAL".equals(reference) || "AR_EXTERNAL".equals(reference);
 		return "DEFAULT".equals(reference) || "INTERNAL".equals(reference) || "EXTERNAL".equals(reference);
 	}
 	
 	/**
-	 * @param reference the analog reference, as in the analog inputs module (see {@link #isReferenceOfBoard(String, String)}),
-	 * null when there is no analog input (not sent)
+	 * @param reference the analog reference, as in the analog inputs module, or the sensor type of the analog inputs of the
+	 * Portenta Machine Control (see {@link #isReferenceOfBoard(String, String)}), null when there is no analog input (not sent)
 	 * @param ads1115Modules addresses and data rates of the ADS1115 modules used by inputs ({address, data rate} pairs)
 	 * @param inputs the inputs, in the order of the measures
 	 * @param digitalOutputs pins of the digital outputs
@@ -264,6 +281,25 @@ public final class ArduinoUnoCalibrationProtocol {
 	}
 	
 	/**
+	 * @param pin output AO0 to AO3 of the Portenta Machine Control (0 to 3)
+	 * @param volts the value of the output, limited to 0 - PMC_ANALOG_OUTPUT_MAXIMUM
+	 * @return the command, value in millivolts
+	 */
+	public static String getPMCAnalogOutputCommand(int pin, double volts) {
+		return "O" + pin + ":" + Math.round(getPMCAnalogOutputValue(volts) * 1000);
+	}
+	
+	/**
+	 * @return the voltage written on an analog output of the Portenta Machine Control for this value : limited to 0 -
+	 * PMC_ANALOG_OUTPUT_MAXIMUM, rounded to the millivolt
+	 */
+	public static double getPMCAnalogOutputValue(double volts) {
+		if(Double.isNaN(volts)) return 0;
+		double limited = Math.max(0, Math.min(PMC_ANALOG_OUTPUT_MAXIMUM, volts));
+		return Math.round(limited * 1000) / 1000.0;
+	}
+	
+	/**
 	 * @param line a line received from the board
 	 * @param inputsNumber the number of inputs
 	 * @return the raw values of the inputs if line is a measures line with this number of values, null otherwise
@@ -288,7 +324,7 @@ public final class ArduinoUnoCalibrationProtocol {
 	 * @param reference the analog reference (see {@link #isReferenceOfBoard(String, String)})
 	 * @param board BOARD_R3 or BOARD_R4
 	 * @return the voltage of this reference, NaN when it is not known (EXTERNAL, AR_EXTERNAL : voltage of the AREF
-	 * pin ; reference of the other board)
+	 * pin ; reference of the other board ; sensor type of the Portenta Machine Control)
 	 */
 	public static double getReferenceVoltage(String reference, String board) {
 		reference = reference.trim();

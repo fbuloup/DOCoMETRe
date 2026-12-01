@@ -58,6 +58,7 @@ import fr.univamu.ism.docometre.calibration.CalibrationFactory;
 import fr.univamu.ism.docometre.dacqsystems.Channel;
 import fr.univamu.ism.docometre.dacqsystems.DACQConfiguration.ChannelType;
 import fr.univamu.ism.docometre.dacqsystems.arduinouno.ArduinoUnoAnOutModule;
+import fr.univamu.ism.docometre.dacqsystems.arduinouno.ArduinoUnoBoardChannels;
 import fr.univamu.ism.docometre.dacqsystems.arduinouno.ArduinoUnoDACQConfiguration;
 import fr.univamu.ism.docometre.dacqsystems.arduinouno.ArduinoUnoDACQConfigurationProperties;
 import fr.univamu.ism.docometre.dacqsystems.arduinouno.ArduinoUnoMessages;
@@ -67,8 +68,8 @@ import fr.univamu.ism.docometre.widgets.ChannelViewer;
 import jssc.SerialPortList;
 
 /**
- * Calibration and monitoring dialog of Arduino Uno systems : used channels of the DACQ configuration
- * (analog inputs of the board, ADS1115 inputs, digital inputs ; analog and digital outputs). The
+ * Calibration and monitoring dialog of Arduino systems (Uno boards and Portenta Machine Control) : used channels of
+ * the DACQ configuration (analog inputs of the board, ADS1115 inputs, digital inputs ; analog and digital outputs). The
  * generic calibration firmware is uploaded on the board when it does not run it.
  */
 public class ArduinoUnoCalibrateMonitorDialog extends AbstractCalibrateMonitorDialog {
@@ -88,8 +89,13 @@ public class ArduinoUnoCalibrateMonitorDialog extends AbstractCalibrateMonitorDi
 		// Digital inputs (input or input_pullup)
 		for (Channel channel : dacqConfiguration.getChannels(ChannelType.DIGITAL_INPUT))
 			createChannelViewer(inputsContainer, channel, true, false);
-		// Analog outputs (analogWrite values) : PWM outputs, and DAC of R4 boards (12 bits)
+		// Analog outputs (analogWrite values) : PWM outputs, and DAC of R4 boards (12 bits). Portenta Machine Control : AO0 to
+		// AO3 in volts
 		for (Channel channel : dacqConfiguration.getChannels(ChannelType.ANALOG_OUTPUT)) {
+			if(ArduinoUnoBoardChannels.isPMCChannel(channel)) {
+				createChannelViewer(outputsContainer, channel, false, true).setOutputRange(0, ArduinoUnoCalibrationProtocol.PMC_ANALOG_OUTPUT_MAXIMUM);
+				continue;
+			}
 			boolean isDAC = ArduinoUnoAnOutModule.isDACChannel(channel);
 			int maximum = isDAC ? ArduinoUnoCalibrationProtocol.DAC_OUTPUT_MAXIMUM : ArduinoUnoCalibrationProtocol.ANALOG_OUTPUT_MAXIMUM;
 			createChannelViewer(outputsContainer, channel, false, true).setOutputRange(0, maximum);
