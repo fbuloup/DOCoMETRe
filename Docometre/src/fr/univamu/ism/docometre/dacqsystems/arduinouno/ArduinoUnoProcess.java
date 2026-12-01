@@ -1761,7 +1761,9 @@ public class ArduinoUnoProcess extends Process {
 				} else {
 					String inOut = channel.getProperty(ArduinoUnoDigInOutChannelProperties.IN_OUT);
 					boolean isOutput = !ArduinoUnoDigInOutChannelProperties.INPUT.equals(inOut) && !ArduinoUnoDigInOutChannelProperties.INPUT_PULLUP.equals(inOut);
-					if(isOutput) {
+					// Portenta Machine Control : digital outputs DO0 to DO7 off
+					if(isOutput && ArduinoUnoBoardChannels.isPMCChannel(channel)) code = code + "\t\tMachineControl_DigitalOutputs.write(" + channelNumber + ", LOW);\n";
+					else if(isOutput) {
 						code = code + "\t\tdigitalWrite(" + channelNumber + ", LOW);\n";
 						code = code + "\t\tpinMode(" + channelNumber + ", INPUT);\n";
 					}
@@ -2417,8 +2419,8 @@ public class ArduinoUnoProcess extends Process {
 	
 	/*
 	 * Portenta Machine Control : errors of the DACQ configuration, which stop the compilation. Only its analog inputs
-	 * and outputs are supported : no other channel of the modules can be used, no ADS1115 module. (arduino-cli and baud
-	 * rate 1200 : see the ARM boards in compile())
+	 * and outputs and its digital inputs and outputs are supported : no other channel of the modules can be used (pins of
+	 * the Uno), no ADS1115 module. (arduino-cli and baud rate 1200 : see the ARM boards in compile())
 	 */
 	private List<String> getPMCConfigurationErrors() {
 		List<String> errors = new ArrayList<>();
@@ -2433,9 +2435,9 @@ public class ArduinoUnoProcess extends Process {
 			}
 			for (Channel channel : ((Module)module).getChannels()) {
 				if(!Boolean.valueOf(channel.getProperty(ArduinoUnoChannelProperties.USED))) continue;
-				// Analog inputs AIN0 to AIN2 and outputs AO0 to AO3 : supported (see ArduinoUnoBoardChannels). Digital inputs
-				// DI0 to DI7 and outputs DO0 to DO7 : not supported yet (code generation to come)
-				if(ArduinoUnoBoardChannels.isAvailable(channel) && !(module instanceof ArduinoUnoDigInOutModule)) continue;
+				// Analog inputs AIN0 to AIN2, outputs AO0 to AO3, digital inputs DI0 to DI7 and outputs DO0 to DO7 : supported
+				// (see ArduinoUnoBoardChannels)
+				if(ArduinoUnoBoardChannels.isAvailable(channel)) continue;
 				errors.add(NLS.bind(ArduinoUnoMessages.PMC_InputsOutputsNotSupported, channel.getProperty(ChannelProperties.NAME), ArduinoUnoModulesList.getDescription((Module)module)));
 			}
 		}
