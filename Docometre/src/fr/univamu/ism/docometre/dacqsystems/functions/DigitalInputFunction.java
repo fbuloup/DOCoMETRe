@@ -66,7 +66,7 @@ import fr.univamu.ism.docometre.dacqsystems.adwin.ADWinDigInOutChannelProperties
 import fr.univamu.ism.docometre.dacqsystems.adwin.ADWinDigInOutModule;
 import fr.univamu.ism.docometre.dacqsystems.adwin.ADWinModuleProperties;
 import fr.univamu.ism.docometre.dacqsystems.adwin.ADWinProcess;
-import fr.univamu.ism.docometre.dacqsystems.arduinouno.ArduinoUnoChannelProperties;
+import fr.univamu.ism.docometre.dacqsystems.arduinouno.ArduinoUnoBoardChannels;
 import fr.univamu.ism.docometre.dacqsystems.arduinouno.ArduinoUnoDigInOutChannelProperties;
 import fr.univamu.ism.docometre.dacqsystems.arduinouno.ArduinoUnoDigInOutModule;
 import fr.univamu.ism.docometre.dacqsystems.arduinouno.ArduinoUnoProcess;
@@ -124,7 +124,8 @@ public static final String functionFileName = "DIGITAL_INPUT.FUN";
 				Channel[] channelsArray = module.getChannels();
 				for (Channel channel : channelsArray) {
 					boolean input = channel.getProperty(ArduinoUnoDigInOutChannelProperties.IN_OUT).equals(ArduinoUnoDigInOutChannelProperties.INPUT);
-					boolean used = channel.getProperty(ArduinoUnoChannelProperties.USED).equals("true");
+					// Used and existing on the board (pins of the Uno, digital inputs DI0 to DI7 of the Portenta Machine Control)
+					boolean used = ArduinoUnoBoardChannels.isUsed(channel);
 					if(input && used) channels.add(channel);
 				}
 			}
@@ -190,7 +191,8 @@ public static final String functionFileName = "DIGITAL_INPUT.FUN";
 				}
 			} else if(process instanceof ArduinoUnoProcess) {
 				code = code + "\n// Digital Input Function\n\n";
-				String temporaryCode = FunctionFactory.getProperty(process, functionFileName, FUNCTION_CODE);
+				// Code of the board (FUNCTION_CODE_PMC for the Portenta Machine Control, see getArduinoProperty())
+				String temporaryCode = getArduinoProperty(process, functionFileName, FUNCTION_CODE, dacqConfiguration);
 				// Retrieve associated analog input module
 				channelName  = getProperty(channelNameKey, "");
 				Module[] modules = dacqConfiguration.getModules();

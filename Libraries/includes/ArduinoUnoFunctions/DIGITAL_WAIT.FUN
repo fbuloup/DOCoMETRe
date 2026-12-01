@@ -38,3 +38,16 @@ do {\n\
 		dWaitTime_HashCode = millis();\n\
 	}\n\
 } while(digitalRead(channelNumber) == channelValue);
+
+# Portenta Machine Control : FUNCTION_CODE_PMC replaces FUNCTION_CODE : its digital inputs DI0 to DI7 are read and its outputs DO0
+# to DO7 written with the Arduino_PortentaMachineControl library (inputs : I2C expander, DIN_READ_CH_PIN_00 to DIN_READ_CH_PIN_07)
+FUNCTION_CODE_PMC = dWaitTime_HashCode = 0;\n\
+do {\n\
+	if(millis() - dWaitTime_HashCode > 1000) {\n\
+		sprintf(serialMessage, "%d:%lu:%d", 0, 0, 100);\n\
+		globalSerialMessage = serialMessage;\n\
+		globalSerialMessage += "\\n";\n\
+		globalSerialMessage.send();\n\
+		dWaitTime_HashCode = millis();\n\
+	}\n\
+} while(MachineControl_DigitalInputs.read(DIN_READ_CH_PIN_0channelNumber) == channelValue);
