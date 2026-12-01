@@ -213,6 +213,8 @@ public class ArduinoUnoProcess extends Process {
 		private float time;
 		private float value;
 		private float realTime, workload;
+		// True when a "0:time:workload" message has been received during the trial
+		private boolean timeWorkloadReceived;
 		private Channel[] transferedChannelsOrderedByTransferNumber;
 		// True for the channels whose values are transferred as the IEEE 754 bits of a float in hexadecimal, in the
 		// order of the transfer numbers (see ArduinoUnoDACQConfiguration#isFloatTransfer)
@@ -424,6 +426,7 @@ public class ArduinoUnoProcess extends Process {
 		                    	if(trsfrNum == 0) {
 		                    		realTime = time;
 		                    		workload = value;
+		                    		timeWorkloadReceived = true;
 		                    		timeAfter = System.currentTimeMillis()/1000d;
 		                    		if(timeAfter - timeBefore > 1) {
 		                    			String name;
@@ -479,6 +482,7 @@ public class ArduinoUnoProcess extends Process {
 		                    			TrialTimings.log("end of process signaled by Arduino ('s' received)");
 		                    		}
 		                    		appendToEventDiary("\nReceived stop 's' char");
+		                    		appendLastTimeWorkloadToEventDiary();
 		                    		stopReceived = true;
 		                    		forceTermination = true;// To send 's' in reply (end handshake) as Arduino is waiting for it.
 		                    	} else message.append((char)b);
@@ -513,7 +517,10 @@ public class ArduinoUnoProcess extends Process {
 	    					long stopReplyTimeOut = propagationExpected ? STOP_REPLY_WITH_PROPAGATION_TIMEOUT_MS : STOP_REPLY_TIMEOUT_MS;
 	    					boolean replyReceived = waitForStopReply(stopReplyTimeOut);
 	    					double replyDelayMs = (System.nanoTime() - replyStartNanos)/1e6;
-	    					if(replyReceived) appendToEventDiary("\nReceived stop 's' char after " + String.format("%.1f", replyDelayMs) + " ms");
+	    					if(replyReceived) {
+	    						appendToEventDiary("\nReceived stop 's' char after " + String.format("%.1f", replyDelayMs) + " ms");
+	    						appendLastTimeWorkloadToEventDiary();
+	    					}
 	    					else {
 	    						appendToEventDiary("\nStop 's' char not received after " + stopReplyTimeOut + " ms");
 	    						appendErrorMarkerAtCurrentDiaryLine("Stop 's' char not received after " + stopReplyTimeOut + " ms");
@@ -849,6 +856,7 @@ public class ArduinoUnoProcess extends Process {
 				if(segments.length == 3 && Integer.parseInt(segments[0]) == 0) {
 					realTime = Float.parseFloat(segments[1])/1000000f;
 					workload = Float.parseFloat(segments[2]);
+					timeWorkloadReceived = true;
 					showWorkloadTime();
 					return;
 				}
@@ -873,6 +881,14 @@ public class ArduinoUnoProcess extends Process {
 		/*
 		 * Time and workload of the last "0:time:workload" message shown in the status bar
 		 */
+		/*
+		 * End of the trial : time and workload of the last "0:time:workload" message. The ones written while the
+		 * process runs, once per second at most, can be missing for a trial of about one second or less.
+		 */
+		private void appendLastTimeWorkloadToEventDiary() {
+			if(timeWorkloadReceived) appendToEventDiary("Last time and workload received : " + formater.format(realTime) + "sec. - Workload : " + workload + "%");
+		}
+		
 		private void showWorkloadTime() {
 			PlatformUI.getWorkbench().getDisplay().asyncExec(new Runnable() {
 				@Override
