@@ -172,7 +172,7 @@ public class ArduinoUnoAnInModule extends Module {
 					code = code + "\t\t\t\tacquire_" + name + "_index = 0;\n";
 					// Physical value = k * raw value + b (calibration from the raw values, see RawCalibration)
 					String[] coefficients = ArduinoUnoAnInChannelProperties.getCoefficientsCode(channel);
-					code = code + "\t\t\t\t" + name + " = acquireAnalogInput(" + channelNumber + ", " + coefficients[0] + ", " + coefficients[1] + ", " + transfer + ", " + transferNumber + ");\n";
+					code = code + "\t\t\t\t" + name + " = acquireAnalogInput(" + channelNumber + ", " + coefficients[0] + ", " + coefficients[1] + ", " + transfer + ", " + ArduinoUnoTransferCode.getPrefix(transferNumber) + ");\n";
 					code = code + "\t\t}\n";
 					code = code + "\t\tacquire_" + name + "_index += 1;\n\n";
 					

@@ -1181,12 +1181,15 @@ public class ArduinoUnoProcess extends Process {
 				code = code + "#define SERIAL_MESSAGES_SIZE 2048\n";
 				code = code + "class SerialMessages {\n";
 				code = code + "\tpublic:\n";
-				code = code + "\t\tSerialMessages& operator+=(const char* text) {\n";
-				code = code + "\t\t\t\tsize_t length = strlen(text);\n";
+				code = code + "\t\t// Adds length chars of text (see sendTransfer())\n";
+				code = code + "\t\tvoid append(const char* text, size_t length) {\n";
 				code = code + "\t\t\t\tif(sizes[current] + length <= SERIAL_MESSAGES_SIZE) {\n";
 				code = code + "\t\t\t\t\t\tmemcpy(buffers[current] + sizes[current], text, length);\n";
 				code = code + "\t\t\t\t\t\tsizes[current] += length;\n";
 				code = code + "\t\t\t\t} else lost = true;\n";
+				code = code + "\t\t}\n";
+				code = code + "\t\tSerialMessages& operator+=(const char* text) {\n";
+				code = code + "\t\t\t\tappend(text, strlen(text));\n";
 				code = code + "\t\t\t\treturn *this;\n";
 				code = code + "\t\t}\n";
 				code = code + "\t\t// Messages removed (start of the process)\n";
@@ -1393,17 +1396,8 @@ public class ArduinoUnoProcess extends Process {
 //			code = code + "\t\t\t\t\t\tsprintf(serialMessage, \"%d:%lu:%d\", 0, loopTime_MS, workload);\n";
 //			code = code + "\t\t\t\t\t\tsprintf(serialMessage, \"%d:%lu:%d\", 0, 10000.0 /*(unsigned long)(time*1000000)*/, workload);\n";
 			
-			if(isARM) {
-				code = code + "\t\t\t\tsprintf(serialMessage, \"%d:%lu:%d\", 0, (unsigned long)(rtTime*1000000.0), workload);\n";
-				code = code + "\t\t\t\tglobalSerialMessage += serialMessage;\n";
-				code = code + "\t\t\t\tglobalSerialMessage += \"\\n\";\n";
-				
-			}
-			if(isRelease3) {
-				code = code + "\t\t\t\tsprintf(serialMessage, \"%d:%lu:%d\", 0, (unsigned long)(rtTime*1000000.0), workload);\n";
-				code = code + "\t\t\t\tSerial.println(serialMessage);\n";
-				code = code + "\t\t\t\tSerial.flush();\n";
-			}
+			// "0:time:workload" (see ArduinoUnoTransferCode)
+			code = code + "\t\t\t\ttransferTimeWorkload((unsigned long)(rtTime*1000000.0), workload);\n";
 			if(delay > 0) code = code + "\t\t\t\tdelayMicroseconds(" + delay + ");\n";
 			code = code + "\t\t\t\tsendTimeWorkload = 0;\n";
 			
@@ -1555,7 +1549,9 @@ public class ArduinoUnoProcess extends Process {
 			code = code + "}\n\n";
 			// Physical value of an analog input : k * raw value + b (calibration from the raw values, see RawCalibration),
 			// transferred as the IEEE 754 bits of the float in hexadecimal (decoded by ArduinoUnoProcess, see parseValue())
-			code = code + "float acquireAnalogInput(byte inputNumber, float k, float b, bool transfert, byte transferNumber) {\n";
+			// Transfer functions (see ArduinoUnoTransferCode)
+			code = code + ArduinoUnoTransferCode.getFunctionsCode(isARM);
+			code = code + "float acquireAnalogInput(byte inputNumber, float k, float b, bool transfert, const char* transferPrefix) {\n";
 			//code = code + "\t\t//unsigned long dt = micros();\n";
 			// Portenta Machine Control : inputs AI0 to AI2 of its library (analogRead() reads the pins of the Portenta H7)
 			String analogRead = isPMC ? "MachineControl_AnalogIn.read(inputNumber)" : "analogRead(inputNumber)";
@@ -1575,18 +1571,8 @@ public class ArduinoUnoProcess extends Process {
 			//code = code + "\t\t//serialMessage = String(inputNumber) + \":\" + String(loopTime - *lastAcquisitionTime) + \":\" + String(value);\n";
 			code = code + "\t\tfloat physicalValue = k * value + b;\n";
 			code = code + "\t\tif(transfert) {\n";
-//			code = code + "\t\t\t\tsprintf(serialMessage, \"%d:%lu:%d\", transferNumber, (loopTime_MS - *lastAcquisitionTime), value);\n";
-			code = code + "\t\t\t\tuint32_t physicalValueBits;\n";
-			code = code + "\t\t\t\tmemcpy(&physicalValueBits, &physicalValue, sizeof(physicalValueBits));\n";
-			code = code + "\t\t\t\tsprintf(serialMessage, \"%d:%08lX\", transferNumber, (unsigned long)physicalValueBits);\n";
-			if(isRelease3) {
-				code = code + "\t\t\t\tSerial.println(serialMessage);\n";
-				code = code + "\t\t\t\tSerial.flush();\n";
-			}
-			if(isARM) {
-				code = code + "\t\t\t\tglobalSerialMessage += serialMessage;\n";
-				code = code + "\t\t\t\tglobalSerialMessage += \"\\n\";\n";
-			}
+			// IEEE 754 bits of the physical value in hexadecimal (see ArduinoUnoTransferCode)
+			code = code + "\t\t\t\ttransferFloat(transferPrefix, physicalValue);\n";
 			if(delay > 0)code = code + "\t\t\t\tdelayMicroseconds(" + delay + ");\n";
 			code = code + "\t\t}\n";
 			code = code + "\t\treturn physicalValue;\n";
@@ -1595,7 +1581,7 @@ public class ArduinoUnoProcess extends Process {
 			if(((ArduinoUnoDACQConfiguration)getDACQConfiguration()).hasADS1115Module()) {
 				// Signed values (int16_t of the ADS1X15 library) : a voltage slightly lower than 0V gives a small negative value
 				// Physical value : k * raw value + b, transferred as for acquireAnalogInput()
-				code = code + "float acquireADS1115AnalogInput(ADS1115 ads, byte inputNumber, byte gain, float k, float b, bool transfert, byte transferNumber) {\n";
+				code = code + "float acquireADS1115AnalogInput(ADS1115 ads, byte inputNumber, byte gain, float k, float b, bool transfert, const char* transferPrefix) {\n";
 				code = code + "\t\tint value = 0;\n";
 				code = code + "\t\tads.setGain(gain);\n";
 				// R3 : interrupts are disabled in the real time loop interrupt, I2C needs them. R4 : I2C interrupts can
@@ -1606,17 +1592,8 @@ public class ArduinoUnoProcess extends Process {
 				if(isRelease3) code = code + "\t\tnoInterrupts();\n";
 				code = code + "\t\tfloat physicalValue = k * value + b;\n";
 				code = code + "\t\tif(transfert) {\n";
-				code = code + "\t\t\t\tuint32_t physicalValueBits;\n";
-				code = code + "\t\t\t\tmemcpy(&physicalValueBits, &physicalValue, sizeof(physicalValueBits));\n";
-				code = code + "\t\t\t\tsprintf(serialMessage, \"%d:%08lX\", transferNumber, (unsigned long)physicalValueBits);\n";
-				if(isARM) {
-					// Sent by loop() : in the real time loop interrupt, Serial would wait forever (see acquireAnalogInput())
-					code = code + "\t\t\t\tglobalSerialMessage += serialMessage;\n";
-					code = code + "\t\t\t\tglobalSerialMessage += \"\\n\";\n";
-				} else {
-					code = code + "\t\t\t\tSerial.println(serialMessage);\n";
-					code = code + "\t\t\t\tSerial.flush();\n";
-				}
+				// As acquireAnalogInput() : sent by loop() on the ARM boards (see ArduinoUnoTransferCode)
+				code = code + "\t\t\t\ttransferFloat(transferPrefix, physicalValue);\n";
 				code = code + "\t\t}\n";
 				code = code + "\t\treturn physicalValue;\n";
 				code = code + "}\n";
