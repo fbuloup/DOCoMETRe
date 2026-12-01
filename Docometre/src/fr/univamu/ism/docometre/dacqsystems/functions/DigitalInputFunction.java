@@ -123,7 +123,9 @@ public static final String functionFileName = "DIGITAL_INPUT.FUN";
 			if(module instanceof ArduinoUnoDigInOutModule) {
 				Channel[] channelsArray = module.getChannels();
 				for (Channel channel : channelsArray) {
-					boolean input = channel.getProperty(ArduinoUnoDigInOutChannelProperties.IN_OUT).equals(ArduinoUnoDigInOutChannelProperties.INPUT);
+					// Input or input with pull up resistor (pins of the Uno), as the digital wait block
+					String inOut = channel.getProperty(ArduinoUnoDigInOutChannelProperties.IN_OUT);
+					boolean input = ArduinoUnoDigInOutChannelProperties.INPUT.equals(inOut) || ArduinoUnoDigInOutChannelProperties.INPUT_PULLUP.equals(inOut);
 					// Used and existing on the board (pins of the Uno, digital inputs DI0 to DI7 of the Portenta Machine Control)
 					boolean used = ArduinoUnoBoardChannels.isUsed(channel);
 					if(input && used) channels.add(channel);
