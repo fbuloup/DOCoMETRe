@@ -121,8 +121,6 @@ public class ArduinoUnoAnOutModule extends Module {
 		
 		int delay = Activator.getDefault().getPreferenceStore().getInt(GeneralPreferenceConstants.ARDUINO_DELAY_TIME_AFTER_SERIAL_PRINT);
 		String revision = dacqConfiguration.getProperty(ArduinoUnoDACQConfigurationProperties.REVISION);
-		// Messages of the real time loop sent by loop() (Uno R4 WiFi and Portenta Machine Control, see SerialMessages)
-		boolean isARM = ArduinoUnoDACQConfigurationProperties.isARM(revision);
 		
 		// Portenta Machine Control : PWM of its analog outputs (period 2 ms), configured once
 		if(segment == ArduinoUnoCodeSegmentProperties.INITIALIZATION && ArduinoUnoDACQConfigurationProperties.isPMC(revision) && hasUsedChannel()) {
@@ -186,14 +184,12 @@ public class ArduinoUnoAnOutModule extends Module {
 					} else code = code + "\t\t\t\tanalogWrite(" + channelNumber + ", " + name + ");\n";
 					if(isTransfered) {
 						// Portenta Machine Control : value in volts (float), same format as the float variables
-						if(isPMC) code = code + "\t\t\t\tsnprintf(serialMessage, sizeof(serialMessage), \"%d:%+.6E\", " + transferNumber + ", (double)" + name + ");\n";
-						else code = code + "\t\t\t\tsprintf(serialMessage, \"%d:%d\", " + transferNumber + ", " + name + ");\n";
-						if(isARM) {
-							// R4 WiFi : sent by loop(). In the real time loop interrupt, Serial would wait forever for the
-							// end of the transmission, signaled by an interrupt of the same priority
+						if(isPMC) {
+							code = code + "\t\t\t\tsnprintf(serialMessage, sizeof(serialMessage), \"%d:%+.6E\", " + transferNumber + ", (double)" + name + ");\n";
 							code = code + "\t\t\t\tglobalSerialMessage += serialMessage;\n";
 							code = code + "\t\t\t\tglobalSerialMessage += \"\\n\";\n";
-						} else code = code + "\t\t\t\tSerial.println(serialMessage);\n";
+						// PWM and DAC : integer, sent with Serial.write() on the Uno R3, by loop() on the R4 (see ArduinoUnoTransferCode)
+						} else code = code + "\t\t\t\ttransferInteger(" + ArduinoUnoTransferCode.getPrefix(transferNumber) + ", " + name + ");\n";
 						if(delay > 0)code = code + "\t\t\t\tdelayMicroseconds(" + delay + ");\n";
 					}
 					code = code + "\t\t}\n";

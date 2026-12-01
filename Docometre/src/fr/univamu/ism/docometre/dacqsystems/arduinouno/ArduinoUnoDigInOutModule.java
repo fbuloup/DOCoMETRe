@@ -63,11 +63,6 @@ public class ArduinoUnoDigInOutModule extends Module {
 	@Override
 	public String getCodeSegment(Object segment) throws Exception {
 		
-		String arduinoUnoRelease = getDACQConfiguration().getProperty(ArduinoUnoDACQConfigurationProperties.REVISION);
-		// Uno R4 WiFi, Uno R4 Minima and Portenta Machine Control : messages sent by loop()
-		boolean isARM = ArduinoUnoDACQConfigurationProperties.isARM(arduinoUnoRelease);
-		boolean isRelease3 = ArduinoUnoDACQConfigurationProperties.REVISION_R3.equals(arduinoUnoRelease);
-		
 		String code = "";
 		
 		int delay = Activator.getDefault().getPreferenceStore().getInt(GeneralPreferenceConstants.ARDUINO_DELAY_TIME_AFTER_SERIAL_PRINT);
@@ -124,15 +119,8 @@ public class ArduinoUnoDigInOutModule extends Module {
 					code = code + "\t\t\t\tacquire_" + name + "_index = 0;\n";
 					code = code + "\t\t\t\t" + name + " = digitalRead(" + channelNumber + ");\n";
 					if(isTransfered) {
-						if(isRelease3) {
-							code = code + "\t\t\t\tsprintf(serialMessage, \"%d:%d\", " + transferNumber + ", " + name + ");\n";
-							code = code + "\t\t\t\tSerial.println(serialMessage);\n";
-						}
-						if(isARM) {
-							code = code + "\t\t\t\tsprintf(serialMessage, \"%d:%d\", " + transferNumber + ", " + name + ");\n";
-							code = code + "\t\t\t\tglobalSerialMessage += serialMessage;\n";
-							code = code + "\t\t\t\tglobalSerialMessage += \"\\n\";\n";
-						}
+						// Sent with Serial.write() on the Uno R3, by loop() on the ARM boards (see ArduinoUnoTransferCode)
+						code = code + "\t\t\t\ttransferInteger(" + ArduinoUnoTransferCode.getPrefix(transferNumber) + ", " + name + ");\n";
 						if(delay > 0) code = code + "\t\t\t\tdelayMicroseconds(" + delay + ");\n";
 					}
 					code = code + "\t\t}\n";
@@ -148,15 +136,8 @@ public class ArduinoUnoDigInOutModule extends Module {
 					code = code + "\t\t\t\tgenerate_" + name + "_index = 0;\n";
 					code = code + "\t\t\t\tdigitalWrite(" + channelNumber + ", " + name + ");\n";
 					if(isTransfered) {
-						if(isRelease3) {
-							code = code + "\t\t\t\tsprintf(serialMessage, \"%d:%d\", " + transferNumber + ", " + name + ");\n";
-							code = code + "\t\t\t\tSerial.println(serialMessage);\n";
-						}
-						if(isARM) {
-							code = code + "\t\t\t\tsprintf(serialMessage, \"%d:%d\", " + transferNumber + ", " + name + ");\n";
-							code = code + "\t\t\t\tglobalSerialMessage += serialMessage;\n";
-							code = code + "\t\t\t\tglobalSerialMessage += \"\\n\";\n";
-						}
+						// Sent with Serial.write() on the Uno R3, by loop() on the ARM boards (see ArduinoUnoTransferCode)
+						code = code + "\t\t\t\ttransferInteger(" + ArduinoUnoTransferCode.getPrefix(transferNumber) + ", " + name + ");\n";
 						if(delay > 0) code = code + "\t\t\tdelayMicroseconds(" + delay + ");\n";
 					}
 					code = code + "\t\t}\n";

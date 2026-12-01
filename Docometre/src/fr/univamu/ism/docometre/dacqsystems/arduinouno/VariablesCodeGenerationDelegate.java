@@ -88,11 +88,6 @@ public class VariablesCodeGenerationDelegate {
 	}
 
 	private static String getTransferCode() {
-		String arduinoUnoRelease = ((ArduinoUnoDACQConfiguration)process.getDACQConfiguration()).getProperty(ArduinoUnoDACQConfigurationProperties.REVISION);
-		// Uno R4 WiFi, Uno R4 Minima and Portenta Machine Control (ARM) : messages sent by loop()
-		boolean isARM = ArduinoUnoDACQConfigurationProperties.isARM(arduinoUnoRelease);
-		boolean isRelease3 = ArduinoUnoDACQConfigurationProperties.REVISION_R3.equals(arduinoUnoRelease);
-		
 		String  code = "";
 		int delay = Activator.getDefault().getPreferenceStore().getInt(GeneralPreferenceConstants.ARDUINO_DELAY_TIME_AFTER_SERIAL_PRINT);
 		ArduinoUnoVariable[] variables = ((ArduinoUnoDACQConfiguration)process.getDACQConfiguration()).getVariables();
@@ -114,28 +109,21 @@ public class VariablesCodeGenerationDelegate {
 				code = code + "\t\t// Transfer " + name + "\n";
 				code = code + "\t\tif(transfer_" + name + " == " + frequencyRatio + ") {\n";
 				
+				// Sent with Serial.write() on the Uno R3, by loop() on the ARM boards (see ArduinoUnoTransferCode)
+				String prefix = ArduinoUnoTransferCode.getPrefix(transferNumber);
 				if(type.equals(ArduinoUnoVariableProperties.CHAR)) {
-					code = code + "\t\t\t\tsprintf(serialMessage, \"%d:%c\"," + transferNumber + ", " + name + ");\n";
+					// Code of the char (0 to 255) : the PC reads numbers (the char itself could not be read)
+					code = code + "\t\t\t\ttransferInteger(" + prefix + ", (unsigned char)" + name + ");\n";
 				}
-				if(type.equals(ArduinoUnoVariableProperties.INT) || type.equals(ArduinoUnoVariableProperties.BOOL)) {
-					code = code + "\t\t\t\tsprintf(serialMessage, \"%d:%d\"," + transferNumber + ", " + name + ");\n";
-				}
-				if(type.equals(ArduinoUnoVariableProperties.LONG)) {
-					code = code + "\t\t\t\tsprintf(serialMessage, \"%d:%ld\"," + transferNumber + ", " + name + ");\n";
+				if(type.equals(ArduinoUnoVariableProperties.INT) || type.equals(ArduinoUnoVariableProperties.BOOL) || type.equals(ArduinoUnoVariableProperties.LONG)) {
+					code = code + "\t\t\t\ttransferInteger(" + prefix + ", " + name + ");\n";
 				}
 				if(type.equals(ArduinoUnoVariableProperties.FLOAT)) {
 					// All boards : IEEE 754 bits of the float in hexadecimal (8 characters), as the analog inputs (see
 					// acquireAnalogInput() in ArduinoUnoProcess), decoded by ArduinoUnoProcess (see
 					// ArduinoUnoDACQConfiguration#isFloatTransfer). Exact value, short message and no float formatting
 					// (snprintf("%E"), dtostre()), costly on the board
-					code = code + "\t\t\t\tmemcpy(&floatTransferBits, &" + name + ", sizeof(floatTransferBits));\n";
-					code = code + "\t\t\t\tsprintf(serialMessage, \"%d:%08lX\"," + transferNumber + ", (unsigned long)floatTransferBits);\n";
-				}
-				
-				if(isRelease3) code = code + "\t\t\t\tSerial.println(serialMessage);\n";
-				if(isARM) {
-					code = code + "\t\t\t\tglobalSerialMessage += serialMessage;\n";
-					code = code + "\t\t\t\tglobalSerialMessage += \"\\n\";\n";
+					code = code + "\t\t\t\ttransferFloat(" + prefix + ", " + name + ");\n";
 				}
 				if(delay > 0)code = code + "\t\t\t\tdelayMicroseconds(" + delay + ");\n";
 				code = code + "\t\t\t\ttransfer_" + name + " = 0;\n";
@@ -150,7 +138,6 @@ public class VariablesCodeGenerationDelegate {
 	private static String getDeclarationCode() {
 		String  code = "";
 		ArduinoUnoVariable[] variables = ((ArduinoUnoDACQConfiguration)process.getDACQConfiguration()).getVariables();
-		boolean floatTransferBitsAlreadyDeclared = false;
 		for (ArduinoUnoVariable variable : variables) {
 			String name = variable.getProperty(ChannelProperties.NAME);
 			String type = variable.getProperty(ArduinoUnoVariableProperties.TYPE);
@@ -197,11 +184,6 @@ public class VariablesCodeGenerationDelegate {
 			code = code + "\n" + type + " " + name + size + ";\n";
 			
 			if(isTransfered) {
-				if(!floatTransferBitsAlreadyDeclared && type.equals(ArduinoUnoVariableProperties.FLOAT)) {
-					// IEEE 754 bits of a transferred float (32 bits, as a float, on AVR and ARM)
-					code = code + "uint32_t floatTransferBits;\n";
-					floatTransferBitsAlreadyDeclared = true;
-				}
 				code = code + "byte transfer_" + name + " = " + frequencyRatio + ";\n";
 			}
 			
