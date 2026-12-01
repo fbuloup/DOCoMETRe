@@ -26,3 +26,15 @@ do {\n\
 		dWaitTime_HashCode = millis();\n\
 	}\n\
 } while(digitalRead(channelNumber) == channelValue);
+
+# Uno R3 : FUNCTION_CODE_R3 replaces FUNCTION_CODE : no globalSerialMessage (ARM boards only), the message is sent
+# with Serial (the real time loop is not running : the initialization segment is run with interrupts enabled)
+FUNCTION_CODE_R3 = dWaitTime_HashCode = 0;\n\
+do {\n\
+	if(millis() - dWaitTime_HashCode > 1000) {\n\
+		sprintf(serialMessage, "%d:%lu:%d", 0, 0, 100);\n\
+		Serial.println(serialMessage);\n\
+		Serial.flush();\n\
+		dWaitTime_HashCode = millis();\n\
+	}\n\
+} while(digitalRead(channelNumber) == channelValue);

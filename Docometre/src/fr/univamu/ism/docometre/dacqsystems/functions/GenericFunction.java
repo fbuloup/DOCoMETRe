@@ -73,14 +73,25 @@ public class GenericFunction extends Function {
 	private static final long serialVersionUID = 1L;
 	
 	/**
-	 * Arduino : property of the function file for the board of the DACQ configuration. For the Portenta Machine Control,
-	 * the key suffixed by "_PMC" (e.g. FUNCTION_CODE_PMC) if the file defines it : its inputs and outputs are not read or
-	 * written with analogRead(), digitalWrite()... Otherwise the key itself.
+	 * Arduino : property of the function file for the board of the DACQ configuration, if the file defines it :
+	 * <ul>
+	 * <li>Portenta Machine Control : the key suffixed by "_PMC" (e.g. FUNCTION_CODE_PMC), its inputs and outputs are not
+	 * read or written with analogRead(), digitalWrite()... ;</li>
+	 * <li>Uno R3 : the key suffixed by "_R3" (e.g. FUNCTION_CODE_R3), its messages are sent with Serial (no
+	 * globalSerialMessage, which exists on the ARM boards only).</li>
+	 * </ul>
+	 * Otherwise the key itself.
 	 */
 	public static String getArduinoProperty(Object context, String functionFileName, String key, DACQConfiguration dacqConfiguration) {
-		if(dacqConfiguration != null && ArduinoUnoDACQConfigurationProperties.isPMC(dacqConfiguration.getProperty(ArduinoUnoDACQConfigurationProperties.REVISION))) {
-			String pmcProperty = FunctionFactory.getProperty(context, functionFileName, key + "_PMC");
-			if(pmcProperty != null && !pmcProperty.isEmpty()) return pmcProperty;
+		if(dacqConfiguration != null) {
+			String revision = dacqConfiguration.getProperty(ArduinoUnoDACQConfigurationProperties.REVISION);
+			String suffix = null;
+			if(ArduinoUnoDACQConfigurationProperties.isPMC(revision)) suffix = "_PMC";
+			else if(!ArduinoUnoDACQConfigurationProperties.isARM(revision)) suffix = "_R3";
+			if(suffix != null) {
+				String boardProperty = FunctionFactory.getProperty(context, functionFileName, key + suffix);
+				if(boardProperty != null && !boardProperty.isEmpty()) return boardProperty;
+			}
 		}
 		return FunctionFactory.getProperty(context, functionFileName, key);
 	}
