@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8" standalone="no"?>
 <?pde version="3.8"?>
-<target name="DOCoMETRe - Eclipse 2025-03" sequenceNumber="4">
+<target name="DOCoMETRe - Eclipse 2025-03" sequenceNumber="5">
 	<!--
 		Plate-forme cible de DOCoMETRe : les memes bundles, dans les memes versions, que le produit
 		construit par Tycho (configuration/org.eclipse.equinox.simpleconfigurator/bundles.info).
@@ -246,11 +246,13 @@
 			<unit id="org.eclipse.jdt.junit5.runtime" version="1.1.300.v20231214-1952"/>
 			<unit id="org.eclipse.pde.junit.runtime" version="3.8.100.v20240130-1723"/>
 		</location>
-		<!-- GEF Classic : 2 bundles -->
+		<!-- GEF Classic 3.29.0 : 2 bundles. Depot et version fixes : GEF 3.30.0 (depot "latest" depuis le
+		     29/11/2026) ajoute org.eclipse.draw2d.svg, qui requiert des bundles Batik absents du produit et du
+		     site de mise a jour (mise a jour p2 impossible) -->
 		<location includeAllPlatforms="false" includeConfigurePhase="true" includeMode="planner" includeSource="false" type="InstallableUnit">
-			<repository location="https://download.eclipse.org/tools/gef/classic/releases/latest/"/>
-			<!-- Features incluses par Docometre.feature (version : celle du depot) -->
-			<unit id="org.eclipse.gef.feature.group" version="0.0.0"/>
+			<repository location="https://download.eclipse.org/tools/gef/classic/release/3.29.0/"/>
+			<!-- Features incluses par Docometre.feature -->
+			<unit id="org.eclipse.gef.feature.group" version="3.29.0.202608071137"/>
 			<unit id="org.eclipse.draw2d" version="3.23.100.202608071137"/>
 			<unit id="org.eclipse.gef" version="3.26.100.202608071137"/>
 		</location>
