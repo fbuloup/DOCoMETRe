@@ -387,6 +387,14 @@ public class ArduinoUnoProcess extends Process {
 		                    		handleParametersFrame(parametersFrame);
 		                    		continue;
 		                    	}
+		                    	// Error of the Arduino (e.g. "ERROR : messages lost, messages buffer full" : data lost, "Error : unable to
+		                    	// start real time loop timer !") : written in red, not read as a data message (no exception in the log)
+		                    	if(messageString.regionMatches(true, 0, "ERROR", 0, 5)) {
+		                    		String error = messageString.startsWith("ERROR") ? messageString : "ERROR : " + messageString;
+		                    		appendToEventDiary(error);
+		                    		appendErrorMarkerAtCurrentDiaryLine(error);
+		                    		continue;
+		                    	}
 		                    	String[] segments = messageString.split(":");
 		                    	
 			                    if(segments.length != 2 && segments.length != 3) {
