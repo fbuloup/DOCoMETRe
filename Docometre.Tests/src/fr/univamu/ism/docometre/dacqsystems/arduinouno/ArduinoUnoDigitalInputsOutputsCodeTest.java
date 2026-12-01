@@ -86,7 +86,10 @@ public class ArduinoUnoDigitalInputsOutputsCodeTest {
 		dacqConfiguration.setProperty(ArduinoUnoDACQConfigurationProperties.REVISION, ArduinoUnoDACQConfigurationProperties.REVISION_PMC);
 		ArduinoUnoBoardChannels.update(dacqConfiguration);
 		ArduinoUnoDigInOutModule module = getDigitalModule(dacqConfiguration);
+		assertFalse(ArduinoUnoBoardChannels.hasUsedPMCDigitalInput(dacqConfiguration));
 		use(module, "DI0", "1");
+		// Digital inputs read through the I2C bus : frequency of the real time loop checked by the compilation
+		assertTrue(ArduinoUnoBoardChannels.hasUsedPMCDigitalInput(dacqConfiguration));
 		use(module, "DI3", null);
 		use(module, "DO1", "2");
 		// A pin of the Uno used before the board changed : not generated on the Portenta Machine Control
@@ -142,6 +145,7 @@ public class ArduinoUnoDigitalInputsOutputsCodeTest {
 		ArduinoUnoBoardChannels.update(dacqConfiguration);
 		ArduinoUnoDigInOutModule module = getDigitalModule(dacqConfiguration);
 		use(module, "DO7", null);
+		assertFalse(ArduinoUnoBoardChannels.hasUsedPMCDigitalInput(dacqConfiguration));
 		String initialization = module.getCodeSegment(ArduinoUnoCodeSegmentProperties.INITIALIZATION);
 		// The inputs (I2C bus) are not initialized
 		assertFalse(initialization.contains("Wire"));

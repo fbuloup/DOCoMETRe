@@ -2251,6 +2251,19 @@ public class ArduinoUnoProcess extends Process {
 				marker.setAttribute(IMarker.SEVERITY, IMarker.SEVERITY_WARNING);
 			}
 		}
+		// Portenta Machine Control : its digital inputs are read through the I2C bus in a period of the real time loop (see
+		// ArduinoUnoDigInOutModule) : above PMC_DIGITAL_INPUTS_MAXIMUM_FREQUENCY, the period can be exceeded (warning only)
+		if(ArduinoUnoDACQConfigurationProperties.isPMC(value) && ArduinoUnoBoardChannels.hasUsedPMCDigitalInput(getDACQConfiguration())) {
+			double frequency = Double.parseDouble(getDACQConfiguration().getProperty(ArduinoUnoDACQConfigurationProperties.GLOBAL_FREQUENCY));
+			if(frequency > ArduinoUnoBoardChannels.PMC_DIGITAL_INPUTS_MAXIMUM_FREQUENCY) {
+				String message = NLS.bind(ArduinoUnoMessages.PMC_DigitalInputsFrequencyWarning, new Object[] {Math.round(1000000/frequency), 
+						getDACQConfiguration().getProperty(ArduinoUnoDACQConfigurationProperties.GLOBAL_FREQUENCY), ArduinoUnoBoardChannels.PMC_DIGITAL_INPUTS_MAXIMUM_FREQUENCY});
+				IMarker marker = getDACQConfiguration().getResource().createMarker(DocometreBuilder.MARKER_ID);
+				marker.setAttribute(IMarker.MESSAGE, message);
+				marker.setAttribute(IMarker.SEVERITY, IMarker.SEVERITY_WARNING);
+				Activator.logWarningMessage(message);
+			}
+		}
 		// Errors of the board, which stop the compilation. ARM boards (Uno R4 WiFi, Uno R4 Minima, Portenta Machine
 		// Control) : compiled and uploaded with arduino-cli only (avrdude uploads to the ATmega328P of the Uno R3), baud
 		// rate 1200 forbidden (opening the serial port at 1200 bauds starts the bootloader : native USB of the R4 Minima
