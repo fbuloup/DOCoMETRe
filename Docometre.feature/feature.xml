@@ -6,99 +6,146 @@
       provider-name="ISM">
 
    <description>
+      -- 2026-12-01 (2)
+ADDED : Nothing
+FIXED :
+* Updates : the release of 2026-12-01 could not be installed (missing
+requirement org.apache.batik.awt.util of GEF Classic Draw2d - SVG
+Support) : GEF Classic is pinned to version 3.29.0 in the target
+platform (GEF 3.30.0, released on 2026-11-29, was taken by the build)
 -- 2026-12-01
 ADDED :
-* Arduino : new board Portenta Machine Control (Board field, compiled
-and uploaded with arduino-cli, core arduino:mbed_portenta and library
-Arduino_PortentaMachineControl) : analog inputs AIN0 to AIN2 (16
+* Arduino : new board Portenta Machine Control (Board field,
+compiled
+and uploaded with arduino-cli, core arduino:mbed_portenta and
+library
+Arduino_PortentaMachineControl) : analog inputs AIN0 to AIN2
+(16
 bits, sensor type 0 - 10 V, 4 - 20 mA or NTC common to the three
-inputs, default calibration from the sensor type), analog outputs AO0
-to AO3 in volts (0 to 10.5 V, filtered PWM), 24 V digital inputs DI0
-to DI7 and outputs DO0 to DO7 (fixed direction, outputs set to 0 at the
+inputs, default calibration from the sensor type), analog outputs
+AO0
+to AO3 in volts (0 to 10.5 V, filtered PWM), 24 V digital inputs
+DI0
+to DI7 and outputs DO0 to DO7 (fixed direction, outputs set to
+0 at the
 end of the trials). The real time loop is a thread of the highest
-priority woken up by a timer (period in whole microseconds). The
-channels which do not exist on the board and the ADS1115 modules are
+priority woken up by a timer (period in whole microseconds).
+The
+channels which do not exist on the board and the ADS1115 modules
+are
 refused at the compilation of the processes
-* Portenta Machine Control : warning at the compilation beyond 2000 Hz
+* Portenta Machine Control : warning at the compilation beyond
+2000 Hz
 with its digital inputs (read through the I2C bus in each period)
 * Portenta Machine Control : acquire analog input, analog wait,
 digital input, digital output and digital wait blocks
-* Portenta Machine Control : calibration and monitoring dialog, with
-its own calibration firmware (outputs AO0 to AO3 set in volts). The
-calibration firmware is now version 3 : it is uploaded again once on
+* Portenta Machine Control : calibration and monitoring dialog,
+with
+its own calibration firmware (outputs AO0 to AO3 set in volts).
+The
+calibration firmware is now version 3 : it is uploaded again
+once on
 the Uno R3, R4 WiFi and R4 Minima
 * Arduino : values transferred to the computer written without
-sprintf() (shorter work in the real time loop, above all on the Uno
+sprintf() (shorter work in the real time loop, above all on the
+Uno
 R3). Processes must be compiled again
-* Arduino : stop request sent again (up to 5 times) when the Arduino
-still runs 0.3 s after it (stop request lost on the serial link of the
+* Arduino : stop request sent again (up to 5 times) when the
+Arduino
+still runs 0.3 s after it (stop request lost on the serial link
+of the
 Uno R3)
-* Arduino diary : last time and workload received at the end of a
-trial (green), period of the real time loop exceeded (workload 200 %),
-data lost or corrupted on the serial link, error messages of the
+* Arduino diary : last time and workload received at the end
+of a
+trial (green), period of the real time loop exceeded (workload
+200 %),
+data lost or corrupted on the serial link, error messages of
+the
 Arduino during the trial (red, with an error marker)
-* Arduino : baud rate 1200 refused with the Uno R4 WiFi, the Uno R4
+* Arduino : baud rate 1200 refused with the Uno R4 WiFi, the
+Uno R4
 Minima and the Portenta Machine Control (it starts their bootloader),
 arduino-cli required for these three boards
-* Arduino : digital input block with the inputs with pull up resistor
+* Arduino : digital input block with the inputs with pull up
+resistor
 (input_pullup)
-* Arduino : output of the upload tool read while it runs (the upload
-to the Portenta Machine Control could block), upload stopped after
+* Arduino : output of the upload tool read while it runs (the
+upload
+to the Portenta Machine Control could block), upload stopped
+after
 120 s
-* Help : Portenta Machine Control page (installation, inputs and
+* Help : Portenta Machine Control page (installation, inputs
+and
 outputs, global frequency and workload, native USB link,
-calibration), board removed from the planned systems and added to the
+calibration), board removed from the planned systems and added
+to the
 pages listing the Arduino boards
 FIXED :
-* Arduino Uno R3 : the analog wait and digital wait blocks did not
+* Arduino Uno R3 : the analog wait and digital wait blocks did
+not
 compile (globalSerialMessage was not declared)
-* Opening a DACQ configuration with a real time XY or XYZ chart failed
+* Opening a DACQ configuration with a real time XY or XYZ chart
+failed
 (NullPointerException when a property of a channel changes)
-* Arduino : comments of the generated code of the analog wait and
+* Arduino : comments of the generated code of the analog wait
+and
 analog output blocks
 -- 2026-11-29 (3)
 ADDED :
 * Help : Arduino Uno R4 Minima documented as a supported board
-(comparison with the Uno R3 and the Uno R4 WiFi, board name used to
+(comparison with the Uno R3 and the Uno R4 WiFi, board name used
+to
 compile, DAC output AOUT_DAC, calibration firmware, troubleshoots,
 parameters)
 * Help : &quot;Arduino&quot; system and &quot;Board&quot; field (instead of
 &quot;Arduino UNO&quot; and &quot;Revision&quot;), &quot;Default Arduino System&quot;
 preferences page, label of the DACQ configurations with their
 hardware ([ADWin - Gold II], [Arduino - Uno R4 WiFi])
-* Help : process time named time or rtTime with all the systems and
+* Help : process time named time or rtTime with all the systems
+and
 boards (no change of the processes when the board or the system
 changes)
-* Help : global declarations (activation and deactivation, editor of
+* Help : global declarations (activation and deactivation, editor
+of
 the subroutines body with syntax coloring and content assist,
 watchdog library to include), Transfer block (only the transferable
 channels proposed), palette with large icons, comments of the
 functions on several lines
 * Help : new &quot;Memory effect of the analog inputs&quot; section (option
 &quot;Reduce the memory effect of the sample-and-hold&quot;, first read
-discarded in Acquire analog input and Analog Wait, one scan of the
+discarded in Acquire analog input and Analog Wait, one scan of
+the
 converter per period on Uno R4)
 * Help : options of the real time XY charts (Equal aspect ratio,
 legend, grid, axes, tick labels), XYZ and Cursor 2D charts
-* Help : -traceTrialTimings (user interface thread during the trials,
-real-time loop parts with ADwin, serial port of the Uno R3 kept open
+* Help : -traceTrialTimings (user interface thread during the
+trials,
+real-time loop parts with ADwin, serial port of the Uno R3 kept
+open
 between the trials)
-* Help : history updated after the trials, check of the trials in
+* Help : history updated after the trials, check of the trials
+in
 the session wizard (Finish disabled when a trial does not exist),
-analog output value changed on the digit before the cursor in the
+analog output value changed on the digit before the cursor in
+the
 calibration/monitoring dialog
 * Ant release script : release is the default target
 FIXED :
 * Help : the Uno R4 Minima was said to be not supported
-* Help : the calibration of the Arduino analog inputs was said to be
-not applied during acquisition (raw values recorded) : the data are
+* Help : the calibration of the Arduino analog inputs was said
+to be
+not applied during acquisition (raw values recorded) : the data
+are
 recorded in physical units
-* Help : time variable said to be named time on Uno R3 and rtTime on
+* Help : time variable said to be named time on Uno R3 and rtTime
+on
 Uno R4
 -- 2026-11-29 (2)
 ADDED :
-* Experiments view : the label of a DACQ configuration shows its
-hardware after the system, e.g. [ADWin - Gold II] or [Arduino - Uno
+* Experiments view : the label of a DACQ configuration shows
+its
+hardware after the system, e.g. [ADWin - Gold II] or [Arduino
+- Uno
 R4 WiFi]. It is updated each time the configuration is saved
 (configurations saved before : after their next saving or opening)
 FIXED : Nothing
@@ -109,28 +156,36 @@ FIXED : Nothing
 -- 2026-11-29
 ADDED :
 * Updates : only the plug-ins modified since the previous release
-are proposed (version of each plug-in computed from the date of its
+are proposed (version of each plug-in computed from the date
+of its
 last change instead of the date of the build)
 FIXED :
 * Calibration/monitoring dialog, analog outputs value : the arrows
 and the mouse wheel change the digit just before the cursor (instead
-of the digit after it). The cursor stays on the same digit when the
-number of digits or the sign of the value changes (9 to 10, -9 to
+of the digit after it). The cursor stays on the same digit when
+the
+number of digits or the sign of the value changes (9 to 10, -9
+to
 -10...)
 * Calibration/monitoring dialog, analog outputs value : the maximum
 value (10 V) could not be reached after a few steps (accumulated
 rounding error, 9.000000000000002 displayed as 9)
 -- 2026-11-27
 ADDED :
-* Calibration of the analog inputs (ADwin and Arduino) : AMin and
-AMax are now raw values of the converter (integers), UMin and UMax
+* Calibration of the analog inputs (ADwin and Arduino) : AMin
+and
+AMax are now raw values of the converter (integers), UMin and
+UMax
 the corresponding physical values (voltages by default). The
-physical value is computed in one step (k * raw value + b) by the
+physical value is computed in one step (k * raw value + b) by
+the
 DACQ system and the recorded values are physical values. Processes
 must be compiled again
 * Analog inputs : new &quot;Calibrated&quot; column. A not calibrated input
-uses the default values of the hardware, which follow the changes of
-the range of the module (ADwin), of the analog reference, of the
+uses the default values of the hardware, which follow the changes
+of
+the range of the module (ADwin), of the analog reference, of
+the
 board or of the gain of the ADS1115 inputs (Arduino). The input
 becomes calibrated as soon as AMin, AMax, UMin or UMax is modified
 * Reset of the calibration of an analog input : uncheck its
@@ -139,68 +194,94 @@ calibration&quot; button of its header in the calibration/monitoring
 dialog
 * Arduino analog inputs module : &quot;External reference voltage&quot;
 field, used with the EXTERNAL / AR_EXTERNAL reference
-* Arduino : the analog inputs (board and ADS1115) are computed in
-physical units on the board and transferred as the IEEE 754 bits of
-the float in hexadecimal. The float variables are transferred the
+* Arduino : the analog inputs (board and ADS1115) are computed
+in
+physical units on the board and transferred as the IEEE 754 bits
+of
+the float in hexadecimal. The float variables are transferred
+the
 same way (exact value, shorter messages)
-* DACQ configurations saved before : calibration of the analog inputs
-converted when they are opened, with the same physical values (AMin
+* DACQ configurations saved before : calibration of the analog
+inputs
+converted when they are opened, with the same physical values
+(AMin
 and AMax may then have decimals). With the Arduino EXTERNAL
 reference, AMin and AMax were already raw values and are kept
-* Calibration/monitoring dialog : each channel in a collapsible group
+* Calibration/monitoring dialog : each channel in a collapsible
+group
 with a &quot;Calibrated values&quot; check box, calibration fields on two
-lines when the dialog is narrow, analog outputs viewers with the
+lines when the dialog is narrow, analog outputs viewers with
+the
 same height as the other channels and a spinner using the theme
 colors. The inputs or outputs area is not shown when the
 configuration has no input or no output, and the monitoring cannot
 be started without any channel. The dialog is no longer maximized
 (90 % of the main window)
-* &quot;SWT + OpenGL v2&quot; charts library (JOGL) loaded at startup when it
+* &quot;SWT + OpenGL v2&quot; charts library (JOGL) loaded at startup when
+it
 is selected in the preferences
 * Processes : functions comments on several lines in the generated
 code
 FIXED :
-* Arduino : copy (clone) of a DACQ configuration and of its modules :
+* Arduino : copy (clone) of a DACQ configuration and of its modules
+:
 modules duplicated, channels and module properties (calibration,
 external reference voltage) not copied
 * Console : text color of the theme used when the messages contain
 ANSI color sequences
-* Processes : names of the blocks with Windows line breaks (\r\n) not
+* Processes : names of the blocks with Windows line breaks (\r\n)
+not
 displayed on one line
 -- 2026-11-24
 ADDED :
-* Calibration/monitoring dialog : the &amp;quot;Proceed&amp;quot; button becomes
-&amp;quot;Start monitoring&amp;quot; / &amp;quot;Stop monitoring&amp;quot; (English, French and Polish). A confirmation is asked before stopping the monitoring,
+* Calibration/monitoring dialog : the &amp;quot;Proceed&amp;quot; button
+becomes
+&amp;quot;Start monitoring&amp;quot; / &amp;quot;Stop monitoring&amp;quot; (English,
+French and Polish). A confirmation is asked before stopping the
+monitoring,
 with the &amp;quot;Stop monitoring&amp;quot; button as well as with &quot;Finish&quot;
-* Calibration/monitoring dialog : the graphs of the channels use the
+* Calibration/monitoring dialog : the graphs of the channels
+use the
 &quot;SWT + OpenGL v2&quot; library when it is selected in the preferences
-(10 s time window, sweep mode and pause). All the graphs share the
+(10 s time window, sweep mode and pause). All the graphs share
+the
 same time origin and restart together at time 0 each time a graph
 is shown or hidden
 FIXED :
-* Calibration : connection frozen when a calibration process was
+* Calibration : connection frozen when a calibration process
+was
 loaded after an acquisition process and that same acquisition
 process was then run again (the process was not reloaded)
 * Calibration/monitoring dialog : closing the window during the
 monitoring now asks for confirmation and stops the calibration
 process (it kept running before)
-* ADwin Pro II and Gold II : gain of 8 for the analog inputs applied
-as a gain of 4 (the gain code of the amplifier was truncated : 2.999
-gave 2). Same correction in the calibration files. Processes must be
+* ADwin Pro II and Gold II : gain of 8 for the analog inputs
+applied
+as a gain of 4 (the gain code of the amplifier was truncated
+: 2.999
+gave 2). Same correction in the calibration files. Processes
+must be
 compiled again
 * ADwin Pro II acquisition : the gain given to the analog inputs
 subroutine was not used (unknown variable gain_AnIn)
-* ADwin Pro II calibration : only module 1 could be calibrated or
-monitored. The module number is now sent before each access to an
-input or an output, and the Pro II functions are used, as in the
+* ADwin Pro II calibration : only module 1 could be calibrated
+or
+monitored. The module number is now sent before each access to
+an
+input or an output, and the Pro II functions are used, as in
+the
 acquisition. SE/DIFF mode and digital inputs/outputs programming
-are sent for each module, as with the Pro I. The current value of
-the analog outputs is no longer read on Pro II (only the Pro I
+are sent for each module, as with the Pro I. The current value
+of
+the analog outputs is no longer read on Pro II (only the Pro
+I
 modules have this register)
 * ADwin Pro calibration : with several digital inputs/outputs
-modules, the initial states of the outputs of one module were given
+modules, the initial states of the outputs of one module were
+given
 to the viewers of all the modules
-* ADwin calibration files recompiled (Gold, Gold II, Pro, Pro II)
+* ADwin calibration files recompiled (Gold, Gold II, Pro, Pro
+II)
 -- 2026-11-22
 ADDED :
 * Arduino Uno R4 Minima board supported : DACQ configuration,
