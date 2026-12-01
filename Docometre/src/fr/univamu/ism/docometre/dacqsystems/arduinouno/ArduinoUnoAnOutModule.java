@@ -183,13 +183,12 @@ public class ArduinoUnoAnOutModule extends Module {
 						code = code + "\t\t\t\tanalogWriteResolution(8);\n";
 					} else code = code + "\t\t\t\tanalogWrite(" + channelNumber + ", " + name + ");\n";
 					if(isTransfered) {
-						// Portenta Machine Control : value in volts (float), same format as the float variables
-						if(isPMC) {
-							code = code + "\t\t\t\tsnprintf(serialMessage, sizeof(serialMessage), \"%d:%+.6E\", " + transferNumber + ", (double)" + name + ");\n";
-							code = code + "\t\t\t\tglobalSerialMessage += serialMessage;\n";
-							code = code + "\t\t\t\tglobalSerialMessage += \"\\n\";\n";
-						// PWM and DAC : integer, sent with Serial.write() on the Uno R3, by loop() on the R4 (see ArduinoUnoTransferCode)
-						} else code = code + "\t\t\t\ttransferInteger(" + ArduinoUnoTransferCode.getPrefix(transferNumber) + ", " + name + ");\n";
+						// Sent with Serial.write() on the Uno R3, by loop() on the ARM boards (see ArduinoUnoTransferCode)
+						String prefix = ArduinoUnoTransferCode.getPrefix(transferNumber);
+						// Portenta Machine Control : value in volts (float), IEEE 754 bits in hexadecimal as the float variables
+						// (see ArduinoUnoDACQConfiguration#isFloatTransfer). PWM and DAC : integer
+						if(isPMC) code = code + "\t\t\t\ttransferFloat(" + prefix + ", " + name + ");\n";
+						else code = code + "\t\t\t\ttransferInteger(" + prefix + ", " + name + ");\n";
 						if(delay > 0)code = code + "\t\t\t\tdelayMicroseconds(" + delay + ");\n";
 					}
 					code = code + "\t\t}\n";
