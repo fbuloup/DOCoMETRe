@@ -65,7 +65,7 @@ public final class ADWinDACQConfigurationProperties extends Property {
 	public static final ADWinDACQConfigurationProperties CPU_TYPE = new ADWinDACQConfigurationProperties("ADWinDACQConfigurationProperties.CPU_TYPE", ADWinMessages.CPUType_Label, ADWinMessages.CPUType_Tooltip, "^(I|II)$", "I:II");
 	public static final ADWinDACQConfigurationProperties ADBASIC_VERSION = new ADWinDACQConfigurationProperties("ADWinDACQConfigurationProperties.ADBASIC_VERSION", ADWinMessages.ADBasicVersion_Label, ADWinMessages.ADBasicVersion_Tooltip, "^(>=5|<=4)$", ">=5:<=4");
 	public static final ADWinDACQConfigurationProperties GLOBAL_FREQUENCY = new ADWinDACQConfigurationProperties("ADWinDACQConfigurationProperties.GLOBAL_FREQUENCY", DocometreMessages.GlobalFrequency_Label, DocometreMessages.GlobalFrequency_Tooltip, "(^\\d{1,10}$)");
-	public static final ADWinDACQConfigurationProperties LIBRARIES_ABSOLUTE_PATH = new ADWinDACQConfigurationProperties("ADWinDACQConfigurationProperties.LIBRARIES_ABSOLUTE_PATH", ADWinMessages.LibrariesAbsolutePath_Label, ADWinMessages.LibrariesAbsolutePath_Tooltip, "(.)+");
+	public static final ADWinDACQConfigurationProperties LIBRARIES_ABSOLUTE_PATH = new ADWinDACQConfigurationProperties("ADWinDACQConfigurationProperties.LIBRARIES_ABSOLUTE_PATH", ADWinMessages.LibrariesAbsolutePath_Label, ADWinMessages.LibrariesAbsolutePath_Tooltip, "(.)+", true);
 	
 	public static String GOLD = "Gold";
 	public static String PRO = "Pro";
@@ -113,6 +113,11 @@ public final class ADWinDACQConfigurationProperties extends Property {
 	
 	private ADWinDACQConfigurationProperties(String key, String label, String tooltip, String regExp) {
 		super(key, label, tooltip, regExp);
+	}
+	
+	private ADWinDACQConfigurationProperties(String key, String label, String tooltip, String regExp, boolean portablePath) {
+		super(key, label, tooltip, regExp);
+		setPortablePath(portablePath);
 	}
 	
 	private ADWinDACQConfigurationProperties(String key, String label, String tooltip, String regExp, String availableValues) {

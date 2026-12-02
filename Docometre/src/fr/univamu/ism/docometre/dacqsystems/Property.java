@@ -48,6 +48,7 @@ public abstract class Property {
 	private String tooltip;
 	private String regExp;
 	private String[] availableValues;
+	private boolean portablePath;
 	
 	public Property(String key, String label, String tooltip, String regExp) {
 		this.key = key;
@@ -79,6 +80,18 @@ public abstract class Property {
 	
 	public String[] getAvailableValues() {
 		return availableValues;
+	}
+	
+	/**
+	 * A portable path property is stored independently of the machine (see {@link PortablePaths}) 
+	 * and resolved as an absolute path of the running installation when it is read.
+	 */
+	public boolean isPortablePath() {
+		return portablePath;
+	}
+	
+	protected void setPortablePath(boolean portablePath) {
+		this.portablePath = portablePath;
 	}
 	
 	@Override
