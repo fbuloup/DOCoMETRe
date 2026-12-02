@@ -6,7 +6,11 @@
       provider-name="ISM">
 
    <description>
-      -- 2026-12-02
+      -- 2026-12-02 (2)
+ADDED : Nothing
+FIXED :
+* Change UploadRepositoryToGitHub.xml (remove history of bundles)
+-- 2026-12-02
 ADDED : Nothing
 FIXED :
 * Import of an experiment : the libraries path of the DACQ
