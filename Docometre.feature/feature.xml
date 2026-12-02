@@ -6,7 +6,20 @@
       provider-name="ISM">
 
    <description>
-      -- 2026-12-01 (3)
+      -- 2026-12-02
+ADDED : Nothing
+FIXED :
+* Import of an experiment : the libraries path of the DACQ
+configurations (ADwin and Arduino) was the absolute path of the
+DOCoMETRe installation of the machine where the experiment was
+exported, which did not exist on the destination machine. This
+path is now stored relative to the installation
+(${DOCOMETRE_LIBRARIES}) and resolved against the running
+installation, so it also remains valid after an update of
+DOCoMETRe. Paths saved by previous versions are recognized
+* Arduino : cloning a DACQ configuration with a missing property
+threw a NullPointerException
+-- 2026-12-01 (3)
 ADDED : Nothing
 FIXED :
 * Updates : the release 2 of 2026-12-01 could not be
