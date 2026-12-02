@@ -217,16 +217,17 @@ public final class ArduinoUnoDACQConfigurationProperties extends Property {
 
 	public static ArduinoUnoDACQConfiguration cloneConfiguration(ArduinoUnoDACQConfiguration daqGeneralConfiguration) {
 		ArduinoUnoDACQConfiguration clonedGeneralConfiguration = new ArduinoUnoDACQConfiguration();
-		clonedGeneralConfiguration.setProperty(BUILDER_PATH, new String(daqGeneralConfiguration.getProperty(BUILDER_PATH)));
-		clonedGeneralConfiguration.setProperty(AVRDUDE_PATH, new String(daqGeneralConfiguration.getProperty(AVRDUDE_PATH)));
-		clonedGeneralConfiguration.setProperty(ARDUINOCLI_PATH, new String(daqGeneralConfiguration.getProperty(ARDUINOCLI_PATH)));
-		clonedGeneralConfiguration.setProperty(USE_ARDUINOCLI, new String(daqGeneralConfiguration.getProperty(USE_ARDUINOCLI)));
-		clonedGeneralConfiguration.setProperty(DEVICE_PATH, new String(daqGeneralConfiguration.getProperty(DEVICE_PATH)));
-		clonedGeneralConfiguration.setProperty(BAUD_RATE, new String(daqGeneralConfiguration.getProperty(BAUD_RATE)));
-		clonedGeneralConfiguration.setProperty(GLOBAL_FREQUENCY, new String(daqGeneralConfiguration.getProperty(GLOBAL_FREQUENCY)));
-		clonedGeneralConfiguration.setProperty(LIBRARIES_ABSOLUTE_PATH, new String(daqGeneralConfiguration.getProperty(LIBRARIES_ABSOLUTE_PATH)));
-		clonedGeneralConfiguration.setProperty(USER_LIBRARIES_ABSOLUTE_PATH, new String(daqGeneralConfiguration.getProperty(USER_LIBRARIES_ABSOLUTE_PATH)));
-		clonedGeneralConfiguration.setProperty(REVISION, new String(daqGeneralConfiguration.getProperty(REVISION)));
+		// Strings are immutable : values are shared, not copied. An undefined (null) property stays undefined in the clone
+		clonedGeneralConfiguration.setProperty(BUILDER_PATH, daqGeneralConfiguration.getProperty(BUILDER_PATH));
+		clonedGeneralConfiguration.setProperty(AVRDUDE_PATH, daqGeneralConfiguration.getProperty(AVRDUDE_PATH));
+		clonedGeneralConfiguration.setProperty(ARDUINOCLI_PATH, daqGeneralConfiguration.getProperty(ARDUINOCLI_PATH));
+		clonedGeneralConfiguration.setProperty(USE_ARDUINOCLI, daqGeneralConfiguration.getProperty(USE_ARDUINOCLI));
+		clonedGeneralConfiguration.setProperty(DEVICE_PATH, daqGeneralConfiguration.getProperty(DEVICE_PATH));
+		clonedGeneralConfiguration.setProperty(BAUD_RATE, daqGeneralConfiguration.getProperty(BAUD_RATE));
+		clonedGeneralConfiguration.setProperty(GLOBAL_FREQUENCY, daqGeneralConfiguration.getProperty(GLOBAL_FREQUENCY));
+		clonedGeneralConfiguration.setProperty(LIBRARIES_ABSOLUTE_PATH, daqGeneralConfiguration.getProperty(LIBRARIES_ABSOLUTE_PATH));
+		clonedGeneralConfiguration.setProperty(USER_LIBRARIES_ABSOLUTE_PATH, daqGeneralConfiguration.getProperty(USER_LIBRARIES_ABSOLUTE_PATH));
+		clonedGeneralConfiguration.setProperty(REVISION, daqGeneralConfiguration.getProperty(REVISION));
 		return clonedGeneralConfiguration;
 	}
 	
