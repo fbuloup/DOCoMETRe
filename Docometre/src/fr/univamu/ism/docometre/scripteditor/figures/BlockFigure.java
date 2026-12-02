@@ -59,9 +59,11 @@ import org.eclipse.swt.graphics.Color;
 import org.eclipse.swt.graphics.Image;
 import org.eclipse.swt.graphics.RGB;
 import org.eclipse.swt.widgets.Display;
+import org.eclipse.ui.IEditorPart;
 
 import fr.univamu.ism.docometre.Activator;
 import fr.univamu.ism.docometre.IImageKeys;
+import fr.univamu.ism.docometre.editors.AbstractScriptSegmentEditor;
 import fr.univamu.ism.docometre.editors.ResourceEditorInput;
 import fr.univamu.ism.docometre.scripteditor.editparts.BlockEditPart;
 import fr.univamu.ism.process.Block;
@@ -69,6 +71,7 @@ import fr.univamu.ism.process.Comment;
 import fr.univamu.ism.process.DoBlock;
 import fr.univamu.ism.process.Function;
 import fr.univamu.ism.process.IfBlock;
+import fr.univamu.ism.process.ScriptSegmentType;
 
 public class BlockFigure extends RoundedRectangle {
 	
@@ -163,10 +166,16 @@ public class BlockFigure extends RoundedRectangle {
 		if(message == null) {
 			label.setToolTip(null);
 			if(blockEditPart.getModel() instanceof Function) {
-				ResourceEditorInput resourceEditorInput = (ResourceEditorInput) ((DefaultEditDomain) blockEditPart.getRoot().getViewer().getEditDomain()).getEditorPart().getEditorInput();
+				IEditorPart editorPart = ((DefaultEditDomain) blockEditPart.getRoot().getViewer().getEditDomain()).getEditorPart();
+				ResourceEditorInput resourceEditorInput = (ResourceEditorInput) editorPart.getEditorInput();
 				Object object = resourceEditorInput.getObject();
-				String tooltip = ((Function)blockEditPart.getModel()).getDescription(object);
-				if(tooltip != null && !tooltip.equals("")) label.setToolTip(new TooltipFigure(tooltip));
+				Function function = (Function)blockEditPart.getModel();
+				String tooltip = function.getDescription(object);
+				if(tooltip != null && !tooltip.equals("")) {
+					// Description followed by the first lines of the code of this function in its segment
+					Object step = editorPart instanceof AbstractScriptSegmentEditor ? ((AbstractScriptSegmentEditor)editorPart).getScriptSegmentType() : ScriptSegmentType.LOOP;
+					label.setToolTip(new FunctionToolTipFigure(tooltip, object, () -> function.getCode(object, step)));
+				}
 			}
 		} else {
 			TooltipFigure tooltipFigure = new TooltipFigure(message);
