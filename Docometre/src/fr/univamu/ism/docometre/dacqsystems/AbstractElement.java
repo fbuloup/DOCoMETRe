@@ -100,7 +100,10 @@ public abstract class AbstractElement implements PropertyObservable, Serializabl
 	 * @return the feature "value" corresponding to the property key
 	 */
 	public String getProperty(Property property) {
-		return properties.get(property.getKey());
+		String value = properties.get(property.getKey());
+		// Paths into DOCoMETRe installation are stored relative to it
+		if(property.isPortablePath()) value = PortablePaths.resolve(value);
+		return value;
 	}
 	
 	/**
@@ -109,7 +112,8 @@ public abstract class AbstractElement implements PropertyObservable, Serializabl
 	 */
 	public void setProperty(Property property,String value) {
 		String oldValue = getProperty(property);
-		properties.put(property.getKey(), value);
+		// Paths into DOCoMETRe installation are stored relative to it : experiment can be exported to another computer
+		properties.put(property.getKey(), property.isPortablePath() ? PortablePaths.toPortable(value) : value);
 		notifyObservers(property, value, oldValue);
 	}
 	

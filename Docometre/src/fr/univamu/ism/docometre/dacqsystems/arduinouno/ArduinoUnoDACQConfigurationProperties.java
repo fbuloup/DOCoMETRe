@@ -63,6 +63,11 @@ public final class ArduinoUnoDACQConfigurationProperties extends Property {
 	public static final ArduinoUnoDACQConfigurationProperties USER_LIBRARIES_ABSOLUTE_PATH = new ArduinoUnoDACQConfigurationProperties("ArduinoUnoDACQConfigurationProperties.USER_LIBRARIES_ABSOLUTE_PATH", ArduinoUnoMessages.UserLibrariesAbsolutePath_Label, ArduinoUnoMessages.UserLibrariesAbsolutePath_Tooltip, "(.)+");
 	public static final ArduinoUnoDACQConfigurationProperties REVISION = new ArduinoUnoDACQConfigurationProperties("ArduinoUnoDACQConfigurationProperties.REVISION", ArduinoUnoMessages.Revision_Label, ArduinoUnoMessages.Revision_Tooltip, "^(R3|R4_WIFI)$", "R3:R4_WIFI");
 
+	static {
+		// Libraries are in DOCoMETRe installation : their path is stored relative to it (see PortablePaths)
+		LIBRARIES_ABSOLUTE_PATH.setPortablePath(true);
+	}
+
 	public static String BAUD_RATE_300 = "300";
 	public static String BAUD_RATE_600 = "600";
 	public static String BAUD_RATE_1200 = "1200";

@@ -48,6 +48,7 @@ public abstract class Property {
 	private String tooltip;
 	private String regExp;
 	private String[] availableValues;
+	private boolean portablePath;
 	
 	public Property(String key, String label, String tooltip, String regExp) {
 		this.key = key;
@@ -79,6 +80,18 @@ public abstract class Property {
 	
 	public String[] getAvailableValues() {
 		return availableValues;
+	}
+	
+	/**
+	 * Return true if value of this property is a path that may point into DOCoMETRe installation :
+	 * it is then stored relative to this installation (see PortablePaths)
+	 */
+	public boolean isPortablePath() {
+		return portablePath;
+	}
+	
+	protected void setPortablePath(boolean portablePath) {
+		this.portablePath = portablePath;
 	}
 	
 	@Override
