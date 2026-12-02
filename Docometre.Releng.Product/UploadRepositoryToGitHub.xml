@@ -88,9 +88,12 @@
 
 	<!-- Deploy p2 repo to GitHub Pages -->
 	<target name="C2_deploy-p2">
-		<!-- Clone gh-pages branch to gh-pages-temp folder -->
+		<!-- Clone gh-pages branch to gh-pages-temp folder (last commit only : history is flat) -->
 		<exec executable="git" failonerror="true">
 			<arg value="clone"/>
+			<arg value="--depth"/>
+			<arg value="1"/>
+			<arg value="--single-branch"/>
 			<arg value="--branch"/>
 			<arg value="${gh.pages.branch}"/>
 			<arg value="https://github.com/${github.owner}/${github.repo}.git"/>
@@ -102,6 +105,19 @@
 			<arg value="--orphan"/>
 			<arg value="${gh.pages.branch.new}"/>
 		</exec>
+		<!-- Remove the previous p2 repository (index and folder) : an orphan checkout keeps the files of
+		     gh-pages, so without this the bundles of every previous build are kept and published, although
+		     the new p2 metadata (content/artifacts) only reference the bundles of this build -->
+		<exec executable="git" dir="gh-pages-temp" failonerror="true">
+			<arg value="rm"/>
+			<arg value="-r"/>
+			<arg value="-q"/>
+			<!-- force : after an orphan checkout, all the files are staged as new files -->
+			<arg value="-f"/>
+			<arg value="--ignore-unmatch"/>
+			<arg value="p2"/>
+		</exec>
+		<delete dir="gh-pages-temp/p2"/>
 		<!-- Copy p2 folder to gh-pages-temp/p2 folder -->
 		<copy todir="gh-pages-temp/p2" overwrite="true">
 			<fileset dir="${p2.dir}"/>
