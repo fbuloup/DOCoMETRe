@@ -1239,7 +1239,6 @@ public final class DocometreMessages extends NLS {
 	public static String AddStimulusOutputButtonTooltip;
 	public static String RemoveStimulusOutputsMenu;
 	public static String ModifyStimulusOutputMenu;
-	public static String StimulusOnlyAnalogModifiable;
 	public static String StimulusModifyDialogTitle;
 	public static String StimulusConstantTab;
 	public static String StimulusRampTab;
@@ -1259,6 +1258,13 @@ public final class DocometreMessages extends NLS {
 	public static String StimulusValueNotGreater;
 	public static String StimulusNoSampleInInterval;
 	public static String StimulusTooManySamples;
+	public static String StimulusOutputNotModifiable;
+	public static String StimulusLevelTab;
+	public static String StimulusSquareTab;
+	public static String StimulusInitialStateLabel;
+	public static String StimulusInitialStateTimeLabel;
+	public static String StimulusValueNotInPeriod;
+	public static String StimulusValueTooHigh;
 	
 	// Data Editor
 	public static String SampleFrequencyDialogTitle;

@@ -97,6 +97,7 @@ import fr.univamu.ism.docometre.dacqsystems.StimulusPaths;
 import fr.univamu.ism.docometre.dacqsystems.adwin.ADWinAnOutModule;
 import fr.univamu.ism.docometre.dacqsystems.adwin.ADWinDACQConfiguration;
 import fr.univamu.ism.docometre.dacqsystems.adwin.ADWinDACQConfigurationProperties;
+import fr.univamu.ism.docometre.dacqsystems.adwin.ADWinDigInOutModule;
 import fr.univamu.ism.docometre.dacqsystems.adwin.ADWinProcess;
 import fr.univamu.ism.docometre.dacqsystems.adwin.ADWinVariable;
 import fr.univamu.ism.docometre.dacqsystems.adwin.ADWinVariableProperties;
@@ -343,14 +344,34 @@ public class StimulusFunction extends GenericFunction {
 	 * not declared in the DACQ configuration.
 	 */
 	public static boolean isAnalogOutput(Process process, String output) {
+		Channel channel = getOutputChannel(process, output);
+		if(channel == null) return false;
+		if(channel instanceof ADWinVariable) return ADWinVariableProperties.FLOAT.equals(channel.getProperty(ADWinVariableProperties.TYPE));
+		return channel.getModule() instanceof ADWinAnOutModule;
+	}
+	
+	/**
+	 * True if this output is a digital output (levels 0 and 1) : a channel of a digital inputs/outputs 
+	 * module or an int variable. False for an analog output or an output not declared in the DACQ 
+	 * configuration.
+	 */
+	public static boolean isDigitalOutput(Process process, String output) {
+		Channel channel = getOutputChannel(process, output);
+		if(channel == null) return false;
+		if(channel instanceof ADWinVariable) return ADWinVariableProperties.INT.equals(channel.getProperty(ADWinVariableProperties.TYPE));
+		return channel.getModule() instanceof ADWinDigInOutModule;
+	}
+	
+	/*
+	 * Channel of the DACQ configuration of the process whose name is this output, null if none
+	 */
+	private static Channel getOutputChannel(Process process, String output) {
 		DACQConfiguration dacqConfiguration = process == null ? null : process.getDACQConfiguration();
-		if(dacqConfiguration == null || output == null) return false;
+		if(dacqConfiguration == null || output == null) return null;
 		for (Channel channel : dacqConfiguration.getChannels()) {
-			if(!output.equals(channel.getProperty(ChannelProperties.NAME))) continue;
-			if(channel instanceof ADWinVariable) return ADWinVariableProperties.FLOAT.equals(channel.getProperty(ADWinVariableProperties.TYPE));
-			return channel.getModule() instanceof ADWinAnOutModule;
+			if(output.equals(channel.getProperty(ChannelProperties.NAME))) return channel;
 		}
-		return false;
+		return null;
 	}
 	
 	/*

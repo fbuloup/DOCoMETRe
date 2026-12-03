@@ -252,9 +252,11 @@
 		but without samples, so without curve yet. The context menu of the
 		list (or the <kbd>Delete</kbd> key) removes the selected channels,
 		which can then be added again. The signal of an analog output (channel of
-		an analog outputs module or float variable) is modified with the
-		<b>Modify...</b> item of the context menu or with a double click on the
-		channel. The <b>Apply ...</b> dialog has three tabs: <b>Constant</b>
+		an analog outputs module or float variable) or of a digital output
+		(channel of a digital inputs/outputs module or int variable, levels 0 and
+		1) is modified with the <b>Modify...</b> item of the context menu or with
+		a double click on the channel. For an analog output, the <b>Apply ...</b>
+		dialog has three tabs: <b>Constant</b>
 		(From, To, Amplitude), <b>Ramp</b> (from the first point From, Amplitude
 		to the second point To, Amplitude) and <b>Sine</b> (Constant + Amplitude
 		&times; sin(2&pi; &times; Frequency &times; t + Phase), t being measured
@@ -263,7 +265,15 @@
 		beyond the end of the signal, the signal is lengthened, the samples
 		between its end and From being 0. With <b>Add to existing values</b>
 		checked, the values of the shape are added to the samples instead of
-		replacing them. Each click on <b>Apply</b> modifies the signal and
+		replacing them. For a digital output, the dialog has two tabs:
+		<b>Level</b> (From, To, Amplitude 0 or 1) and <b>Square signal</b> (From,
+		To, Frequency, Initial state, Initial state time): in each period
+		(1 / Frequency, measured from From), the signal is at the initial state
+		during the initial state time, then at the opposite state until the end
+		of the period. The initial state time must be greater than 0 and less
+		than the period, and the frequency at most half the sample frequency.
+		With <b>Add to existing values</b> checked, the result is a logical OR
+		of the samples and of the shape. Each click on <b>Apply</b> modifies the signal and
 		updates its curve (the channel is added to the displayed channels if
 		needed); the dialog stays open until it is closed (close box or
 		<kbd>Escape</kbd>). This dialog is not modal: while it is open, the
@@ -271,7 +281,8 @@
 		zoomed. <b>Modify...</b> on another channel makes the opened dialog
 		modify this channel (its name is in the title of the dialog), the typed
 		values being kept. The zoom of the chart is kept when the curves are
-		updated. Signals of digital outputs can't be modified yet.
+		updated. When the kind of output (analog or digital) changes, the dialog
+		is opened again with the tabs of this kind.
 		The chart is the one chosen in the general
 		preferences: OpenGL with "SWT + OpenGL v2", SWT otherwise. Only the outputs whose
 		<b>Stimulus</b> column is checked in the DACQ configuration (analog

@@ -50,7 +50,8 @@ import java.util.Arrays;
  * round(From * sampleFrequency / 1000) included to round(To * sampleFrequency / 1000) excluded.
  * The time t of a sample is measured from the first modified sample. If To is beyond the end of the 
  * signal, the signal is extended : the samples between its end and From are 0.
- * The value of the shape replaces the existing value of the sample or is added to it.
+ * The value of the shape replaces the existing value of the sample or is combined with it : added for an
+ * analog signal, logical OR for a digital signal (levels 0 and 1).
  */
 public final class StimulusShapes {
 	
@@ -66,6 +67,28 @@ public final class StimulusShapes {
 	public interface Shape {
 		double getValue(double time, double duration);
 	}
+	
+	/**
+	 * How the value of the shape is combined with the existing value of a sample
+	 */
+	public enum Combination {
+		REPLACE,
+		// Analog signal
+		ADD,
+		// Digital signal : 1 if one of the two values is not 0, 0 otherwise
+		OR;
+		
+		private double combine(double existingValue, double value) {
+			switch (this) {
+				case ADD: return existingValue + value;
+				case OR: return existingValue != 0 || value != 0 ? 1 : 0;
+				default: return value;
+			}
+		}
+	}
+	
+	// Tolerance of the comparisons of times in periods (rounding errors)
+	private static final double EPSILON = 1e-9;
 	
 	private StimulusShapes() {
 	}
@@ -94,6 +117,20 @@ public final class StimulusShapes {
 	}
 	
 	/**
+	 * Digital square signal : in each period (1 / frequency), initialState during initialStateTime (s), 
+	 * then the opposite state until the end of the period. Frequency in Hz, states 0 or 1.
+	 */
+	public static Shape square(double frequency, int initialState, double initialStateTime) {
+		double dutyCycle = initialStateTime * frequency;
+		int oppositeState = initialState == 0 ? 1 : 0;
+		return (time, duration) -> {
+			double periods = time * frequency;
+			double phase = periods - Math.floor(periods + EPSILON);
+			return phase < dutyCycle - EPSILON ? initialState : oppositeState;
+		};
+	}
+	
+	/**
 	 * Index of the sample at this time (ms)
 	 */
 	public static long getIndex(double time, double sampleFrequency) {
@@ -105,12 +142,12 @@ public final class StimulusShapes {
 	 * @param sampleFrequency sample frequency of the signal (Hz)
 	 * @param from beginning (ms), included
 	 * @param to end (ms), excluded
-	 * @param add true to add the values of the shape to the existing samples, false to replace them
+	 * @param combination combination of the values of the shape with the existing samples
 	 * @return the modified samples, extended with zeros if To is beyond the end of the signal
 	 * @throws IllegalArgumentException if no sample is between From and To or if the signal would have 
 	 * more than MAXIMUM_SAMPLES_NUMBER samples
 	 */
-	public static float[] apply(float[] values, double sampleFrequency, double from, double to, Shape shape, boolean add) {
+	public static float[] apply(float[] values, double sampleFrequency, double from, double to, Shape shape, Combination combination) {
 		long fromIndex = getIndex(from, sampleFrequency);
 		long toIndex = getIndex(to, sampleFrequency);
 		if(!(sampleFrequency > 0) || fromIndex < 0 || toIndex <= fromIndex) throw new IllegalArgumentException("No sample between " + from + " ms and " + to + " ms");
@@ -120,7 +157,7 @@ public final class StimulusShapes {
 		double duration = (toIndex - fromIndex) / sampleFrequency;
 		for (int i = (int) fromIndex; i < toIndex; i++) {
 			double value = shape.getValue((i - fromIndex) / sampleFrequency, duration);
-			newValues[i] = (float) (add ? newValues[i] + value : value);
+			newValues[i] = (float) combination.combine(newValues[i], value);
 		}
 		return newValues;
 	}

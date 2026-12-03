@@ -107,10 +107,11 @@ import fr.univamu.ism.nswtchart.XYSWTSerie;
  * yet, so no curve. Outputs are removed with the context menu of the list (or the Delete key) : they
  * can then be added again.
  * 
- * The signal of an analog output is modified with the Modify item of the context menu of the list or
- * with a double click on the output (see StimulusModifyDialog) : only its curve changes. This dialog is
- * modeless : the selection of the list and the zoom of the chart can be changed while it is open. Only 
- * one is opened : Modify on another output makes it modify this output.
+ * The signal of an analog or digital output is modified with the Modify item of the context menu of the
+ * list or with a double click on the output (see StimulusModifyDialog) : only its curve changes. This
+ * dialog is modeless : the selection of the list and the zoom of the chart can be changed while it is 
+ * open. Only one is opened : Modify on another output makes it modify this output (it is opened again
+ * if the kind of output, analog or digital, changes).
  * 
  * The zoom applied by the user to the chart is kept when the curves are updated (modification of a 
  * signal, change of the selection).
@@ -387,25 +388,36 @@ public class StimulusEditorDialog extends TitleAreaDialog {
 		return StimulusFunction.isAnalogOutput(process, signal.stimulus.getOutput());
 	}
 	
+	private boolean isDigital(StimulusSignal signal) {
+		return StimulusFunction.isDigitalOutput(process, signal.stimulus.getOutput());
+	}
+	
+	/* Analog or digital output : its signal can be modified */
+	private boolean isModifiable(StimulusSignal signal) {
+		return isAnalog(signal) || isDigital(signal);
+	}
+	
 	/*
-	 * Opens the dialog which modifies the signal of the selected output, if it is an analog one (digital 
-	 * signals can't be modified yet). Each Apply of this dialog updates the signal and its curve.
-	 * If this dialog is already opened, it modifies now the signal of the selected output.
+	 * Opens the dialog which modifies the signal of the selected output, if it is an analog or a digital 
+	 * one. Each Apply of this dialog updates the signal and its curve. If this dialog is already opened, 
+	 * it modifies now the signal of the selected output (opened again if the kind of output changes).
 	 */
 	private void modifySelectedOutput() {
 		StimulusSignal signal = getSingleSelectedSignal();
 		if(signal == null) return;
-		if(!isAnalog(signal)) {
-			MessageDialog.openInformation(getShell(), DocometreMessages.StimulusEditorDialogTitle, NLS.bind(DocometreMessages.StimulusOnlyAnalogModifiable, signal.name));
+		if(!isModifiable(signal)) {
+			MessageDialog.openInformation(getShell(), DocometreMessages.StimulusEditorDialogTitle, NLS.bind(DocometreMessages.StimulusOutputNotModifiable, signal.name));
 			return;
 		}
+		boolean digital = isDigital(signal);
+		if(isModifyDialogOpened() && modifyDialog.isDigital() != digital) closeModifyDialog();
 		modifiedSignal = signal;
 		if(isModifyDialogOpened()) {
 			modifyDialog.setOutput(signal.name, signal.sampleFrequency);
 			modifyDialog.getShell().setActive();
 			return;
 		}
-		modifyDialog = new StimulusModifyDialog(getShell(), signal.name, signal.sampleFrequency, signal.getDuration() * 1000, this::applyModification);
+		modifyDialog = new StimulusModifyDialog(getShell(), signal.name, digital, signal.sampleFrequency, signal.getDuration() * 1000, this::applyModification);
 		modifyDialog.open();
 	}
 	
@@ -423,10 +435,10 @@ public class StimulusEditorDialog extends TitleAreaDialog {
 	 * Apply of the modify dialog : the modified signal is displayed (added to the selection if needed)
 	 * with its new samples, the other curves and the zoom being kept
 	 */
-	private void applyModification(double from, double to, StimulusShapes.Shape shape, boolean add) {
+	private void applyModification(double from, double to, StimulusShapes.Shape shape, StimulusShapes.Combination combination) {
 		StimulusSignal signal = modifiedSignal;
 		if(signal == null || outputsListViewer.getList().isDisposed()) return;
-		signal.values = StimulusShapes.apply(signal.values, signal.sampleFrequency, from, to, shape, add);
+		signal.values = StimulusShapes.apply(signal.values, signal.sampleFrequency, from, to, shape, combination);
 		// File not read before : its samples are now those of the modifications
 		signal.error = signal.isDisplayable() ? null : DocometreMessages.StimulusEditorNotEnoughSamples;
 		outputsListViewer.update(signal, null);
@@ -467,7 +479,7 @@ public class StimulusEditorDialog extends TitleAreaDialog {
 			@Override
 			public void menuShown(MenuEvent e) {
 				StimulusSignal signal = getSingleSelectedSignal();
-				modifyMenuItem.setEnabled(signal != null && isAnalog(signal));
+				modifyMenuItem.setEnabled(signal != null && isModifiable(signal));
 				removeMenuItem.setEnabled(!outputsListViewer.getStructuredSelection().isEmpty());
 			}
 		});

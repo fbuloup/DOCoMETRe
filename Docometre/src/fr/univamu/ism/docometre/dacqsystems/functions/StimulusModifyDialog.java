@@ -41,12 +41,14 @@
  ******************************************************************************/
 package fr.univamu.ism.docometre.dacqsystems.functions;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import org.eclipse.jface.dialogs.Dialog;
 import org.eclipse.jface.dialogs.IDialogConstants;
 import org.eclipse.jface.resource.JFaceResources;
 import org.eclipse.osgi.util.NLS;
 import org.eclipse.swt.SWT;
-import org.eclipse.swt.custom.CLabel;
 import org.eclipse.swt.custom.CTabFolder;
 import org.eclipse.swt.custom.CTabItem;
 import org.eclipse.swt.events.SelectionAdapter;
@@ -56,6 +58,7 @@ import org.eclipse.swt.graphics.Rectangle;
 import org.eclipse.swt.layout.GridData;
 import org.eclipse.swt.layout.GridLayout;
 import org.eclipse.swt.widgets.Button;
+import org.eclipse.swt.widgets.Combo;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Control;
 import org.eclipse.swt.widgets.Label;
@@ -63,19 +66,24 @@ import org.eclipse.swt.widgets.Shell;
 import org.eclipse.swt.widgets.Text;
 
 import fr.univamu.ism.docometre.DocometreMessages;
+import fr.univamu.ism.docometre.dacqsystems.functions.StimulusShapes.Combination;
 import fr.univamu.ism.docometre.dacqsystems.functions.StimulusShapes.Shape;
 
 /**
  * Dialog of the stimulus editor (see StimulusEditorDialog) which applies a shape to the signal of an 
- * analog output : constant, ramp or sine between From and To (see StimulusShapes). 
+ * output between From and To (see StimulusShapes) :
+ * - analog output : constant, ramp or sine. "Add to existing values" adds the values of the shape to
+ *   the samples ;
+ * - digital output (levels 0 and 1) : level or square signal. "Add to existing values" is a logical OR
+ *   with the samples.
  * 
  * The Apply button modifies the signal through the listener and the dialog stays open : several shapes
  * can be applied one after the other. The dialog is closed with the close box of its title bar or with
  * the Escape key.
  * 
  * The dialog is modeless : the stimulus editor (its parent) stays usable while it is open (selection of 
- * the displayed outputs, zoom of the chart...). The editor gives it another output to modify with
- * setOutput() : the values typed in the dialog are kept.
+ * the displayed outputs, zoom of the chart...). The editor gives it another output of the same kind 
+ * (analog or digital) to modify with setOutput() : the values typed in the dialog are kept.
  * 
  * The tabs are a CTabFolder, styled by the theme (dark theme included), not a native TabFolder.
  */
@@ -86,43 +94,75 @@ public class StimulusModifyDialog extends Dialog {
 	 */
 	@FunctionalInterface
 	public interface ApplyListener {
-		void apply(double from, double to, Shape shape, boolean add);
+		void apply(double from, double to, Shape shape, Combination combination);
 	}
 	
 	/*
-	 * Field of a tab : its text and its name in the error messages
+	 * Field of a tab (text or read only combo) and its name in the error messages
 	 */
 	private static final class Field {
 		private Text text;
+		private Combo combo;
 		private String name;
+		
+		/* Value : decimal point or comma, null if not a finite number */
+		private Double getValue() {
+			String value = text != null ? text.getText() : combo.getText();
+			try {
+				double doubleValue = Double.parseDouble(value.trim().replace(',', '.'));
+				return Double.isFinite(doubleValue) ? doubleValue : null;
+			} catch (NumberFormatException e) {
+				return null;
+			}
+		}
+	}
+	
+	/*
+	 * Tab of a shape : its fields, the From and To ones being always present
+	 */
+	private abstract static class ShapeTab {
+		// Not private : used by the anonymous subclasses
+		CTabItem tabItem;
+		List<Field> fields = new ArrayList<>();
+		Field from;
+		Field to;
+		
+		/* Error of the values specific to the shape, null if they are valid. Values are numbers. */
+		String getError() {
+			return null;
+		}
+		
+		/* Shape of the values of the tab, which are valid */
+		abstract Shape getShape();
 	}
 	
 	private static final int APPLY_ID = IDialogConstants.CLIENT_ID + 1;
+	private static final String[] DIGITAL_LEVELS = new String[] {"0", "1"};
 	
 	private String output;
 	private double sampleFrequency;
+	private boolean digital;
 	// Duration (ms) of the signal when the dialog is opened : default value of To
 	private double duration;
 	private ApplyListener applyListener;
 	
 	private CTabFolder tabFolder;
-	private CTabItem constantTabItem;
-	private CTabItem rampTabItem;
-	private CTabItem sineTabItem;
-	private Field constantFrom, constantTo, constantAmplitude;
-	private Field rampFrom, rampFirstAmplitude, rampTo, rampSecondAmplitude;
-	private Field sineFrom, sineTo, sineAmplitude, sineFrequency, sinePhase, sineConstant;
+	private List<ShapeTab> shapeTabs = new ArrayList<>();
 	private Button addButton;
-	private CLabel errorLabel;
+	// Error of the values : icon and text on two lines (wrapped)
+	private Label errorImageLabel;
+	private Label errorLabel;
 	
 	/**
 	 * @param output name of the output of the modified signal
+	 * @param digital true for a digital output (levels 0 and 1), false for an analog one
 	 * @param sampleFrequency sample frequency of the signal (Hz)
 	 * @param duration duration of the signal (ms)
 	 */
-	public StimulusModifyDialog(Shell parentShell, String output, double sampleFrequency, double duration, ApplyListener applyListener) {
+	public StimulusModifyDialog(Shell parentShell, String output, boolean digital, double sampleFrequency, double duration, ApplyListener applyListener) {
 		super(parentShell);
 		this.output = output;
+		this.digital = digital;
 		this.sampleFrequency = sampleFrequency;
 		this.duration = duration;
 		this.applyListener = applyListener;
@@ -131,7 +171,14 @@ public class StimulusModifyDialog extends Dialog {
 	}
 	
 	/**
-	 * Output modified by the next Apply
+	 * True for a digital output, false for an analog one : the tabs are not the same
+	 */
+	public boolean isDigital() {
+		return digital;
+	}
+	
+	/**
+	 * Output modified by the next Apply, of the same kind (analog or digital) as the previous one
 	 * @param output name of the output of the modified signal
 	 * @param sampleFrequency sample frequency of the signal (Hz)
 	 */
@@ -171,38 +218,17 @@ public class StimulusModifyDialog extends Dialog {
 	protected Control createDialogArea(Composite parent) {
 		Composite container = (Composite) super.createDialogArea(parent);
 		
-		String to = format(duration > 0 ? duration : 1000);
-		
 		tabFolder = new CTabFolder(container, SWT.TOP | SWT.BORDER);
 		tabFolder.setLayoutData(new GridData(SWT.FILL, SWT.FILL, true, true));
-		
-		// Constant
-		Composite constantComposite = createTab(DocometreMessages.StimulusConstantTab);
-		constantTabItem = tabFolder.getItem(tabFolder.getItemCount() - 1);
-		constantFrom = createField(constantComposite, DocometreMessages.StimulusFromLabel, "0");
-		constantTo = createField(constantComposite, DocometreMessages.StimulusToLabel, to);
-		constantAmplitude = createField(constantComposite, DocometreMessages.StimulusAmplitudeLabel, "0");
-		
-		// Ramp
-		Composite rampComposite = createTab(DocometreMessages.StimulusRampTab);
-		rampTabItem = tabFolder.getItem(tabFolder.getItemCount() - 1);
-		createPointLabel(rampComposite, DocometreMessages.StimulusFirstPointLabel);
-		rampFrom = createField(rampComposite, DocometreMessages.StimulusFromLabel, "0");
-		rampFirstAmplitude = createField(rampComposite, DocometreMessages.StimulusAmplitudeLabel, "0");
-		createPointLabel(rampComposite, DocometreMessages.StimulusSecondPointLabel);
-		rampTo = createField(rampComposite, DocometreMessages.StimulusToLabel, to);
-		rampSecondAmplitude = createField(rampComposite, DocometreMessages.StimulusAmplitudeLabel, "1");
-		
-		// Sine
-		Composite sineComposite = createTab(DocometreMessages.StimulusSineTab);
-		sineTabItem = tabFolder.getItem(tabFolder.getItemCount() - 1);
-		sineFrom = createField(sineComposite, DocometreMessages.StimulusFromLabel, "0");
-		sineTo = createField(sineComposite, DocometreMessages.StimulusToLabel, to);
-		sineAmplitude = createField(sineComposite, DocometreMessages.StimulusAmplitudeLabel, "1");
-		sineFrequency = createField(sineComposite, DocometreMessages.StimulusFrequencyLabel, "1");
-		sinePhase = createField(sineComposite, DocometreMessages.StimulusPhaseLabel, "0");
-		sineConstant = createField(sineComposite, DocometreMessages.StimulusConstantLabel, "0");
-		
+		String to = format(duration > 0 ? duration : 1000);
+		if(digital) {
+			createLevelTab(to);
+			createSquareTab(to);
+		} else {
+			createConstantTab(to);
+			createRampTab(to);
+			createSineTab(to);
+		}
 		tabFolder.setSelection(0);
 		tabFolder.addSelectionListener(new SelectionAdapter() {
 			@Override
@@ -214,10 +240,128 @@ public class StimulusModifyDialog extends Dialog {
 		addButton = new Button(container, SWT.CHECK);
 		addButton.setText(DocometreMessages.StimulusAddToValuesButton);
 		
-		errorLabel = new CLabel(container, SWT.NONE);
-		errorLabel.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
+		Composite errorContainer = new Composite(container, SWT.NONE);
+		errorContainer.setLayoutData(new GridData(SWT.FILL, SWT.TOP, true, false));
+		GridLayout errorLayout = new GridLayout(2, false);
+		errorLayout.marginWidth = 0;
+		errorLayout.marginHeight = 0;
+		errorContainer.setLayout(errorLayout);
+		errorImageLabel = new Label(errorContainer, SWT.NONE);
+		errorImageLabel.setLayoutData(new GridData(SWT.LEFT, SWT.TOP, false, false));
+		errorLabel = new Label(errorContainer, SWT.WRAP);
+		GridData errorLayoutData = new GridData(SWT.FILL, SWT.TOP, true, false);
+		// Width of the dialog, two lines : the size of the dialog does not change with the message
+		errorLayoutData.widthHint = 1;
+		errorLayoutData.heightHint = 2 * errorLabel.computeSize(SWT.DEFAULT, SWT.DEFAULT).y;
+		errorLabel.setLayoutData(errorLayoutData);
 		
 		return container;
+	}
+	
+	/*
+	 * Analog : v = Amplitude
+	 */
+	private void createConstantTab(String to) {
+		ShapeTab shapeTab = new ShapeTab() {
+			@Override
+			Shape getShape() {
+				return StimulusShapes.constant(fields.get(2).getValue());
+			}
+		};
+		Composite composite = createTab(shapeTab, DocometreMessages.StimulusConstantTab);
+		shapeTab.from = createTextField(shapeTab, composite, DocometreMessages.StimulusFromLabel, "0");
+		shapeTab.to = createTextField(shapeTab, composite, DocometreMessages.StimulusToLabel, to);
+		createTextField(shapeTab, composite, DocometreMessages.StimulusAmplitudeLabel, "0");
+	}
+	
+	/*
+	 * Analog : linear from the first point (From, Amplitude) to the second one (To, Amplitude)
+	 */
+	private void createRampTab(String to) {
+		ShapeTab shapeTab = new ShapeTab() {
+			@Override
+			Shape getShape() {
+				return StimulusShapes.ramp(fields.get(1).getValue(), fields.get(3).getValue());
+			}
+		};
+		Composite composite = createTab(shapeTab, DocometreMessages.StimulusRampTab);
+		createPointLabel(composite, DocometreMessages.StimulusFirstPointLabel);
+		shapeTab.from = createTextField(shapeTab, composite, DocometreMessages.StimulusFromLabel, "0");
+		createTextField(shapeTab, composite, DocometreMessages.StimulusAmplitudeLabel, "0");
+		createPointLabel(composite, DocometreMessages.StimulusSecondPointLabel);
+		shapeTab.to = createTextField(shapeTab, composite, DocometreMessages.StimulusToLabel, to);
+		createTextField(shapeTab, composite, DocometreMessages.StimulusAmplitudeLabel, "1");
+	}
+	
+	/*
+	 * Analog : v = Constant + Amplitude * sin(2 * PI * Frequency * t + Phase)
+	 */
+	private void createSineTab(String to) {
+		ShapeTab shapeTab = new ShapeTab() {
+			@Override
+			String getError() {
+				Field frequency = fields.get(3);
+				if(frequency.getValue() <= 0) return NLS.bind(DocometreMessages.StimulusValueNotGreater, frequency.name, "0");
+				return null;
+			}
+			@Override
+			Shape getShape() {
+				return StimulusShapes.sine(fields.get(2).getValue(), fields.get(3).getValue(), fields.get(4).getValue(), fields.get(5).getValue());
+			}
+		};
+		Composite composite = createTab(shapeTab, DocometreMessages.StimulusSineTab);
+		shapeTab.from = createTextField(shapeTab, composite, DocometreMessages.StimulusFromLabel, "0");
+		shapeTab.to = createTextField(shapeTab, composite, DocometreMessages.StimulusToLabel, to);
+		createTextField(shapeTab, composite, DocometreMessages.StimulusAmplitudeLabel, "1");
+		createTextField(shapeTab, composite, DocometreMessages.StimulusFrequencyLabel, "1");
+		createTextField(shapeTab, composite, DocometreMessages.StimulusPhaseLabel, "0");
+		createTextField(shapeTab, composite, DocometreMessages.StimulusConstantLabel, "0");
+	}
+	
+	/*
+	 * Digital : level 0 or 1
+	 */
+	private void createLevelTab(String to) {
+		ShapeTab shapeTab = new ShapeTab() {
+			@Override
+			Shape getShape() {
+				return StimulusShapes.constant(fields.get(2).getValue());
+			}
+		};
+		Composite composite = createTab(shapeTab, DocometreMessages.StimulusLevelTab);
+		shapeTab.from = createTextField(shapeTab, composite, DocometreMessages.StimulusFromLabel, "0");
+		shapeTab.to = createTextField(shapeTab, composite, DocometreMessages.StimulusToLabel, to);
+		createComboField(shapeTab, composite, DocometreMessages.StimulusAmplitudeLabel, "0");
+	}
+	
+	/*
+	 * Digital : square signal, Initial state during Initial state time in each period, the opposite
+	 * state during the rest of the period. The frequency is limited to the half of the sample frequency
+	 * (at least two samples per period).
+	 */
+	private void createSquareTab(String to) {
+		ShapeTab shapeTab = new ShapeTab() {
+			@Override
+			String getError() {
+				Field frequency = fields.get(2);
+				Field initialStateTime = fields.get(4);
+				if(frequency.getValue() <= 0) return NLS.bind(DocometreMessages.StimulusValueNotGreater, frequency.name, "0");
+				if(frequency.getValue() > sampleFrequency / 2) return NLS.bind(DocometreMessages.StimulusValueTooHigh, frequency.name, format(sampleFrequency / 2));
+				double period = 1000 / frequency.getValue();
+				if(initialStateTime.getValue() <= 0 || initialStateTime.getValue() >= period) return NLS.bind(DocometreMessages.StimulusValueNotInPeriod, initialStateTime.name, format(period));
+				return null;
+			}
+			@Override
+			Shape getShape() {
+				return StimulusShapes.square(fields.get(2).getValue(), fields.get(3).getValue().intValue(), fields.get(4).getValue() / 1000);
+			}
+		};
+		Composite composite = createTab(shapeTab, DocometreMessages.StimulusSquareTab);
+		shapeTab.from = createTextField(shapeTab, composite, DocometreMessages.StimulusFromLabel, "0");
+		shapeTab.to = createTextField(shapeTab, composite, DocometreMessages.StimulusToLabel, to);
+		createTextField(shapeTab, composite, DocometreMessages.StimulusFrequencyLabel, "1");
+		createComboField(shapeTab, composite, DocometreMessages.StimulusInitialStateLabel, "0");
+		createTextField(shapeTab, composite, DocometreMessages.StimulusInitialStateTimeLabel, "500");
 	}
 	
 	@Override
@@ -232,12 +376,13 @@ public class StimulusModifyDialog extends Dialog {
 		return new Point(Math.max(size.x, 400), size.y);
 	}
 	
-	private Composite createTab(String title) {
-		CTabItem tabItem = new CTabItem(tabFolder, SWT.NONE);
-		tabItem.setText(title);
+	private Composite createTab(ShapeTab shapeTab, String title) {
+		shapeTab.tabItem = new CTabItem(tabFolder, SWT.NONE);
+		shapeTab.tabItem.setText(title);
 		Composite composite = new Composite(tabFolder, SWT.NONE);
 		composite.setLayout(new GridLayout(2, false));
-		tabItem.setControl(composite);
+		shapeTab.tabItem.setControl(composite);
+		shapeTabs.add(shapeTab);
 		return composite;
 	}
 	
@@ -257,18 +402,41 @@ public class StimulusModifyDialog extends Dialog {
 		});
 	}
 	
-	private Field createField(Composite parent, String title, String value) {
+	private Field createField(ShapeTab shapeTab, Composite parent, String title) {
 		Label label = new Label(parent, SWT.NONE);
 		label.setText(title);
 		label.setLayoutData(new GridData(SWT.LEFT, SWT.CENTER, false, false));
 		Field field = new Field();
 		field.name = title.replaceAll("\\s*:\\s*$", "");
-		field.text = new Text(parent, SWT.BORDER);
-		field.text.setText(value);
+		shapeTab.fields.add(field);
+		return field;
+	}
+	
+	private static GridData createFieldLayoutData() {
 		GridData gridData = new GridData(SWT.FILL, SWT.CENTER, true, false);
 		gridData.widthHint = 120;
-		field.text.setLayoutData(gridData);
+		return gridData;
+	}
+	
+	private Field createTextField(ShapeTab shapeTab, Composite parent, String title, String value) {
+		Field field = createField(shapeTab, parent, title);
+		field.text = new Text(parent, SWT.BORDER);
+		field.text.setText(value);
+		field.text.setLayoutData(createFieldLayoutData());
 		field.text.addModifyListener(event -> validate());
+		return field;
+	}
+	
+	/*
+	 * Digital level : 0 or 1
+	 */
+	private Field createComboField(ShapeTab shapeTab, Composite parent, String title, String value) {
+		Field field = createField(shapeTab, parent, title);
+		field.combo = new Combo(parent, SWT.READ_ONLY | SWT.BORDER);
+		field.combo.setItems(DIGITAL_LEVELS);
+		field.combo.setText(value);
+		field.combo.setLayoutData(createFieldLayoutData());
+		field.combo.addModifyListener(event -> validate());
 		return field;
 	}
 	
@@ -277,48 +445,27 @@ public class StimulusModifyDialog extends Dialog {
 		return String.valueOf(value);
 	}
 	
-	/*
-	 * Value of a field : decimal point or comma, null if not a finite number
-	 */
-	private static Double getValue(Field field) {
-		try {
-			double value = Double.parseDouble(field.text.getText().trim().replace(',', '.'));
-			return Double.isFinite(value) ? value : null;
-		} catch (NumberFormatException e) {
-			return null;
+	private ShapeTab getSelectedShapeTab() {
+		for (ShapeTab shapeTab : shapeTabs) {
+			if(shapeTab.tabItem == tabFolder.getSelection()) return shapeTab;
 		}
-	}
-	
-	private Field[] getSelectedFields() {
-		CTabItem tabItem = tabFolder.getSelection() != null ? tabFolder.getSelection() : constantTabItem;
-		if(tabItem == rampTabItem) return new Field[] {rampFrom, rampFirstAmplitude, rampTo, rampSecondAmplitude};
-		if(tabItem == sineTabItem) return new Field[] {sineFrom, sineTo, sineAmplitude, sineFrequency, sinePhase, sineConstant};
-		return new Field[] {constantFrom, constantTo, constantAmplitude};
-	}
-	
-	private Field getFromField(Field[] fields) {
-		return fields[0];
-	}
-	
-	private Field getToField(Field[] fields) {
-		return fields[0] == rampFrom ? rampTo : fields[1];
+		return shapeTabs.get(0);
 	}
 	
 	/*
 	 * Error message of the values of the selected tab, null if they are valid
 	 */
 	private String getError() {
-		Field[] fields = getSelectedFields();
-		for (Field field : fields) {
-			if(getValue(field) == null) return NLS.bind(DocometreMessages.StimulusValueNotNumber, field.name);
+		ShapeTab shapeTab = getSelectedShapeTab();
+		for (Field field : shapeTab.fields) {
+			if(field.getValue() == null) return NLS.bind(DocometreMessages.StimulusValueNotNumber, field.name);
 		}
-		Field fromField = getFromField(fields);
-		Field toField = getToField(fields);
-		double from = getValue(fromField);
-		double to = getValue(toField);
-		if(from < 0) return NLS.bind(DocometreMessages.StimulusValueNegative, fromField.name);
-		if(to <= from) return NLS.bind(DocometreMessages.StimulusValueNotGreater, toField.name, fromField.name);
-		if(fields[0] == sineFrom && getValue(sineFrequency) <= 0) return NLS.bind(DocometreMessages.StimulusValueNotGreater, sineFrequency.name, "0");
+		double from = shapeTab.from.getValue();
+		double to = shapeTab.to.getValue();
+		if(from < 0) return NLS.bind(DocometreMessages.StimulusValueNegative, shapeTab.from.name);
+		if(to <= from) return NLS.bind(DocometreMessages.StimulusValueNotGreater, shapeTab.to.name, shapeTab.from.name);
+		String error = shapeTab.getError();
+		if(error != null) return error;
 		long fromIndex = StimulusShapes.getIndex(from, sampleFrequency);
 		long toIndex = StimulusShapes.getIndex(to, sampleFrequency);
 		if(toIndex <= fromIndex) return NLS.bind(DocometreMessages.StimulusNoSampleInInterval, new Object[] {format(from), format(to), format(sampleFrequency)});
@@ -330,25 +477,19 @@ public class StimulusModifyDialog extends Dialog {
 		if(errorLabel == null || errorLabel.isDisposed()) return;
 		String error = getError();
 		errorLabel.setText(error == null ? "" : error);
-		errorLabel.setImage(error == null ? null : JFaceResources.getImage(Dialog.DLG_IMG_MESSAGE_ERROR));
-		errorLabel.getParent().layout(new Control[] {errorLabel});
+		errorImageLabel.setImage(error == null ? null : JFaceResources.getImage(Dialog.DLG_IMG_MESSAGE_ERROR));
+		errorLabel.getParent().layout(true);
 		Button applyButton = getButton(APPLY_ID);
 		if(applyButton != null) applyButton.setEnabled(error == null);
-	}
-	
-	private Shape getShape() {
-		Field[] fields = getSelectedFields();
-		if(fields[0] == rampFrom) return StimulusShapes.ramp(getValue(rampFirstAmplitude), getValue(rampSecondAmplitude));
-		if(fields[0] == sineFrom) return StimulusShapes.sine(getValue(sineAmplitude), getValue(sineFrequency), getValue(sinePhase), getValue(sineConstant));
-		return StimulusShapes.constant(getValue(constantAmplitude));
 	}
 	
 	@Override
 	protected void buttonPressed(int buttonId) {
 		if(buttonId == APPLY_ID) {
 			if(getError() != null) return;
-			Field[] fields = getSelectedFields();
-			applyListener.apply(getValue(getFromField(fields)), getValue(getToField(fields)), getShape(), addButton.getSelection());
+			ShapeTab shapeTab = getSelectedShapeTab();
+			Combination combination = !addButton.getSelection() ? Combination.REPLACE : digital ? Combination.OR : Combination.ADD;
+			applyListener.apply(shapeTab.from.getValue(), shapeTab.to.getValue(), shapeTab.getShape(), combination);
 		} else super.buttonPressed(buttonId);
 	}
 
