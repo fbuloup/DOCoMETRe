@@ -383,7 +383,7 @@ public class StimulusEditorDialog extends TitleAreaDialog {
 		signal.added = true;
 		signals.add(signal);
 		outputsListViewer.refresh();
-		List<Object> selectedSignals = new ArrayList<>(outputsListViewer.getStructuredSelection().toList());
+		List<StimulusSignal> selectedSignals = getSelectedSignals();
 		selectedSignals.add(signal);
 		outputsListViewer.setSelection(new StructuredSelection(selectedSignals), true);
 		updateOutputsCombo();
@@ -394,16 +394,26 @@ public class StimulusEditorDialog extends TitleAreaDialog {
 	 * Removes the selected outputs from the list : they can be added again with the combo
 	 */
 	private void removeSelectedOutputs() {
-		IStructuredSelection selection = outputsListViewer.getStructuredSelection();
-		if(selection.isEmpty()) return;
-		if(selection.toList().contains(modifiedSignal)) closeModifyDialog();
-		signals.removeAll(selection.toList());
+		List<StimulusSignal> selectedSignals = getSelectedSignals();
+		if(selectedSignals.isEmpty()) return;
+		if(selectedSignals.contains(modifiedSignal)) closeModifyDialog();
+		signals.removeAll(selectedSignals);
 		updateSaveButton();
 		outputsListViewer.refresh();
 		outputsListViewer.setSelection(StructuredSelection.EMPTY);
 		updateOutputsCombo();
 		updateChart();
 		updateMessage();
+	}
+	
+	/*
+	 * Signals of the selected outputs
+	 */
+	private List<StimulusSignal> getSelectedSignals() {
+		// toArray() rather than toList() : raw List in older JFace versions (type safety warnings)
+		List<StimulusSignal> selectedSignals = new ArrayList<>();
+		for (Object element : outputsListViewer.getStructuredSelection().toArray()) selectedSignals.add((StimulusSignal) element);
+		return selectedSignals;
 	}
 	
 	/*
@@ -474,7 +484,7 @@ public class StimulusEditorDialog extends TitleAreaDialog {
 		signal.modified = true;
 		updateSaveButton();
 		outputsListViewer.update(signal, null);
-		List<Object> selectedSignals = new ArrayList<>(outputsListViewer.getStructuredSelection().toList());
+		List<StimulusSignal> selectedSignals = getSelectedSignals();
 		if(!selectedSignals.contains(signal)) {
 			selectedSignals.add(signal);
 			// The selection listener updates the chart
@@ -547,14 +557,14 @@ public class StimulusEditorDialog extends TitleAreaDialog {
 	 * Displays the curves of the selected outputs
 	 */
 	private void updateChart() {
-		List<StimulusSignal> selectedSignals = new ArrayList<>();
-		IStructuredSelection selection = outputsListViewer.getStructuredSelection();
+		List<StimulusSignal> selectedSignals = getSelectedSignals();
+		List<StimulusSignal> displayedSignals = new ArrayList<>();
 		// In the order of the list
 		for (StimulusSignal signal : signals) {
-			if(selection.toList().contains(signal) && signal.isDisplayable()) selectedSignals.add(signal);
+			if(selectedSignals.contains(signal) && signal.isDisplayable()) displayedSignals.add(signal);
 		}
-		if(glChart != null && !glChart.isDisposed()) updateGLChart(selectedSignals);
-		if(swtChart != null && !swtChart.isDisposed()) updateSWTChart(selectedSignals);
+		if(glChart != null && !glChart.isDisposed()) updateGLChart(displayedSignals);
+		if(swtChart != null && !swtChart.isDisposed()) updateSWTChart(displayedSignals);
 	}
 	
 	private void updateGLChart(List<StimulusSignal> selectedSignals) {
