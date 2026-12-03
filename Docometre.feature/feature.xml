@@ -6,7 +6,46 @@
       provider-name="ISM">
 
    <description>
-      -- 2026-12-02 (3)
+      -- 2026-12-03
+ADDED :
+* ADwin Stimulus block : several channels in one
+block (table of outputs and stimulus files, Add
+and Remove buttons). Deactivated stimulus blocks
+are ignored at runtime. A warning is shown when
+an output is also used by another stimulus block
+* Stimulus editor (Edit... button of the block) :
+chart (SWT or OpenGL v2 as in the preferences)
+and list of the channels, the selected ones being
+displayed. Channels declared as stimulus can be
+added (combo and Add button) or removed (context
+menu or Delete key)
+* Stimulus editor : Modify (context menu or double
+click on a channel) opens the modeless Apply
+dialog. Analog outputs : Constant, Ramp and Sine
+tabs. Digital outputs (0/1) : Level and Square
+signal tabs. Values applied from From (included)
+to To (excluded), the signal being lengthened
+with 0 if needed. &quot;Add to existing values&quot;
+adds the values (analog) or applies a logical OR
+(digital). The zoom of the chart is kept
+* Stimulus editor : Save... button saves the
+modified signals at the root of the experiment,
+in a folder (&quot;Stimulus&quot; by default) as files
+&lt;channel name&gt;.samples, overwriting existing
+files. The stimulus block then uses these files.
+Closing with unsaved signals asks a confirmation
+* Stimulus files inside the workspace are stored
+with portable paths (${DOCOMETRE_EXPERIMENT} or
+${DOCOMETRE_WORKSPACE}) and are always included
+in the export of an experiment, even without data
+FIXED :
+* ADwin DACQ configuration : a digital input could
+be selected as stimulus
+* Stimulus block : the REM Stimulus Function
+header of the generated code was overwritten
+* Undo of a block modification did not remove the
+properties added by this modification
+-- 2026-12-02 (3)
 ADDED :
 * Process editors (acquisition and data processing) : the tooltip
 of a function block now shows, below its description and a
