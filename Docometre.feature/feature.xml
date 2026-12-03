@@ -6,7 +6,13 @@
       provider-name="ISM">
 
    <description>
-      -- 2026-12-03
+      -- 2026-12-03 (2)
+ADDED : Nothing
+FIXED :
+* Tooltip of function blocks : code is now indented 
+as in the source code page (e.g. lines inside IF 
+blocks in ADBasic)
+-- 2026-12-03
 ADDED :
 * ADwin Stimulus block : several channels in one
 block (table of outputs and stimulus files, Add
