@@ -241,7 +241,12 @@
 		which it is generated and its samples file. <b>Add...</b> asks for the
 		samples file, then proposes the first output not yet used by the block;
 		the output and the file of a row are changed by clicking on them, and
-		<b>Remove</b> deletes the selected rows. Only the outputs whose
+		<b>Remove</b> deletes the selected rows. <b>Edit...</b> opens the
+		stimulus editor: the channels of the stimuli are listed on the left
+		and the curves of the selected channels are displayed in the chart
+		(all of them when the editor is opened), with the actual sample
+		frequency of each channel. The chart is the one chosen in the general
+		preferences: OpenGL with "SWT + OpenGL v2", SWT otherwise. Only the outputs whose
 		<b>Stimulus</b> column is checked in the DACQ configuration (analog
 		outputs, digital outputs and variables) are proposed. The dialog cannot
 		be validated while the block has no stimulus, while an output is used

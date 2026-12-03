@@ -153,6 +153,7 @@ public class StimulusFunction extends GenericFunction {
 	private transient Process guiProcess;
 	private transient String[] guiProposal;
 	private transient List<Stimulus> editedStimuli;
+	private transient Button editButton;
 	
 	@Override
 	public String getFunctionFileName() {
@@ -304,6 +305,33 @@ public class StimulusFunction extends GenericFunction {
 			if(file != null) return file;
 		}
 		return null;
+	}
+	
+	/**
+	 * Actual sample frequency (Hz) of the stimulus generated on this output : the global frequency of the
+	 * DACQ configuration divided by an integer ratio, as in the generated ADbasic code (see getCode()).
+	 * The global frequency if the output is not found, 1 if the global frequency is not valid.
+	 */
+	public static double getStimulusFrequency(Process process, String output) {
+		DACQConfiguration dacqConfiguration = process == null ? null : process.getDACQConfiguration();
+		if(dacqConfiguration == null) return 1;
+		double globalFrequency = 0;
+		try {
+			globalFrequency = Double.parseDouble(dacqConfiguration.getProperty(ADWinDACQConfigurationProperties.GLOBAL_FREQUENCY));
+		} catch (RuntimeException e) {
+			globalFrequency = 0;
+		}
+		if(!(globalFrequency > 0)) return 1;
+		for (Channel channel : dacqConfiguration.getChannels()) {
+			if(!channel.getProperty(ChannelProperties.NAME).equals(output)) continue;
+			try {
+				double frequency = Double.parseDouble(channel.getProperty(ChannelProperties.SAMPLE_FREQUENCY));
+				if(frequency > 0) return globalFrequency / Math.max(1, (int) (globalFrequency / frequency));
+			} catch (RuntimeException e) {
+				// Invalid sample frequency : global frequency
+			}
+		}
+		return globalFrequency;
 	}
 	
 	/*
@@ -504,6 +532,19 @@ public class StimulusFunction extends GenericFunction {
 		});
 		stimuliTableViewer.addSelectionChangedListener(event -> removeButton.setEnabled(!event.getSelection().isEmpty()));
 		
+		editButton = new Button(buttonsContainer, SWT.PUSH);
+		editButton.setLayoutData(new GridData(SWT.FILL, SWT.TOP, true, false));
+		editButton.setText(DocometreMessages.EditStimuliButton);
+		editButton.setToolTipText(DocometreMessages.EditStimuliButtonTooltip);
+		editButton.setEnabled(!editedStimuli.isEmpty());
+		editButton.addSelectionListener(new SelectionAdapter() {
+			@Override
+			public void widgetSelected(SelectionEvent e) {
+				StimulusEditorDialog stimulusEditorDialog = new StimulusEditorDialog(editButton.getShell(), process, new ArrayList<>(editedStimuli));
+				stimulusEditorDialog.open();
+			}
+		});
+		
 		addCommentField(paramContainer, 2, context);
 		
 		validate();
@@ -513,6 +554,7 @@ public class StimulusFunction extends GenericFunction {
 	
 	private void stimuliChanged() {
 		updateTransientProperties();
+		if(editButton != null && !editButton.isDisposed()) editButton.setEnabled(!editedStimuli.isEmpty());
 		validate();
 	}
 	
