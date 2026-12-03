@@ -63,6 +63,7 @@ import org.eclipse.ui.IEditorPart;
 
 import fr.univamu.ism.docometre.Activator;
 import fr.univamu.ism.docometre.IImageKeys;
+import fr.univamu.ism.docometre.analyse.MathEngineFactory;
 import fr.univamu.ism.docometre.editors.AbstractScriptSegmentEditor;
 import fr.univamu.ism.docometre.editors.ResourceEditorInput;
 import fr.univamu.ism.docometre.scripteditor.editparts.BlockEditPart;
@@ -71,6 +72,7 @@ import fr.univamu.ism.process.Comment;
 import fr.univamu.ism.process.DoBlock;
 import fr.univamu.ism.process.Function;
 import fr.univamu.ism.process.IfBlock;
+import fr.univamu.ism.process.Script;
 import fr.univamu.ism.process.ScriptSegmentType;
 
 public class BlockFigure extends RoundedRectangle {
@@ -174,13 +176,23 @@ public class BlockFigure extends RoundedRectangle {
 				if(tooltip != null && !tooltip.equals("")) {
 					// Description followed by the first lines of the code of this function in its segment
 					Object step = editorPart instanceof AbstractScriptSegmentEditor ? ((AbstractScriptSegmentEditor)editorPart).getScriptSegmentType() : ScriptSegmentType.LOOP;
-					label.setToolTip(new FunctionToolTipFigure(tooltip, object, () -> function.getCode(object, step)));
+					label.setToolTip(new FunctionToolTipFigure(tooltip, object, () -> getIndentedCode(function, object, step)));
 				}
 			}
 		} else {
 			TooltipFigure tooltipFigure = new TooltipFigure(message);
 			label.setToolTip(tooltipFigure);
 		}
+	}
+	
+	/*
+	 * Code of a function indented as in the source code page : functions code is not indented, the
+	 * whole segment code is indented afterwards. Python code is never indented (it is already).
+	 */
+	private static String getIndentedCode(Function function, Object context, Object step) {
+		String code = function.getCode(context, step);
+		if(context instanceof Script && MathEngineFactory.isPython()) return code;
+		return Script.indent(context, code, "");
 	}
 	
 	protected BlockEditPart getBlockEditPart() {
