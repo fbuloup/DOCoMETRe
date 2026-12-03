@@ -52,6 +52,7 @@ import org.eclipse.swt.custom.CTabItem;
 import org.eclipse.swt.events.SelectionAdapter;
 import org.eclipse.swt.events.SelectionEvent;
 import org.eclipse.swt.graphics.Point;
+import org.eclipse.swt.graphics.Rectangle;
 import org.eclipse.swt.layout.GridData;
 import org.eclipse.swt.layout.GridLayout;
 import org.eclipse.swt.widgets.Button;
@@ -71,6 +72,10 @@ import fr.univamu.ism.docometre.dacqsystems.functions.StimulusShapes.Shape;
  * The Apply button modifies the signal through the listener and the dialog stays open : several shapes
  * can be applied one after the other. The dialog is closed with the close box of its title bar or with
  * the Escape key.
+ * 
+ * The dialog is modeless : the stimulus editor (its parent) stays usable while it is open (selection of 
+ * the displayed outputs, zoom of the chart...). The editor gives it another output to modify with
+ * setOutput() : the values typed in the dialog are kept.
  * 
  * The tabs are a CTabFolder, styled by the theme (dark theme included), not a native TabFolder.
  */
@@ -121,6 +126,39 @@ public class StimulusModifyDialog extends Dialog {
 		this.sampleFrequency = sampleFrequency;
 		this.duration = duration;
 		this.applyListener = applyListener;
+		setShellStyle((getShellStyle() & ~(SWT.APPLICATION_MODAL | SWT.PRIMARY_MODAL | SWT.SYSTEM_MODAL)) | SWT.MODELESS);
+		setBlockOnOpen(false);
+	}
+	
+	/**
+	 * Output modified by the next Apply
+	 * @param output name of the output of the modified signal
+	 * @param sampleFrequency sample frequency of the signal (Hz)
+	 */
+	public void setOutput(String output, double sampleFrequency) {
+		this.output = output;
+		this.sampleFrequency = sampleFrequency;
+		if(getShell() == null || getShell().isDisposed()) return;
+		getShell().setText(NLS.bind(DocometreMessages.StimulusModifyDialogTitle, output));
+		validate();
+	}
+	
+	/*
+	 * On the right of the stimulus editor if there is enough room on its monitor, otherwise in the 
+	 * bottom right corner of the editor : the chart stays visible as far as possible
+	 */
+	@Override
+	protected Point getInitialLocation(Point initialSize) {
+		Shell parentShell = getParentShell();
+		if(parentShell == null || parentShell.isDisposed()) return super.getInitialLocation(initialSize);
+		Rectangle parentBounds = parentShell.getBounds();
+		Rectangle monitorArea = parentShell.getMonitor().getClientArea();
+		int x = parentBounds.x + parentBounds.width;
+		int y = parentBounds.y + parentBounds.height - initialSize.y;
+		if(x + initialSize.x > monitorArea.x + monitorArea.width) x = parentBounds.x + parentBounds.width - initialSize.x;
+		x = Math.max(monitorArea.x, Math.min(x, monitorArea.x + monitorArea.width - initialSize.x));
+		y = Math.max(monitorArea.y, Math.min(y, monitorArea.y + monitorArea.height - initialSize.y));
+		return new Point(x, y);
 	}
 	
 	@Override

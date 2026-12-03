@@ -108,7 +108,12 @@ import fr.univamu.ism.nswtchart.XYSWTSerie;
  * can then be added again.
  * 
  * The signal of an analog output is modified with the Modify item of the context menu of the list or
- * with a double click on the output (see StimulusModifyDialog) : only its curve changes.
+ * with a double click on the output (see StimulusModifyDialog) : only its curve changes. This dialog is
+ * modeless : the selection of the list and the zoom of the chart can be changed while it is open. Only 
+ * one is opened : Modify on another output makes it modify this output.
+ * 
+ * The zoom applied by the user to the chart is kept when the curves are updated (modification of a 
+ * signal, change of the selection).
  * 
  * The chart depends on the charts library chosen in the preferences, as for the samples files
  * editors : chartxyz chart (OpenGL) with "SWT + OpenGL v2", SWT chart otherwise (there is no 
@@ -152,6 +157,14 @@ public class StimulusEditorDialog extends TitleAreaDialog {
 	// One of these two charts, depending on the preferences
 	private XYSWTChart swtChart;
 	private GLChart1D glChart;
+	// View of the OpenGL chart changed by the user (zoom, wheel, pan), null for the initial view. 
+	// Abscissas in s since the first sample. Set by the rendering thread.
+	private volatile double[] glUserView;
+	// Window of the SWT chart computed from the curves : another window is a zoom of the user
+	private Window automaticSWTWindow;
+	// Dialog modifying the signal of an output, null if not opened
+	private StimulusModifyDialog modifyDialog;
+	private StimulusSignal modifiedSignal;
 
 	/**
 	 * @param stimuli stimuli of the block, with absolute files paths
@@ -353,6 +366,7 @@ public class StimulusEditorDialog extends TitleAreaDialog {
 	private void removeSelectedOutputs() {
 		IStructuredSelection selection = outputsListViewer.getStructuredSelection();
 		if(selection.isEmpty()) return;
+		if(selection.toList().contains(modifiedSignal)) closeModifyDialog();
 		signals.removeAll(selection.toList());
 		outputsListViewer.refresh();
 		outputsListViewer.setSelection(StructuredSelection.EMPTY);
@@ -376,6 +390,7 @@ public class StimulusEditorDialog extends TitleAreaDialog {
 	/*
 	 * Opens the dialog which modifies the signal of the selected output, if it is an analog one (digital 
 	 * signals can't be modified yet). Each Apply of this dialog updates the signal and its curve.
+	 * If this dialog is already opened, it modifies now the signal of the selected output.
 	 */
 	private void modifySelectedOutput() {
 		StimulusSignal signal = getSingleSelectedSignal();
@@ -384,15 +399,44 @@ public class StimulusEditorDialog extends TitleAreaDialog {
 			MessageDialog.openInformation(getShell(), DocometreMessages.StimulusEditorDialogTitle, NLS.bind(DocometreMessages.StimulusOnlyAnalogModifiable, signal.name));
 			return;
 		}
-		StimulusModifyDialog modifyDialog = new StimulusModifyDialog(getShell(), signal.name, signal.sampleFrequency, signal.getDuration() * 1000, (from, to, shape, add) -> {
-			signal.values = StimulusShapes.apply(signal.values, signal.sampleFrequency, from, to, shape, add);
-			// File not read before : its samples are now those of the modifications
-			signal.error = signal.isDisplayable() ? null : DocometreMessages.StimulusEditorNotEnoughSamples;
-			outputsListViewer.update(signal, null);
-			updateChart();
-			updateMessage();
-		});
+		modifiedSignal = signal;
+		if(isModifyDialogOpened()) {
+			modifyDialog.setOutput(signal.name, signal.sampleFrequency);
+			modifyDialog.getShell().setActive();
+			return;
+		}
+		modifyDialog = new StimulusModifyDialog(getShell(), signal.name, signal.sampleFrequency, signal.getDuration() * 1000, this::applyModification);
 		modifyDialog.open();
+	}
+	
+	private boolean isModifyDialogOpened() {
+		return modifyDialog != null && modifyDialog.getShell() != null && !modifyDialog.getShell().isDisposed();
+	}
+	
+	private void closeModifyDialog() {
+		if(isModifyDialogOpened()) modifyDialog.close();
+		modifyDialog = null;
+		modifiedSignal = null;
+	}
+	
+	/*
+	 * Apply of the modify dialog : the modified signal is displayed (added to the selection if needed)
+	 * with its new samples, the other curves and the zoom being kept
+	 */
+	private void applyModification(double from, double to, StimulusShapes.Shape shape, boolean add) {
+		StimulusSignal signal = modifiedSignal;
+		if(signal == null || outputsListViewer.getList().isDisposed()) return;
+		signal.values = StimulusShapes.apply(signal.values, signal.sampleFrequency, from, to, shape, add);
+		// File not read before : its samples are now those of the modifications
+		signal.error = signal.isDisplayable() ? null : DocometreMessages.StimulusEditorNotEnoughSamples;
+		outputsListViewer.update(signal, null);
+		List<Object> selectedSignals = new ArrayList<>(outputsListViewer.getStructuredSelection().toList());
+		if(!selectedSignals.contains(signal)) {
+			selectedSignals.add(signal);
+			// The selection listener updates the chart
+			outputsListViewer.setSelection(new StructuredSelection(selectedSignals), true);
+		} else updateChart();
+		updateMessage();
 	}
 	
 	/*
@@ -444,6 +488,7 @@ public class StimulusEditorDialog extends TitleAreaDialog {
 			glChart.setMarkersInteractive(false);
 			glChart.setMarkersMenuItemsVisible(false);
 			glChart.setRealTime(false); // signals loaded from files: scroll mode, no sweep mode nor pause
+			glChart.addViewListener((view, automatic) -> glUserView = automatic ? null : view);
 		} else {
 			FontData fontData = parent.getFont().getFontData()[0];
 			swtChart = new XYSWTChart(parent, SWT.DOUBLE_BUFFERED, fontData.getName(), fontData.getStyle(), fontData.getHeight());
@@ -469,6 +514,7 @@ public class StimulusEditorDialog extends TitleAreaDialog {
 	}
 	
 	private void updateGLChart(List<StimulusSignal> selectedSignals) {
+		double[] userView = glUserView;
 		glChart.removeAllCurves();
 		// The window is the longest duration : all the signals are displayed from t = 0. The curves are
 		// created again : reducing the window of a curve would remove its first samples.
@@ -480,10 +526,25 @@ public class StimulusEditorDialog extends TitleAreaDialog {
 			curve.setColor(signal.rgb.red, signal.rgb.green, signal.rgb.blue);
 			glChart.addCurve(curve);
 		}
-		glChart.resetZoom();
+		if(userView == null || selectedSignals.isEmpty()) {
+			glChart.resetZoom();
+			return;
+		}
+		// Zoom of the user kept : in scroll mode, the abscissas of the zoom window are relative to the last
+		// sample of the curves (see GLDataEditor)
+		double lastSampleTime = 0;
+		for (Curve1DData curve : glChart.getCurves()) lastSampleTime = Math.max(lastSampleTime, curve.getLastSampleTime());
+		try {
+			glChart.setZoomWindow(userView[0] - lastSampleTime, userView[1] - lastSampleTime, userView[2], userView[3]);
+			glUserView = userView;
+		} catch (IllegalArgumentException e) {
+			glChart.resetZoom();
+		}
 	}
 	
 	private void updateSWTChart(List<StimulusSignal> selectedSignals) {
+		Window previousWindow = swtChart.getWindow();
+		boolean zoomed = previousWindow != null && automaticSWTWindow != null && previousWindow != automaticSWTWindow;
 		for (XYSWTSerie serie : swtChart.getSeries()) swtChart.removeSerie(serie.getTitle());
 		for (StimulusSignal signal : selectedSignals) {
 			double[] xValues = new double[signal.values.length];
@@ -495,8 +556,10 @@ public class StimulusEditorDialog extends TitleAreaDialog {
 			Color color = DocometreApplication.getColor(signal.rgb);
 			swtChart.createSerie(xValues, yValues, signal.name, color, 1);
 		}
-		if(swtChart.getSeriesNumber() == 0) swtChart.setWindow(new Window(0, 1, 0, 1));
-		else {
+		if(swtChart.getSeriesNumber() == 0) {
+			automaticSWTWindow = new Window(0, 1, 0, 1);
+			swtChart.setWindow(automaticSWTWindow);
+		} else {
 			swtChart.reset();
 			// Constant signals : the window must not be empty
 			Window window = swtChart.getWindow();
@@ -507,7 +570,9 @@ public class StimulusEditorDialog extends TitleAreaDialog {
 				yMin = yMin - delta;
 				yMax = yMax + delta;
 			}
-			swtChart.setWindow(new Window(xMin, xMax, yMin, yMax));
+			automaticSWTWindow = new Window(xMin, xMax, yMin, yMax);
+			// Zoom of the user kept
+			swtChart.setWindow(zoomed ? previousWindow : automaticSWTWindow);
 		}
 		swtChart.redraw();
 		swtChart.update();
@@ -526,6 +591,7 @@ public class StimulusEditorDialog extends TitleAreaDialog {
 	
 	@Override
 	public boolean close() {
+		closeModifyDialog();
 		// OpenGL chart : its rendering is stopped and its resources released before its widgets are disposed
 		if(glChart != null && !glChart.isDisposed()) glChart.close();
 		glChart = null;

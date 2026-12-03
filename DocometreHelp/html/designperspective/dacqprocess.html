@@ -264,8 +264,14 @@
 		between its end and From being 0. With <b>Add to existing values</b>
 		checked, the values of the shape are added to the samples instead of
 		replacing them. Each click on <b>Apply</b> modifies the signal and
-		updates its curve; the dialog stays open until it is closed (close box
-		or <kbd>Escape</kbd>). Signals of digital outputs can't be modified yet.
+		updates its curve (the channel is added to the displayed channels if
+		needed); the dialog stays open until it is closed (close box or
+		<kbd>Escape</kbd>). This dialog is not modal: while it is open, the
+		displayed channels can be changed in the list and the chart can be
+		zoomed. <b>Modify...</b> on another channel makes the opened dialog
+		modify this channel (its name is in the title of the dialog), the typed
+		values being kept. The zoom of the chart is kept when the curves are
+		updated. Signals of digital outputs can't be modified yet.
 		The chart is the one chosen in the general
 		preferences: OpenGL with "SWT + OpenGL v2", SWT otherwise. Only the outputs whose
 		<b>Stimulus</b> column is checked in the DACQ configuration (analog
