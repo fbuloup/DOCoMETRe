@@ -143,7 +143,9 @@
 			unchecked, data files - samples, ADW, Optitrack, column, CSV and
 			saved data files - are not included, which gives a much smaller
 			archive with the configurations, the processes, the protocol and
-			the diaries);</li>
+			the diaries). The stimulus files of the experiment used by a
+			Stimulus block of one of its processes are always included: they
+			are needed to run these processes;</li>
 		<li><b>Export only selected subjects</b>: when checked, select in the
 			list the subjects to export;</li>
 		<li><b>Include history (snapshots)</b>: available when a whole
@@ -157,7 +159,12 @@
 		properties of each resource (types, associated configurations and
 		processes, trials modes...). The name of the experiment is not
 		written in the archive: the archive can be renamed, and imported
-		under any name.</p>
+		under any name. The paths of the stimulus files used by the Stimulus
+		blocks of the processes are saved relatively to the experiment when
+		the file is inside it, and relatively to the workspace when it is
+		inside another experiment: they remain valid after the import. A
+		stimulus file located outside the workspace is referenced by its
+		absolute path and is not exported.</p>
 
 	<h2><a name="importexperiment">Importing an experiment</a></h2>
 

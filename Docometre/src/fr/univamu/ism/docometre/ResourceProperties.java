@@ -55,6 +55,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Properties;
+import java.util.Set;
 
 import org.eclipse.core.resources.IContainer;
 import org.eclipse.core.resources.IProject;
@@ -342,6 +343,14 @@ public final class ResourceProperties {
 	 * synchronized with file system (refreshLocal) before calling this method.
 	 */
 	public static byte[] getExportedPropertiesFileContent(IProject experiment, boolean includeData) throws IOException {
+		return getExportedPropertiesFileContent(experiment, includeData, Collections.emptySet());
+	}
+	
+	/*
+	 * Same as getExportedPropertiesFileContent(IProject, boolean), properties of these data files 
+	 * (e.g. stimulus files used by processes) being exported even if includeData is false.
+	 */
+	public static byte[] getExportedPropertiesFileContent(IProject experiment, boolean includeData, Set<? extends IResource> exportedDataFiles) throws IOException {
 		synchronizePropertiesFile(experiment);
 		Properties properties = loadPropertiesFromFile(experiment);
 		Properties exportedProperties = new Properties();
@@ -354,7 +363,7 @@ public final class ResourceProperties {
 			IPath relativePath = fullPath.removeFirstSegments(1).makeRelative();
 			if(!includeData && relativePath.segmentCount() > 0) {
 				IResource resource = experiment.findMember(relativePath);
-				if(resource != null && ResourceType.isDataFile(resource)) continue;
+				if(resource != null && ResourceType.isDataFile(resource) && !exportedDataFiles.contains(resource)) continue;
 			}
 			String value = properties.getProperty(key);
 			if(isPathProperty(keyParts[1], keyParts[2])) {

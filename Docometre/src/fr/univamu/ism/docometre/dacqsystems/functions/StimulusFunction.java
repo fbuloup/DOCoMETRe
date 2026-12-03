@@ -51,6 +51,14 @@ import java.util.Map;
 import java.util.Set;
 import java.util.regex.Matcher;
 
+import org.eclipse.core.resources.IFile;
+import org.eclipse.core.resources.IProject;
+import org.eclipse.core.resources.IResource;
+import org.eclipse.core.resources.IResourceVisitor;
+import org.eclipse.core.resources.IWorkspaceRoot;
+import org.eclipse.core.resources.ResourcesPlugin;
+import org.eclipse.core.runtime.CoreException;
+import org.eclipse.core.runtime.Path;
 import org.eclipse.jface.dialogs.IMessageProvider;
 import org.eclipse.jface.dialogs.TitleAreaDialog;
 import org.eclipse.jface.layout.TableColumnLayout;
@@ -79,10 +87,13 @@ import org.eclipse.swt.widgets.FileDialog;
 import org.eclipse.swt.widgets.Label;
 
 import fr.univamu.ism.docometre.DocometreMessages;
+import fr.univamu.ism.docometre.ObjectsController;
+import fr.univamu.ism.docometre.ResourceType;
 import fr.univamu.ism.docometre.dacqsystems.Channel;
 import fr.univamu.ism.docometre.dacqsystems.ChannelProperties;
 import fr.univamu.ism.docometre.dacqsystems.DACQConfiguration;
 import fr.univamu.ism.docometre.dacqsystems.Process;
+import fr.univamu.ism.docometre.dacqsystems.StimulusPaths;
 import fr.univamu.ism.docometre.dacqsystems.adwin.ADWinDACQConfiguration;
 import fr.univamu.ism.docometre.dacqsystems.adwin.ADWinDACQConfigurationProperties;
 import fr.univamu.ism.docometre.dacqsystems.adwin.ADWinProcess;
@@ -99,6 +110,9 @@ import fr.univamu.ism.process.ScriptSegmentType;
  * their number N, outputKey_i and absolutePathToFileKey_i (0 <= i < N) the output and the file of each one.
  * A block saved before the management of several stimuli (only outputKey and absolutePathToFileKey,
  * without stimuliNumberKey) is read as a block with this single stimulus.
+ * 
+ * Paths of files inside the workspace are stored in a portable form (see StimulusPaths) : 
+ * use getStimuli(Process) or getStimulusFile(Process, String) to get absolute paths.
  */
 public class StimulusFunction extends GenericFunction {
 
@@ -182,35 +196,101 @@ public class StimulusFunction extends GenericFunction {
 	}
 	
 	/**
-	 * Stimuli of this block, as saved
+	 * Stimuli of this block, as saved (files paths possibly in portable form, see StimulusPaths)
 	 */
 	public List<Stimulus> getStimuli() {
 		return getStimuli(getProperties());
 	}
 	
 	/**
-	 * File of the stimulus of this block generated on this output, null if this output is not a stimulus of this block
+	 * Stimuli of this block of this process, with absolute files paths
 	 */
-	public String getStimulusFile(String output) {
-		if(output == null) return null;
+	public List<Stimulus> getStimuli(Process process) {
+		IProject experiment = getExperiment(process);
+		List<Stimulus> stimuli = new ArrayList<>();
 		for (Stimulus stimulus : getStimuli()) {
+			stimuli.add(new Stimulus(stimulus.getOutput(), StimulusPaths.resolve(stimulus.getAbsolutePathToFile(), experiment)));
+		}
+		return stimuli;
+	}
+	
+	/**
+	 * Absolute path of the file of the stimulus of this block of this process generated on this output, 
+	 * null if this output is not a stimulus of this block
+	 */
+	public String getOutputStimulusFile(Process process, String output) {
+		if(output == null) return null;
+		for (Stimulus stimulus : getStimuli(process)) {
 			if(output.equals(stimulus.getOutput())) return stimulus.getAbsolutePathToFile();
 		}
 		return null;
 	}
 	
 	/**
-	 * Activated stimulus blocks of the process, in the order of its initialize, loop and finalize segments
+	 * Experiment of this process, null if unknown
 	 */
-	public static List<StimulusFunction> getActivatedStimulusFunctions(Process process) {
+	private static IProject getExperiment(Process process) {
+		return process == null ? null : StimulusPaths.getExperiment(process.getResource());
+	}
+	
+	/**
+	 * Stimulus blocks of the process, activated or not, in the order of its initialize, loop and finalize segments
+	 */
+	public static List<StimulusFunction> getStimulusFunctions(Process process) {
 		List<StimulusFunction> stimulusFunctions = new ArrayList<>();
 		ScriptSegment[] scriptSegments = new ScriptSegment[] {process.getInitializeBlocksContainer(), process.getLoopBlocksContainer(), process.getFinalizeBlocksContainer()};
 		for (ScriptSegment scriptSegment : scriptSegments) {
 			if(scriptSegment == null || scriptSegment.getBlocks() == null) continue;
 			for (Block block : scriptSegment.getBlocks()) {
-				if(block instanceof StimulusFunction && block.isActivated()) stimulusFunctions.add((StimulusFunction) block);
+				if(block instanceof StimulusFunction) stimulusFunctions.add((StimulusFunction) block);
 			}
 		}
+		return stimulusFunctions;
+	}
+	
+	/**
+	 * Absolute paths of the files of all the stimuli of the stimulus blocks of this process, activated or not
+	 */
+	public static Set<String> getStimuliFiles(Process process) {
+		Set<String> files = new LinkedHashSet<>();
+		for (StimulusFunction stimulusFunction : getStimulusFunctions(process)) {
+			for (Stimulus stimulus : stimulusFunction.getStimuli(process)) {
+				if(!stimulus.getAbsolutePathToFile().isEmpty()) files.add(stimulus.getAbsolutePathToFile());
+			}
+		}
+		return files;
+	}
+	
+	/**
+	 * Stimulus files of this experiment used by the stimulus blocks (activated or not) of its processes.
+	 * Process files are read from the disk : unsaved modifications are not taken into account.
+	 */
+	public static Set<IFile> getStimuliFiles(IProject experiment) throws CoreException {
+		Set<IFile> stimuliFiles = new HashSet<>();
+		if(experiment == null || !experiment.isAccessible()) return stimuliFiles;
+		IWorkspaceRoot workspaceRoot = ResourcesPlugin.getWorkspace().getRoot();
+		experiment.accept(new IResourceVisitor() {
+			@Override
+			public boolean visit(IResource resource) throws CoreException {
+				if(resource.getType() != IResource.FILE || !ResourceType.isProcess(resource)) return true;
+				Object object = ObjectsController.deserialize((IFile) resource);
+				if(!(object instanceof Process)) return true;
+				for (String file : getStimuliFiles((Process) object)) {
+					IFile stimulusFile = workspaceRoot.getFileForLocation(new Path(file));
+					if(stimulusFile != null && stimulusFile.exists() && experiment.equals(stimulusFile.getProject())) stimuliFiles.add(stimulusFile);
+				}
+				return true;
+			}
+		});
+		return stimuliFiles;
+	}
+	
+	/**
+	 * Activated stimulus blocks of the process, in the order of its initialize, loop and finalize segments
+	 */
+	public static List<StimulusFunction> getActivatedStimulusFunctions(Process process) {
+		List<StimulusFunction> stimulusFunctions = getStimulusFunctions(process);
+		stimulusFunctions.removeIf(stimulusFunction -> !stimulusFunction.isActivated());
 		return stimulusFunctions;
 	}
 	
@@ -220,7 +300,7 @@ public class StimulusFunction extends GenericFunction {
 	 */
 	public static String getStimulusFile(Process process, String output) {
 		for (StimulusFunction stimulusFunction : getActivatedStimulusFunctions(process)) {
-			String file = stimulusFunction.getStimulusFile(output);
+			String file = stimulusFunction.getOutputStimulusFile(process, output);
 			if(file != null) return file;
 		}
 		return null;
@@ -228,13 +308,16 @@ public class StimulusFunction extends GenericFunction {
 	
 	/*
 	 * The stimuli edited in the dialog are entirely written in the transient properties at each
-	 * change : they are those saved when the dialog is validated (see ModifyFunctionalBlockCommand)
+	 * change : they are those saved when the dialog is validated (see ModifyFunctionalBlockCommand).
+	 * Files paths inside the workspace are saved in their portable form.
 	 */
 	private void updateTransientProperties() {
+		IProject experiment = getExperiment(guiProcess);
 		getTransientProperties().put(stimuliNumberKey, String.valueOf(editedStimuli.size()));
 		for (int i = 0; i < editedStimuli.size(); i++) {
 			getTransientProperties().put(getOutputKey(i), editedStimuli.get(i).getOutput());
-			getTransientProperties().put(getAbsolutePathToFileKey(i), editedStimuli.get(i).getAbsolutePathToFile());
+			String file = StimulusPaths.toPortable(editedStimuli.get(i).getAbsolutePathToFile(), experiment);
+			getTransientProperties().put(getAbsolutePathToFileKey(i), file);
 		}
 	}
 	
@@ -251,8 +334,10 @@ public class StimulusFunction extends GenericFunction {
 		guiProcess = process;
 		guiProposal = proposal;
 		
-		editedStimuli = getStimuli();
-		// Stimuli of a previous cancelled edition must not be saved
+		// Absolute paths in the dialog
+		editedStimuli = getStimuli(process);
+		// Stimuli of a previous cancelled edition must not be saved. Absolute paths inside the
+		// workspace saved by a previous version are saved in their portable form.
 		updateTransientProperties();
 		
 		Composite container  = (Composite) parent;
@@ -508,7 +593,7 @@ public class StimulusFunction extends GenericFunction {
 				String functionCode = FunctionFactory.getProperty(process, functionFileName, FUNCTION_CODE.toUpperCase());
 				
 				code = "\nREM Stimulus Function\n\n";
-				for (Stimulus stimulus : getStimuli()) {
+				for (Stimulus stimulus : getStimuli(process)) {
 					String output = stimulus.getOutput();
 					if(output.isEmpty()) continue;
 					String transferNumber = "0";

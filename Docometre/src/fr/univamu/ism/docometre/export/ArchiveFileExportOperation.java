@@ -45,8 +45,10 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.lang.reflect.InvocationTargetException;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Stream;
 
 import org.eclipse.core.resources.IContainer;
@@ -68,6 +70,7 @@ import fr.univamu.ism.docometre.Activator;
 import fr.univamu.ism.docometre.DocometreMessages;
 import fr.univamu.ism.docometre.ResourceProperties;
 import fr.univamu.ism.docometre.ResourceType;
+import fr.univamu.ism.docometre.dacqsystems.functions.StimulusFunction;
 import fr.univamu.ism.docometre.history.SnapshotException;
 import fr.univamu.ism.docometre.history.SnapshotManager;
 import fr.univamu.ism.docometre.history.SnapshotRepository;
@@ -94,6 +97,8 @@ public class ArchiveFileExportOperation implements IRunnableWithProgress {
 	private boolean includeData = true;
 	private boolean includeHistory = false;
 	private boolean experimentRelativePaths = false;
+	// Stimulus files used by the processes of the experiment, exported even without data (see getStimuliFiles())
+	private Set<IFile> stimuliFiles;
 
 	/**
 	 *	Create an instance of this class.  Use this constructor if you wish to
@@ -163,7 +168,7 @@ public class ArchiveFileExportOperation implements IRunnableWithProgress {
 	 */
 	protected int countChildrenOf(IResource checkResource) throws CoreException {
 		if (checkResource.getType() == IResource.FILE) {
-			if(!includeData && ResourceType.isDataFile(checkResource)) return 0;
+			if(isExcludedDataFile(checkResource)) return 0;
 			else return 1;
 		}
 
@@ -234,7 +239,7 @@ public class ArchiveFileExportOperation implements IRunnableWithProgress {
 			return;
 		}
 		
-		if(!includeData) if(ResourceType.isDataFile(exportResource)) return;
+		if(isExcludedDataFile(exportResource)) return;
 		
 		// Experiment metadata file is written by exportExperimentMetadata
 		if (experimentRelativePaths && isExperimentMetadataFile(exportResource)) return;
@@ -434,6 +439,33 @@ public class ArchiveFileExportOperation implements IRunnableWithProgress {
 	}
 	
 	/**
+	 * Return true if this resource is a data file which must not be exported : data are not
+	 * included and it is not a stimulus file used by a process of the experiment
+	 */
+	private boolean isExcludedDataFile(IResource resource) {
+		if(includeData || !ResourceType.isDataFile(resource)) return false;
+		return !getStimuliFiles().contains(resource);
+	}
+	
+	/**
+	 * Stimulus files (".samples") of the experiment used by its processes : they are needed by the
+	 * processes, so they are exported even when data are not included
+	 */
+	private Set<IFile> getStimuliFiles() {
+		if(stimuliFiles == null) {
+			stimuliFiles = new HashSet<>();
+			if(!includeData && resource != null) {
+				try {
+					stimuliFiles = StimulusFunction.getStimuliFiles(resource.getProject());
+				} catch (CoreException e) {
+					Activator.logErrorMessageWithCause(e);
+				}
+			}
+		}
+		return stimuliFiles;
+	}
+	
+	/**
 	 * Return true if resource is the .metadata.properties file of its experiment
 	 */
 	private boolean isExperimentMetadataFile(IResource exportResource) {
@@ -450,7 +482,7 @@ public class ArchiveFileExportOperation implements IRunnableWithProgress {
 		monitor.subTask(destinationName);
 		java.io.File temporaryFile = null;
 		try {
-			byte[] content = ResourceProperties.getExportedPropertiesFileContent(experiment, includeData);
+			byte[] content = ResourceProperties.getExportedPropertiesFileContent(experiment, includeData, getStimuliFiles());
 			temporaryFile = java.io.File.createTempFile("docometre", ".properties");
 			Files.write(temporaryFile.toPath(), content);
 			exporter.write(temporaryFile, destinationName);
