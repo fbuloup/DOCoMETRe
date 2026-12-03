@@ -564,7 +564,8 @@ public class StimulusFunction extends GenericFunction {
 			public void widgetSelected(SelectionEvent e) {
 				IStructuredSelection selection = stimuliTableViewer.getStructuredSelection();
 				if(selection.isEmpty()) return;
-				editedStimuli.removeAll(selection.toList());
+				// toArray() rather than toList() : raw List in older JFace versions (type safety warnings)
+				editedStimuli.removeAll(Arrays.asList(selection.toArray()));
 				stimuliTableViewer.refresh();
 				removeButton.setEnabled(false);
 				stimuliChanged();
