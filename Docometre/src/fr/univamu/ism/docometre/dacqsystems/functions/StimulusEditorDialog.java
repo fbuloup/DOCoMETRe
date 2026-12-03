@@ -54,6 +54,7 @@ import java.util.Set;
 
 import org.eclipse.jface.dialogs.IDialogConstants;
 import org.eclipse.jface.dialogs.IMessageProvider;
+import org.eclipse.jface.dialogs.MessageDialog;
 import org.eclipse.jface.dialogs.TitleAreaDialog;
 import org.eclipse.jface.viewers.ArrayContentProvider;
 import org.eclipse.jface.viewers.ComboViewer;
@@ -105,6 +106,9 @@ import fr.univamu.ism.nswtchart.XYSWTSerie;
  * (combo and Add button above the list) : it has the sample frequency of its channel but no sample
  * yet, so no curve. Outputs are removed with the context menu of the list (or the Delete key) : they
  * can then be added again.
+ * 
+ * The signal of an analog output is modified with the Modify item of the context menu of the list or
+ * with a double click on the output (see StimulusModifyDialog) : only its curve changes.
  * 
  * The chart depends on the charts library chosen in the preferences, as for the samples files
  * editors : chartxyz chart (OpenGL) with "SWT + OpenGL v2", SWT chart otherwise (there is no 
@@ -282,6 +286,7 @@ public class StimulusEditorDialog extends TitleAreaDialog {
 		
 		// All the outputs are displayed when the dialog is opened
 		outputsListViewer.addSelectionChangedListener(event -> updateChart());
+		outputsListViewer.addDoubleClickListener(event -> modifySelectedOutput());
 		outputsListViewer.setSelection(new StructuredSelection(signals));
 		updateChart();
 		
@@ -357,11 +362,55 @@ public class StimulusEditorDialog extends TitleAreaDialog {
 	}
 	
 	/*
-	 * Context menu of the list : removal of the selected outputs (also with the Delete key)
+	 * The signal of the selected output, if it is the only one
+	 */
+	private StimulusSignal getSingleSelectedSignal() {
+		IStructuredSelection selection = outputsListViewer.getStructuredSelection();
+		return selection.size() == 1 ? (StimulusSignal) selection.getFirstElement() : null;
+	}
+	
+	private boolean isAnalog(StimulusSignal signal) {
+		return StimulusFunction.isAnalogOutput(process, signal.stimulus.getOutput());
+	}
+	
+	/*
+	 * Opens the dialog which modifies the signal of the selected output, if it is an analog one (digital 
+	 * signals can't be modified yet). Each Apply of this dialog updates the signal and its curve.
+	 */
+	private void modifySelectedOutput() {
+		StimulusSignal signal = getSingleSelectedSignal();
+		if(signal == null) return;
+		if(!isAnalog(signal)) {
+			MessageDialog.openInformation(getShell(), DocometreMessages.StimulusEditorDialogTitle, NLS.bind(DocometreMessages.StimulusOnlyAnalogModifiable, signal.name));
+			return;
+		}
+		StimulusModifyDialog modifyDialog = new StimulusModifyDialog(getShell(), signal.name, signal.sampleFrequency, signal.getDuration() * 1000, (from, to, shape, add) -> {
+			signal.values = StimulusShapes.apply(signal.values, signal.sampleFrequency, from, to, shape, add);
+			// File not read before : its samples are now those of the modifications
+			signal.error = signal.isDisplayable() ? null : DocometreMessages.StimulusEditorNotEnoughSamples;
+			outputsListViewer.update(signal, null);
+			updateChart();
+			updateMessage();
+		});
+		modifyDialog.open();
+	}
+	
+	/*
+	 * Context menu of the list : modification of the selected output (also with a double click) and 
+	 * removal of the selected outputs (also with the Delete key)
 	 */
 	private void createOutputsListContextMenu() {
 		org.eclipse.swt.widgets.List list = outputsListViewer.getList();
 		Menu menu = new Menu(list);
+		MenuItem modifyMenuItem = new MenuItem(menu, SWT.PUSH);
+		modifyMenuItem.setText(DocometreMessages.ModifyStimulusOutputMenu);
+		modifyMenuItem.addSelectionListener(new SelectionAdapter() {
+			@Override
+			public void widgetSelected(SelectionEvent e) {
+				modifySelectedOutput();
+			}
+		});
+		new MenuItem(menu, SWT.SEPARATOR);
 		MenuItem removeMenuItem = new MenuItem(menu, SWT.PUSH);
 		removeMenuItem.setText(DocometreMessages.RemoveStimulusOutputsMenu);
 		removeMenuItem.addSelectionListener(new SelectionAdapter() {
@@ -373,6 +422,8 @@ public class StimulusEditorDialog extends TitleAreaDialog {
 		menu.addMenuListener(new MenuAdapter() {
 			@Override
 			public void menuShown(MenuEvent e) {
+				StimulusSignal signal = getSingleSelectedSignal();
+				modifyMenuItem.setEnabled(signal != null && isAnalog(signal));
 				removeMenuItem.setEnabled(!outputsListViewer.getStructuredSelection().isEmpty());
 			}
 		});

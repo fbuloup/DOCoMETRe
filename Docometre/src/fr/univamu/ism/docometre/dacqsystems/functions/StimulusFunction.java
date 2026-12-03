@@ -94,9 +94,12 @@ import fr.univamu.ism.docometre.dacqsystems.ChannelProperties;
 import fr.univamu.ism.docometre.dacqsystems.DACQConfiguration;
 import fr.univamu.ism.docometre.dacqsystems.Process;
 import fr.univamu.ism.docometre.dacqsystems.StimulusPaths;
+import fr.univamu.ism.docometre.dacqsystems.adwin.ADWinAnOutModule;
 import fr.univamu.ism.docometre.dacqsystems.adwin.ADWinDACQConfiguration;
 import fr.univamu.ism.docometre.dacqsystems.adwin.ADWinDACQConfigurationProperties;
 import fr.univamu.ism.docometre.dacqsystems.adwin.ADWinProcess;
+import fr.univamu.ism.docometre.dacqsystems.adwin.ADWinVariable;
+import fr.univamu.ism.docometre.dacqsystems.adwin.ADWinVariableProperties;
 import fr.univamu.ism.docometre.scripteditor.actions.FunctionFactory;
 import fr.univamu.ism.process.Block;
 import fr.univamu.ism.process.ScriptSegment;
@@ -332,6 +335,22 @@ public class StimulusFunction extends GenericFunction {
 			}
 		}
 		return globalFrequency;
+	}
+	
+	/**
+	 * True if this output is an analog output : a channel of an analog outputs module or a float variable.
+	 * False for a digital output (channel of a digital inputs/outputs module or int variable) or an output
+	 * not declared in the DACQ configuration.
+	 */
+	public static boolean isAnalogOutput(Process process, String output) {
+		DACQConfiguration dacqConfiguration = process == null ? null : process.getDACQConfiguration();
+		if(dacqConfiguration == null || output == null) return false;
+		for (Channel channel : dacqConfiguration.getChannels()) {
+			if(!output.equals(channel.getProperty(ChannelProperties.NAME))) continue;
+			if(channel instanceof ADWinVariable) return ADWinVariableProperties.FLOAT.equals(channel.getProperty(ADWinVariableProperties.TYPE));
+			return channel.getModule() instanceof ADWinAnOutModule;
+		}
+		return false;
 	}
 	
 	/*

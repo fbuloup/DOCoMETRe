@@ -251,7 +251,22 @@
 		selected one to the list, with the sample frequency of its channel
 		but without samples, so without curve yet. The context menu of the
 		list (or the <kbd>Delete</kbd> key) removes the selected channels,
-		which can then be added again. The chart is the one chosen in the general
+		which can then be added again. The signal of an analog output (channel of
+		an analog outputs module or float variable) is modified with the
+		<b>Modify...</b> item of the context menu or with a double click on the
+		channel. The <b>Apply ...</b> dialog has three tabs: <b>Constant</b>
+		(From, To, Amplitude), <b>Ramp</b> (from the first point From, Amplitude
+		to the second point To, Amplitude) and <b>Sine</b> (Constant + Amplitude
+		&times; sin(2&pi; &times; Frequency &times; t + Phase), t being measured
+		from From and the phase given in degrees). Times are in milliseconds: the
+		samples from From (included) to To (excluded) are modified. If To is
+		beyond the end of the signal, the signal is lengthened, the samples
+		between its end and From being 0. With <b>Add to existing values</b>
+		checked, the values of the shape are added to the samples instead of
+		replacing them. Each click on <b>Apply</b> modifies the signal and
+		updates its curve; the dialog stays open until it is closed (close box
+		or <kbd>Escape</kbd>). Signals of digital outputs can't be modified yet.
+		The chart is the one chosen in the general
 		preferences: OpenGL with "SWT + OpenGL v2", SWT otherwise. Only the outputs whose
 		<b>Stimulus</b> column is checked in the DACQ configuration (analog
 		outputs, digital outputs and variables) are proposed. The dialog cannot
