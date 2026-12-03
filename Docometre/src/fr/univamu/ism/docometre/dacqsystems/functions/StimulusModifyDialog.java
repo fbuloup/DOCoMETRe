@@ -47,6 +47,8 @@ import org.eclipse.jface.resource.JFaceResources;
 import org.eclipse.osgi.util.NLS;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.custom.CLabel;
+import org.eclipse.swt.custom.CTabFolder;
+import org.eclipse.swt.custom.CTabItem;
 import org.eclipse.swt.events.SelectionAdapter;
 import org.eclipse.swt.events.SelectionEvent;
 import org.eclipse.swt.graphics.Point;
@@ -57,8 +59,6 @@ import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Control;
 import org.eclipse.swt.widgets.Label;
 import org.eclipse.swt.widgets.Shell;
-import org.eclipse.swt.widgets.TabFolder;
-import org.eclipse.swt.widgets.TabItem;
 import org.eclipse.swt.widgets.Text;
 
 import fr.univamu.ism.docometre.DocometreMessages;
@@ -71,6 +71,8 @@ import fr.univamu.ism.docometre.dacqsystems.functions.StimulusShapes.Shape;
  * The Apply button modifies the signal through the listener and the dialog stays open : several shapes
  * can be applied one after the other. The dialog is closed with the close box of its title bar or with
  * the Escape key.
+ * 
+ * The tabs are a CTabFolder, styled by the theme (dark theme included), not a native TabFolder.
  */
 public class StimulusModifyDialog extends Dialog {
 	
@@ -98,10 +100,10 @@ public class StimulusModifyDialog extends Dialog {
 	private double duration;
 	private ApplyListener applyListener;
 	
-	private TabFolder tabFolder;
-	private TabItem constantTabItem;
-	private TabItem rampTabItem;
-	private TabItem sineTabItem;
+	private CTabFolder tabFolder;
+	private CTabItem constantTabItem;
+	private CTabItem rampTabItem;
+	private CTabItem sineTabItem;
 	private Field constantFrom, constantTo, constantAmplitude;
 	private Field rampFrom, rampFirstAmplitude, rampTo, rampSecondAmplitude;
 	private Field sineFrom, sineTo, sineAmplitude, sineFrequency, sinePhase, sineConstant;
@@ -133,7 +135,7 @@ public class StimulusModifyDialog extends Dialog {
 		
 		String to = format(duration > 0 ? duration : 1000);
 		
-		tabFolder = new TabFolder(container, SWT.TOP);
+		tabFolder = new CTabFolder(container, SWT.TOP | SWT.BORDER);
 		tabFolder.setLayoutData(new GridData(SWT.FILL, SWT.FILL, true, true));
 		
 		// Constant
@@ -163,6 +165,7 @@ public class StimulusModifyDialog extends Dialog {
 		sinePhase = createField(sineComposite, DocometreMessages.StimulusPhaseLabel, "0");
 		sineConstant = createField(sineComposite, DocometreMessages.StimulusConstantLabel, "0");
 		
+		tabFolder.setSelection(0);
 		tabFolder.addSelectionListener(new SelectionAdapter() {
 			@Override
 			public void widgetSelected(SelectionEvent e) {
@@ -192,7 +195,7 @@ public class StimulusModifyDialog extends Dialog {
 	}
 	
 	private Composite createTab(String title) {
-		TabItem tabItem = new TabItem(tabFolder, SWT.NONE);
+		CTabItem tabItem = new CTabItem(tabFolder, SWT.NONE);
 		tabItem.setText(title);
 		Composite composite = new Composite(tabFolder, SWT.NONE);
 		composite.setLayout(new GridLayout(2, false));
@@ -249,7 +252,7 @@ public class StimulusModifyDialog extends Dialog {
 	}
 	
 	private Field[] getSelectedFields() {
-		TabItem tabItem = tabFolder.getSelection().length > 0 ? tabFolder.getSelection()[0] : constantTabItem;
+		CTabItem tabItem = tabFolder.getSelection() != null ? tabFolder.getSelection() : constantTabItem;
 		if(tabItem == rampTabItem) return new Field[] {rampFrom, rampFirstAmplitude, rampTo, rampSecondAmplitude};
 		if(tabItem == sineTabItem) return new Field[] {sineFrom, sineTo, sineAmplitude, sineFrequency, sinePhase, sineConstant};
 		return new Field[] {constantFrom, constantTo, constantAmplitude};
