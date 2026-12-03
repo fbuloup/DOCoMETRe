@@ -56,6 +56,7 @@ import org.eclipse.jface.dialogs.IDialogConstants;
 import org.eclipse.jface.dialogs.IMessageProvider;
 import org.eclipse.jface.dialogs.TitleAreaDialog;
 import org.eclipse.jface.viewers.ArrayContentProvider;
+import org.eclipse.jface.viewers.ComboViewer;
 import org.eclipse.jface.viewers.IStructuredSelection;
 import org.eclipse.jface.viewers.LabelProvider;
 import org.eclipse.jface.viewers.ListViewer;
@@ -63,15 +64,24 @@ import org.eclipse.jface.viewers.StructuredSelection;
 import org.eclipse.osgi.util.NLS;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.custom.SashForm;
+import org.eclipse.swt.events.KeyAdapter;
+import org.eclipse.swt.events.KeyEvent;
+import org.eclipse.swt.events.MenuAdapter;
+import org.eclipse.swt.events.MenuEvent;
+import org.eclipse.swt.events.SelectionAdapter;
+import org.eclipse.swt.events.SelectionEvent;
 import org.eclipse.swt.graphics.Color;
 import org.eclipse.swt.graphics.FontData;
 import org.eclipse.swt.graphics.Point;
 import org.eclipse.swt.graphics.RGB;
 import org.eclipse.swt.layout.GridData;
 import org.eclipse.swt.layout.GridLayout;
+import org.eclipse.swt.widgets.Button;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Control;
 import org.eclipse.swt.widgets.Label;
+import org.eclipse.swt.widgets.Menu;
+import org.eclipse.swt.widgets.MenuItem;
 import org.eclipse.swt.widgets.Shell;
 
 import fr.univamu.ism.docometre.Activator;
@@ -90,6 +100,11 @@ import fr.univamu.ism.nswtchart.XYSWTSerie;
  * Modal dialog of the stimuli of a stimulus block (see StimulusFunction) : the outputs of the stimuli
  * are listed on the left, the curves of the selected ones are displayed in the chart. All the outputs
  * are selected when the dialog is opened.
+ * 
+ * An output declared as stimulus in the DACQ configuration and not yet in the list can be added
+ * (combo and Add button above the list) : it has the sample frequency of its channel but no sample
+ * yet, so no curve. Outputs are removed with the context menu of the list (or the Delete key) : they
+ * can then be added again.
  * 
  * The chart depends on the charts library chosen in the preferences, as for the samples files
  * editors : chartxyz chart (OpenGL) with "SWT + OpenGL v2", SWT chart otherwise (there is no 
@@ -122,7 +137,13 @@ public class StimulusEditorDialog extends TitleAreaDialog {
 	}
 	
 	private Process process;
+	// Outputs declared as stimulus in the DACQ configuration
+	private String[] outputsProposal;
 	private List<StimulusSignal> signals = new ArrayList<>();
+	// Color of the next created signal : a color is never given twice
+	private int nextColorIndex;
+	private ComboViewer outputsComboViewer;
+	private Button addOutputButton;
 	private ListViewer outputsListViewer;
 	// One of these two charts, depending on the preferences
 	private XYSWTChart swtChart;
@@ -130,10 +151,12 @@ public class StimulusEditorDialog extends TitleAreaDialog {
 
 	/**
 	 * @param stimuli stimuli of the block, with absolute files paths
+	 * @param outputsProposal outputs declared as stimulus in the DACQ configuration
 	 */
-	public StimulusEditorDialog(Shell parentShell, Process process, List<Stimulus> stimuli) {
+	public StimulusEditorDialog(Shell parentShell, Process process, List<Stimulus> stimuli, String[] outputsProposal) {
 		super(parentShell);
 		this.process = process;
+		this.outputsProposal = outputsProposal == null ? new String[0] : outputsProposal;
 		loadSignals(stimuli);
 	}
 	
@@ -157,20 +180,9 @@ public class StimulusEditorDialog extends TitleAreaDialog {
 	 * Reads the samples files of the stimuli (32 bits floats, little endian, as ADWinChannel)
 	 */
 	private void loadSignals(List<Stimulus> stimuli) {
-		Set<String> names = new HashSet<>();
 		for (int i = 0; i < stimuli.size(); i++) {
 			Stimulus stimulus = stimuli.get(i);
-			StimulusSignal signal = new StimulusSignal();
-			signal.stimulus = stimulus;
-			// Unique names : names of the curves in the chart
-			String name = stimulus.getOutput().isEmpty() ? NLS.bind(DocometreMessages.StimulusEditorUnknownOutput, i + 1) : stimulus.getOutput();
-			if(!names.add(name)) {
-				name = name + " (" + (i + 1) + ")";
-				names.add(name);
-			}
-			signal.name = name;
-			signal.rgb = DocometreApplication.getColor((byte) i).getRGB();
-			signal.sampleFrequency = StimulusFunction.getStimulusFrequency(process, stimulus.getOutput());
+			StimulusSignal signal = createSignal(stimulus, i + 1);
 			try {
 				byte[] bytes = Files.readAllBytes(Paths.get(stimulus.getAbsolutePathToFile()));
 				FloatBuffer floatBuffer = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer();
@@ -184,6 +196,24 @@ public class StimulusEditorDialog extends TitleAreaDialog {
 			}
 			signals.add(signal);
 		}
+	}
+	
+	/*
+	 * Signal of this stimulus, without samples. Its name is unique in the list : it is the name of its curve
+	 * in the chart. Its sample frequency is the one of its channel.
+	 */
+	private StimulusSignal createSignal(Stimulus stimulus, int number) {
+		StimulusSignal signal = new StimulusSignal();
+		signal.stimulus = stimulus;
+		String name = stimulus.getOutput().isEmpty() ? NLS.bind(DocometreMessages.StimulusEditorUnknownOutput, number) : stimulus.getOutput();
+		Set<String> names = new HashSet<>();
+		for (StimulusSignal otherSignal : signals) names.add(otherSignal.name);
+		String uniqueName = name;
+		for (int i = 2; names.contains(uniqueName); i++) uniqueName = name + " (" + i + ")";
+		signal.name = uniqueName;
+		signal.rgb = DocometreApplication.getColor((byte) nextColorIndex++).getRGB();
+		signal.sampleFrequency = StimulusFunction.getStimulusFrequency(process, stimulus.getOutput());
+		return signal;
 	}
 	
 	@Override
@@ -203,6 +233,29 @@ public class StimulusEditorDialog extends TitleAreaDialog {
 		outputsContainer.setLayout(outputsLayout);
 		Label outputsLabel = new Label(outputsContainer, SWT.NONE);
 		outputsLabel.setText(DocometreMessages.StimulusEditorOutputsLabel);
+		
+		// Outputs which can be added
+		Composite addOutputContainer = new Composite(outputsContainer, SWT.NONE);
+		addOutputContainer.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
+		GridLayout addOutputLayout = new GridLayout(2, false);
+		addOutputLayout.marginWidth = 0;
+		addOutputLayout.marginHeight = 0;
+		addOutputContainer.setLayout(addOutputLayout);
+		outputsComboViewer = new ComboViewer(addOutputContainer, SWT.READ_ONLY | SWT.BORDER);
+		outputsComboViewer.getCombo().setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
+		outputsComboViewer.setContentProvider(ArrayContentProvider.getInstance());
+		outputsComboViewer.setLabelProvider(new LabelProvider());
+		outputsComboViewer.addSelectionChangedListener(event -> updateAddOutputButton());
+		addOutputButton = new Button(addOutputContainer, SWT.PUSH);
+		addOutputButton.setText(DocometreMessages.AddStimulusOutputButton);
+		addOutputButton.setToolTipText(DocometreMessages.AddStimulusOutputButtonTooltip);
+		addOutputButton.addSelectionListener(new SelectionAdapter() {
+			@Override
+			public void widgetSelected(SelectionEvent e) {
+				addOutput();
+			}
+		});
+		
 		outputsListViewer = new ListViewer(outputsContainer, SWT.BORDER | SWT.MULTI | SWT.V_SCROLL | SWT.H_SCROLL);
 		outputsListViewer.getList().setLayoutData(new GridData(SWT.FILL, SWT.FILL, true, true));
 		outputsListViewer.setContentProvider(ArrayContentProvider.getInstance());
@@ -215,6 +268,8 @@ public class StimulusEditorDialog extends TitleAreaDialog {
 			}
 		});
 		outputsListViewer.setInput(signals);
+		createOutputsListContextMenu();
+		updateOutputsCombo();
 		
 		// Chart
 		Composite chartContainer = new Composite(sashForm, SWT.NONE);
@@ -230,14 +285,104 @@ public class StimulusEditorDialog extends TitleAreaDialog {
 		outputsListViewer.setSelection(new StructuredSelection(signals));
 		updateChart();
 		
-		// Files which can't be displayed
+		updateMessage();
+		
+		return container;
+	}
+	
+	/*
+	 * Default message, or files of the listed stimuli which can't be displayed
+	 */
+	private void updateMessage() {
 		List<String> errors = new ArrayList<>();
 		for (StimulusSignal signal : signals) {
 			if(signal.error != null) errors.add(NLS.bind(DocometreMessages.StimulusEditorSignalError, new Object[] {signal.name, signal.error, signal.stimulus.getAbsolutePathToFile()}));
 		}
-		if(!errors.isEmpty()) setMessage(String.join("\n", errors), IMessageProvider.WARNING);
-		
-		return container;
+		if(errors.isEmpty()) setMessage(DocometreMessages.StimulusEditorDialogMessage);
+		else setMessage(String.join("\n", errors), IMessageProvider.WARNING);
+	}
+	
+	/*
+	 * The combo proposes the outputs declared as stimulus which are not yet in the list, the first one
+	 * being selected. Disabled and empty if all of them are in the list.
+	 */
+	private void updateOutputsCombo() {
+		Set<String> listedOutputs = new HashSet<>();
+		for (StimulusSignal signal : signals) listedOutputs.add(signal.stimulus.getOutput());
+		List<String> availableOutputs = new ArrayList<>();
+		for (String output : outputsProposal) {
+			if(!listedOutputs.contains(output)) availableOutputs.add(output);
+		}
+		outputsComboViewer.setInput(availableOutputs.toArray(new String[availableOutputs.size()]));
+		if(!availableOutputs.isEmpty()) outputsComboViewer.setSelection(new StructuredSelection(availableOutputs.get(0)));
+		outputsComboViewer.getCombo().setEnabled(!availableOutputs.isEmpty());
+		updateAddOutputButton();
+	}
+	
+	private void updateAddOutputButton() {
+		if(addOutputButton == null || addOutputButton.isDisposed()) return;
+		addOutputButton.setEnabled(outputsComboViewer.getCombo().isEnabled() && !outputsComboViewer.getStructuredSelection().isEmpty());
+	}
+	
+	/*
+	 * Adds the output selected in the combo to the list, without samples : it has no curve yet.
+	 * It is added to the selected outputs.
+	 */
+	private void addOutput() {
+		Object output = outputsComboViewer.getStructuredSelection().getFirstElement();
+		if(output == null) return;
+		StimulusSignal signal = createSignal(new Stimulus(output.toString(), ""), signals.size() + 1);
+		signal.values = new float[0];
+		signals.add(signal);
+		outputsListViewer.refresh();
+		List<Object> selectedSignals = new ArrayList<>(outputsListViewer.getStructuredSelection().toList());
+		selectedSignals.add(signal);
+		outputsListViewer.setSelection(new StructuredSelection(selectedSignals), true);
+		updateOutputsCombo();
+		updateChart();
+	}
+	
+	/*
+	 * Removes the selected outputs from the list : they can be added again with the combo
+	 */
+	private void removeSelectedOutputs() {
+		IStructuredSelection selection = outputsListViewer.getStructuredSelection();
+		if(selection.isEmpty()) return;
+		signals.removeAll(selection.toList());
+		outputsListViewer.refresh();
+		outputsListViewer.setSelection(StructuredSelection.EMPTY);
+		updateOutputsCombo();
+		updateChart();
+		updateMessage();
+	}
+	
+	/*
+	 * Context menu of the list : removal of the selected outputs (also with the Delete key)
+	 */
+	private void createOutputsListContextMenu() {
+		org.eclipse.swt.widgets.List list = outputsListViewer.getList();
+		Menu menu = new Menu(list);
+		MenuItem removeMenuItem = new MenuItem(menu, SWT.PUSH);
+		removeMenuItem.setText(DocometreMessages.RemoveStimulusOutputsMenu);
+		removeMenuItem.addSelectionListener(new SelectionAdapter() {
+			@Override
+			public void widgetSelected(SelectionEvent e) {
+				removeSelectedOutputs();
+			}
+		});
+		menu.addMenuListener(new MenuAdapter() {
+			@Override
+			public void menuShown(MenuEvent e) {
+				removeMenuItem.setEnabled(!outputsListViewer.getStructuredSelection().isEmpty());
+			}
+		});
+		list.setMenu(menu);
+		list.addKeyListener(new KeyAdapter() {
+			@Override
+			public void keyPressed(KeyEvent e) {
+				if(e.keyCode == SWT.DEL) removeSelectedOutputs();
+			}
+		});
 	}
 	
 	private void createChart(Composite parent) {

@@ -245,7 +245,13 @@
 		stimulus editor: the channels of the stimuli are listed on the left
 		and the curves of the selected channels are displayed in the chart
 		(all of them when the editor is opened), with the actual sample
-		frequency of each channel. The chart is the one chosen in the general
+		frequency of each channel. Above the list, the combo proposes the
+		outputs declared as stimulus which are not yet in the list (it is
+		empty and disabled when all of them are listed): <b>Add</b> adds the
+		selected one to the list, with the sample frequency of its channel
+		but without samples, so without curve yet. The context menu of the
+		list (or the <kbd>Delete</kbd> key) removes the selected channels,
+		which can then be added again. The chart is the one chosen in the general
 		preferences: OpenGL with "SWT + OpenGL v2", SWT otherwise. Only the outputs whose
 		<b>Stimulus</b> column is checked in the DACQ configuration (analog
 		outputs, digital outputs and variables) are proposed. The dialog cannot

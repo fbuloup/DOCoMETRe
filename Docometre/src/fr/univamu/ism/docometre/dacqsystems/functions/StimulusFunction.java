@@ -540,7 +540,7 @@ public class StimulusFunction extends GenericFunction {
 		editButton.addSelectionListener(new SelectionAdapter() {
 			@Override
 			public void widgetSelected(SelectionEvent e) {
-				StimulusEditorDialog stimulusEditorDialog = new StimulusEditorDialog(editButton.getShell(), process, new ArrayList<>(editedStimuli));
+				StimulusEditorDialog stimulusEditorDialog = new StimulusEditorDialog(editButton.getShell(), process, new ArrayList<>(editedStimuli), proposal);
 				stimulusEditorDialog.open();
 			}
 		});
