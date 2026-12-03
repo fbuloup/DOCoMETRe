@@ -283,6 +283,16 @@
 		values being kept. The zoom of the chart is kept when the curves are
 		updated. When the kind of output (analog or digital) changes, the dialog
 		is opened again with the tabs of this kind.
+		<b>Save...</b> (next to <b>Close</b>) is enabled when signals have been
+		modified: it saves the modified signals at the root of the experiment,
+		in a folder named <b>Stimulus</b> by default (the name can be changed,
+		the folder is created if needed), as files <i>channel name</i>.samples;
+		existing files with the same names are overwritten. The saved files
+		become those of their stimuli in the table of the block, the channels
+		added in the editor are added to the table once their signal is saved
+		and the channels removed in the editor are removed from the table
+		(validated with the <b>OK</b> button of the block dialog). Closing the
+		editor while modified signals are not saved asks for confirmation.
 		The chart is the one chosen in the general
 		preferences: OpenGL with "SWT + OpenGL v2", SWT otherwise. Only the outputs whose
 		<b>Stimulus</b> column is checked in the DACQ configuration (analog

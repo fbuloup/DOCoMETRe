@@ -41,6 +41,7 @@
  ******************************************************************************/
 package fr.univamu.ism.docometre.dacqsystems.functions;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
@@ -52,7 +53,15 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
+import org.eclipse.core.resources.IFile;
+import org.eclipse.core.resources.IFolder;
+import org.eclipse.core.resources.IProject;
+import org.eclipse.core.resources.IResource;
+import org.eclipse.core.resources.ResourcesPlugin;
+import org.eclipse.core.runtime.CoreException;
+import org.eclipse.core.runtime.IStatus;
 import org.eclipse.jface.dialogs.IDialogConstants;
+import org.eclipse.jface.dialogs.InputDialog;
 import org.eclipse.jface.dialogs.IMessageProvider;
 import org.eclipse.jface.dialogs.MessageDialog;
 import org.eclipse.jface.dialogs.TitleAreaDialog;
@@ -88,9 +97,12 @@ import org.eclipse.swt.widgets.Shell;
 import fr.univamu.ism.docometre.Activator;
 import fr.univamu.ism.docometre.DocometreApplication;
 import fr.univamu.ism.docometre.DocometreMessages;
+import fr.univamu.ism.docometre.ResourceProperties;
+import fr.univamu.ism.docometre.ResourceType;
 import fr.univamu.ism.docometre.chartxyz.Curve1DData;
 import fr.univamu.ism.docometre.chartxyz.GLChart1D;
 import fr.univamu.ism.docometre.dacqsystems.Process;
+import fr.univamu.ism.docometre.dacqsystems.StimulusPaths;
 import fr.univamu.ism.docometre.dacqsystems.functions.StimulusFunction.Stimulus;
 import fr.univamu.ism.docometre.preferences.GeneralPreferenceConstants;
 import fr.univamu.ism.nswtchart.Window;
@@ -116,6 +128,14 @@ import fr.univamu.ism.nswtchart.XYSWTSerie;
  * The zoom applied by the user to the chart is kept when the curves are updated (modification of a 
  * signal, change of the selection).
  * 
+ * The Save button (enabled when signals have been modified) saves the modified signals in a folder at
+ * the root of the experiment ("Stimulus" by default), as files <channel name>.samples : the folder is
+ * created if needed and existing files are overwritten. The files of the saved signals become those of
+ * their stimuli. Closing the editor while modified signals are not saved must be confirmed.
+ * 
+ * When the editor is closed, getStimuli() gives the stimuli of the block : outputs of the list with
+ * their files (outputs added without saved file are not stimuli).
+ * 
  * The chart depends on the charts library chosen in the preferences, as for the samples files
  * editors : chartxyz chart (OpenGL) with "SWT + OpenGL v2", SWT chart otherwise (there is no 
  * OpenGL v1 chart for signals which are not acquired in real time).
@@ -133,6 +153,10 @@ public class StimulusEditorDialog extends TitleAreaDialog {
 		private float[] values;
 		private String error;
 		private RGB rgb;
+		// Modified since its file was read or saved
+		private boolean modified;
+		// Added in the editor (no file until it is saved)
+		private boolean added;
 		
 		/* Duration of the signal (s) */
 		private double getDuration() {
@@ -163,6 +187,10 @@ public class StimulusEditorDialog extends TitleAreaDialog {
 	private volatile double[] glUserView;
 	// Window of the SWT chart computed from the curves : another window is a zoom of the user
 	private Window automaticSWTWindow;
+	// Folder of the experiment where the signals are saved, the last one by default
+	private static final String DEFAULT_SAVE_FOLDER = "Stimulus";
+	private static final int SAVE_ID = IDialogConstants.CLIENT_ID + 1;
+	private String saveFolder = DEFAULT_SAVE_FOLDER;
 	// Dialog modifying the signal of an output, null if not opened
 	private StimulusModifyDialog modifyDialog;
 	private StimulusSignal modifiedSignal;
@@ -352,6 +380,7 @@ public class StimulusEditorDialog extends TitleAreaDialog {
 		if(output == null) return;
 		StimulusSignal signal = createSignal(new Stimulus(output.toString(), ""), signals.size() + 1);
 		signal.values = new float[0];
+		signal.added = true;
 		signals.add(signal);
 		outputsListViewer.refresh();
 		List<Object> selectedSignals = new ArrayList<>(outputsListViewer.getStructuredSelection().toList());
@@ -369,6 +398,7 @@ public class StimulusEditorDialog extends TitleAreaDialog {
 		if(selection.isEmpty()) return;
 		if(selection.toList().contains(modifiedSignal)) closeModifyDialog();
 		signals.removeAll(selection.toList());
+		updateSaveButton();
 		outputsListViewer.refresh();
 		outputsListViewer.setSelection(StructuredSelection.EMPTY);
 		updateOutputsCombo();
@@ -441,6 +471,8 @@ public class StimulusEditorDialog extends TitleAreaDialog {
 		signal.values = StimulusShapes.apply(signal.values, signal.sampleFrequency, from, to, shape, combination);
 		// File not read before : its samples are now those of the modifications
 		signal.error = signal.isDisplayable() ? null : DocometreMessages.StimulusEditorNotEnoughSamples;
+		signal.modified = true;
+		updateSaveButton();
 		outputsListViewer.update(signal, null);
 		List<Object> selectedSignals = new ArrayList<>(outputsListViewer.getStructuredSelection().toList());
 		if(!selectedSignals.contains(signal)) {
@@ -592,13 +624,128 @@ public class StimulusEditorDialog extends TitleAreaDialog {
 	
 	@Override
 	protected void createButtonsForButtonBar(Composite parent) {
+		createButton(parent, SAVE_ID, DocometreMessages.StimulusEditorSaveButton, false);
 		createButton(parent, IDialogConstants.CLOSE_ID, IDialogConstants.CLOSE_LABEL, true);
+		updateSaveButton();
 	}
 	
 	@Override
 	protected void buttonPressed(int buttonId) {
-		if(buttonId == IDialogConstants.CLOSE_ID) close();
-		else super.buttonPressed(buttonId);
+		if(buttonId == SAVE_ID) save();
+		else if(buttonId == IDialogConstants.CLOSE_ID) {
+			if(canClose()) close();
+		} else super.buttonPressed(buttonId);
+	}
+	
+	/*
+	 * Close box of the title bar and Escape key
+	 */
+	@Override
+	protected void handleShellCloseEvent() {
+		if(canClose()) super.handleShellCloseEvent();
+	}
+	
+	private List<StimulusSignal> getModifiedSignals() {
+		List<StimulusSignal> modifiedSignals = new ArrayList<>();
+		for (StimulusSignal signal : signals) {
+			if(signal.modified) modifiedSignals.add(signal);
+		}
+		return modifiedSignals;
+	}
+	
+	private void updateSaveButton() {
+		Button saveButton = getButton(SAVE_ID);
+		if(saveButton != null && !saveButton.isDisposed()) saveButton.setEnabled(!getModifiedSignals().isEmpty());
+	}
+	
+	/*
+	 * The editor can be closed if there is no unsaved modified signal or if the user confirms
+	 */
+	private boolean canClose() {
+		if(getModifiedSignals().isEmpty()) return true;
+		return MessageDialog.openQuestion(getShell(), DocometreMessages.StimulusEditorCloseTitle, DocometreMessages.StimulusEditorCloseQuestion);
+	}
+	
+	/*
+	 * Error of the name of the folder where the signals are saved, null if it is valid : a valid name of
+	 * folder at the root of the experiment, not used by a resource which is not a simple folder
+	 */
+	private static String getSaveFolderError(IProject experiment, String folderName) {
+		IStatus status = ResourcesPlugin.getWorkspace().validateName(folderName, IResource.FOLDER);
+		if(!status.isOK()) return status.getMessage();
+		IResource member = experiment.findMember(folderName);
+		if(member == null) return null;
+		boolean isFolder = member.getType() == IResource.FOLDER && (ResourceType.isFolder(member) || ResourceType.getResourceType(member) == ResourceType.ANY);
+		return isFolder ? null : NLS.bind(DocometreMessages.StimulusSaveFolderNotFolder, folderName);
+	}
+	
+	/*
+	 * Saves the modified signals in a folder of the experiment, after confirmation of its name
+	 */
+	private void save() {
+		List<StimulusSignal> modifiedSignals = getModifiedSignals();
+		if(modifiedSignals.isEmpty()) return;
+		IProject experiment = StimulusPaths.getExperiment(process == null ? null : process.getResource());
+		if(experiment == null || !experiment.exists()) {
+			MessageDialog.openError(getShell(), DocometreMessages.StimulusSaveDialogTitle, DocometreMessages.StimulusSaveNoExperiment);
+			return;
+		}
+		InputDialog inputDialog = new InputDialog(getShell(), DocometreMessages.StimulusSaveDialogTitle, NLS.bind(DocometreMessages.StimulusSaveDialogMessage, experiment.getName()), saveFolder, 
+				value -> getSaveFolderError(experiment, value.trim()));
+		if(inputDialog.open() != InputDialog.OK) return;
+		saveFolder = inputDialog.getValue().trim();
+		IFolder folder = experiment.getFolder(saveFolder);
+		List<StimulusSignal> savedSignals = new ArrayList<>();
+		try {
+			ResourcesPlugin.getWorkspace().run(monitor -> {
+				if(!folder.exists()) {
+					folder.create(true, true, monitor);
+					ResourceProperties.setTypePersistentProperty(folder, ResourceType.FOLDER.toString());
+				} else if(ResourceType.getResourceType(folder) == ResourceType.ANY) ResourceProperties.setTypePersistentProperty(folder, ResourceType.FOLDER.toString());
+				for (StimulusSignal signal : modifiedSignals) {
+					IFile file = folder.getFile(signal.stimulus.getOutput() + ".samples");
+					ByteArrayInputStream contents = new ByteArrayInputStream(toBytes(signal.values));
+					if(file.exists()) file.setContents(contents, IResource.FORCE, monitor);
+					else file.create(contents, IResource.FORCE, monitor);
+					ResourceProperties.setTypePersistentProperty(file, ResourceType.SAMPLES.toString());
+					signal.stimulus = new Stimulus(signal.stimulus.getOutput(), file.getLocation().toOSString());
+					signal.modified = false;
+					savedSignals.add(signal);
+				}
+			}, experiment, IResource.NONE, null);
+		} catch (CoreException | RuntimeException e) {
+			Activator.logErrorMessageWithCause(e);
+			MessageDialog.openError(getShell(), DocometreMessages.StimulusSaveDialogTitle, NLS.bind(DocometreMessages.StimulusSaveError, saveFolder, e.getMessage()));
+		}
+		// Signals saved before an error are saved
+		for (StimulusSignal signal : savedSignals) outputsListViewer.update(signal, null);
+		updateSaveButton();
+		updateMessage();
+		// The experiments view is refreshed by the resources changes
+	}
+	
+	/*
+	 * Samples as in the .samples files : 32 bits floats, little endian
+	 */
+	private static byte[] toBytes(float[] values) {
+		float[] samples = values == null ? new float[0] : values;
+		ByteBuffer byteBuffer = ByteBuffer.allocate(samples.length * Float.BYTES).order(ByteOrder.LITTLE_ENDIAN);
+		byteBuffer.asFloatBuffer().put(samples);
+		return byteBuffer.array();
+	}
+	
+	/**
+	 * Stimuli of the block after the edition : the outputs of the list, in the same order, with their files
+	 * (absolute paths, those of the saved signals for the saved ones). The outputs added in the editor 
+	 * whose signal has not been saved have no file : they are not stimuli.
+	 */
+	public List<Stimulus> getStimuli() {
+		List<Stimulus> stimuli = new ArrayList<>();
+		for (StimulusSignal signal : signals) {
+			if(signal.added && signal.stimulus.getAbsolutePathToFile().isEmpty()) continue;
+			stimuli.add(signal.stimulus);
+		}
+		return stimuli;
 	}
 	
 	@Override

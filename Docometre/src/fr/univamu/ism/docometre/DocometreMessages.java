@@ -1265,6 +1265,14 @@ public final class DocometreMessages extends NLS {
 	public static String StimulusInitialStateTimeLabel;
 	public static String StimulusValueNotInPeriod;
 	public static String StimulusValueTooHigh;
+	public static String StimulusEditorSaveButton;
+	public static String StimulusSaveDialogTitle;
+	public static String StimulusSaveDialogMessage;
+	public static String StimulusSaveFolderNotFolder;
+	public static String StimulusSaveNoExperiment;
+	public static String StimulusSaveError;
+	public static String StimulusEditorCloseTitle;
+	public static String StimulusEditorCloseQuestion;
 	
 	// Data Editor
 	public static String SampleFrequencyDialogTitle;

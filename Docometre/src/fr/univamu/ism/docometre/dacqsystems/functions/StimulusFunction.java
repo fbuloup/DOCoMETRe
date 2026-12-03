@@ -582,6 +582,14 @@ public class StimulusFunction extends GenericFunction {
 			public void widgetSelected(SelectionEvent e) {
 				StimulusEditorDialog stimulusEditorDialog = new StimulusEditorDialog(editButton.getShell(), process, new ArrayList<>(editedStimuli), proposal);
 				stimulusEditorDialog.open();
+				// Outputs added or removed and files of the saved signals : saved when this dialog is validated
+				List<Stimulus> stimuli = stimulusEditorDialog.getStimuli();
+				if(!stimuli.equals(editedStimuli)) {
+					editedStimuli.clear();
+					editedStimuli.addAll(stimuli);
+					stimuliTableViewer.refresh();
+					stimuliChanged();
+				}
 			}
 		});
 		
