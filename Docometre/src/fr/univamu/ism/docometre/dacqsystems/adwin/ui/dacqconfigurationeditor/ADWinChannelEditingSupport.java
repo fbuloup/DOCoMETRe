@@ -272,6 +272,13 @@ public class ADWinChannelEditingSupport extends EditingSupport implements Proper
 	@Override
 	protected boolean canEdit(Object element) {
 		if(property == ADWinAnInChannelProperties.CALIBRATED) return element instanceof Channel && ADWinAnInChannelProperties.CALIBRATION.isCalibrated((Channel)element);
+		if(property == ADWinDigInOutChannelProperties.STIMULUS) {
+			// A digital input can't be a stimulus. It can only be unchecked if it is (configuration saved before this check)
+			if(!(element instanceof Channel)) return false;
+			Channel channel = (Channel) element;
+			boolean isOutput = ADWinDigInOutChannelProperties.OUTPUT.equals(channel.getProperty(ADWinDigInOutChannelProperties.IN_OUT));
+			return isOutput || "true".equals(channel.getProperty(ADWinDigInOutChannelProperties.STIMULUS));
+		}
 		return true;
 	}
 
