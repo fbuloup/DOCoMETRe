@@ -673,6 +673,19 @@ public class Script implements Serializable {
 	private String indentCode(Object context, String code, String initialIndent) {
 		if(code.equals("")) return "";
 		if(!indentCode) return code;
+		return indent(context, code, initialIndent);
+	}
+	
+	/**
+	 * Indents code as in the generated source code : lines inside IF, DO, FOR... blocks 
+	 * (according to the language of the context) are indented with tabs
+	 * @param context the ADwin or Arduino Uno process, or the data processing script
+	 * @param code the unindented code
+	 * @param initialIndent the indentation of the first line
+	 * @return the indented code
+	 */
+	public static String indent(Object context, String code, String initialIndent) {
+		if(code == null || code.equals("")) return "";
 		String[] lines = code.split("\n");
 		String indent = initialIndent;
 		code = "";
