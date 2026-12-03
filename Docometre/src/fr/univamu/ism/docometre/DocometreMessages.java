@@ -1211,6 +1211,21 @@ public final class DocometreMessages extends NLS {
 	// Stimulus function
 	public static String PathToFileLabel;
 	public static String PathToFileTooltip;
+	public static String StimuliLabel;
+	public static String StimulusOutputColumn;
+	public static String StimulusFileColumn;
+	public static String AddStimulusButton;
+	public static String AddStimulusButtonTooltip;
+	public static String RemoveStimulusButton;
+	public static String RemoveStimulusButtonTooltip;
+	public static String StimulusFileDialogTitle;
+	public static String NoStimulusDefined;
+	public static String StimulusOutputEmpty;
+	public static String StimulusOutputDuplicated;
+	public static String StimulusFileEmpty;
+	public static String StimulusOutputNotDeclared;
+	public static String StimulusFileNotFound;
+	public static String StimulusOutputUsedInAnotherBlock;
 	
 	// Data Editor
 	public static String SampleFrequencyDialogTitle;

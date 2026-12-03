@@ -41,25 +41,42 @@
  ******************************************************************************/
 package fr.univamu.ism.docometre.dacqsystems.functions;
 
+import java.io.File;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
+import org.eclipse.jface.dialogs.IMessageProvider;
 import org.eclipse.jface.dialogs.TitleAreaDialog;
+import org.eclipse.jface.layout.TableColumnLayout;
 import org.eclipse.jface.viewers.ArrayContentProvider;
-import org.eclipse.jface.viewers.ComboViewer;
+import org.eclipse.jface.viewers.CellEditor;
+import org.eclipse.jface.viewers.ColumnLabelProvider;
+import org.eclipse.jface.viewers.ColumnViewerToolTipSupport;
+import org.eclipse.jface.viewers.ColumnWeightData;
+import org.eclipse.jface.viewers.ComboBoxViewerCellEditor;
+import org.eclipse.jface.viewers.DialogCellEditor;
+import org.eclipse.jface.viewers.EditingSupport;
+import org.eclipse.jface.viewers.IStructuredSelection;
 import org.eclipse.jface.viewers.LabelProvider;
+import org.eclipse.jface.viewers.TableViewer;
+import org.eclipse.jface.viewers.TableViewerColumn;
 import org.eclipse.osgi.util.NLS;
 import org.eclipse.swt.SWT;
-import org.eclipse.swt.events.ModifyEvent;
-import org.eclipse.swt.events.ModifyListener;
+import org.eclipse.swt.events.SelectionAdapter;
+import org.eclipse.swt.events.SelectionEvent;
 import org.eclipse.swt.layout.GridData;
 import org.eclipse.swt.layout.GridLayout;
 import org.eclipse.swt.widgets.Button;
 import org.eclipse.swt.widgets.Composite;
+import org.eclipse.swt.widgets.Control;
+import org.eclipse.swt.widgets.FileDialog;
 import org.eclipse.swt.widgets.Label;
-import org.eclipse.swt.widgets.Text;
-import org.eclipse.ui.PlatformUI;
 
 import fr.univamu.ism.docometre.DocometreMessages;
 import fr.univamu.ism.docometre.dacqsystems.Channel;
@@ -69,12 +86,20 @@ import fr.univamu.ism.docometre.dacqsystems.Process;
 import fr.univamu.ism.docometre.dacqsystems.adwin.ADWinDACQConfiguration;
 import fr.univamu.ism.docometre.dacqsystems.adwin.ADWinDACQConfigurationProperties;
 import fr.univamu.ism.docometre.dacqsystems.adwin.ADWinProcess;
-import fr.univamu.ism.docometre.dialogs.DialogSelectionHandler;
 import fr.univamu.ism.docometre.scripteditor.actions.FunctionFactory;
 import fr.univamu.ism.process.Block;
-import fr.univamu.ism.process.Operator;
+import fr.univamu.ism.process.ScriptSegment;
 import fr.univamu.ism.process.ScriptSegmentType;
 
+/**
+ * Generation, on one or several outputs (analog or digital outputs, variables) declared as stimulus
+ * in the ADwin DACQ configuration, of the samples read in ".samples" files (32 bits floats).
+ * 
+ * The stimuli of the block are stored in its properties with indexed keys : stimuliNumberKey gives
+ * their number N, outputKey_i and absolutePathToFileKey_i (0 <= i < N) the output and the file of each one.
+ * A block saved before the management of several stimuli (only outputKey and absolutePathToFileKey,
+ * without stimuliNumberKey) is read as a block with this single stimulus.
+ */
 public class StimulusFunction extends GenericFunction {
 
 	public static final String functionFileName = "STIMULUS.FUN";
@@ -85,12 +110,132 @@ public class StimulusFunction extends GenericFunction {
 	public static final String outputKey = "output";
 	public static final String frequencyRatioKey = "frequencyRatio";
 	public static final String transferNumberKey = "transferNumber";
+	public static final String stimuliNumberKey = "stimuliNumber";
+	
+	/**
+	 * One stimulus of the block : the output on which the samples of the file are generated
+	 */
+	public static final class Stimulus {
+		
+		private String output;
+		private String absolutePathToFile;
+		
+		public Stimulus(String output, String absolutePathToFile) {
+			this.output = output == null ? "" : output;
+			this.absolutePathToFile = absolutePathToFile == null ? "" : absolutePathToFile;
+		}
+		
+		public String getOutput() {
+			return output;
+		}
+		
+		public String getAbsolutePathToFile() {
+			return absolutePathToFile;
+		}
+		
+	}
 	
 	private transient TitleAreaDialog titleAreaDialog;
+	private transient Process guiProcess;
+	private transient String[] guiProposal;
+	private transient List<Stimulus> editedStimuli;
 	
 	@Override
 	public String getFunctionFileName() {
 		return functionFileName;
+	}
+	
+	public static String getOutputKey(int index) {
+		return outputKey + "_" + index;
+	}
+	
+	public static String getAbsolutePathToFileKey(int index) {
+		return absolutePathToFileKey + "_" + index;
+	}
+	
+	/**
+	 * Stimuli stored in these properties of a stimulus block, in the old format (a single stimulus) or
+	 * in the new one (indexed keys)
+	 */
+	public static List<Stimulus> getStimuli(Map<String, String> properties) {
+		List<Stimulus> stimuli = new ArrayList<>();
+		String stimuliNumber = properties.get(stimuliNumberKey);
+		if(stimuliNumber != null) {
+			int number = 0;
+			try {
+				number = Integer.parseInt(stimuliNumber.trim());
+			} catch (NumberFormatException e) {
+				number = 0;
+			}
+			for (int i = 0; i < number; i++) {
+				stimuli.add(new Stimulus(properties.get(getOutputKey(i)), properties.get(getAbsolutePathToFileKey(i))));
+			}
+		} else {
+			// Block saved before the management of several stimuli
+			String output = properties.get(outputKey);
+			String absolutePathToFile = properties.get(absolutePathToFileKey);
+			boolean hasOutput = output != null && !output.isEmpty();
+			boolean hasFile = absolutePathToFile != null && !absolutePathToFile.isEmpty();
+			if(hasOutput || hasFile) stimuli.add(new Stimulus(output, absolutePathToFile));
+		}
+		return stimuli;
+	}
+	
+	/**
+	 * Stimuli of this block, as saved
+	 */
+	public List<Stimulus> getStimuli() {
+		return getStimuli(getProperties());
+	}
+	
+	/**
+	 * File of the stimulus of this block generated on this output, null if this output is not a stimulus of this block
+	 */
+	public String getStimulusFile(String output) {
+		if(output == null) return null;
+		for (Stimulus stimulus : getStimuli()) {
+			if(output.equals(stimulus.getOutput())) return stimulus.getAbsolutePathToFile();
+		}
+		return null;
+	}
+	
+	/**
+	 * Activated stimulus blocks of the process, in the order of its initialize, loop and finalize segments
+	 */
+	public static List<StimulusFunction> getActivatedStimulusFunctions(Process process) {
+		List<StimulusFunction> stimulusFunctions = new ArrayList<>();
+		ScriptSegment[] scriptSegments = new ScriptSegment[] {process.getInitializeBlocksContainer(), process.getLoopBlocksContainer(), process.getFinalizeBlocksContainer()};
+		for (ScriptSegment scriptSegment : scriptSegments) {
+			if(scriptSegment == null || scriptSegment.getBlocks() == null) continue;
+			for (Block block : scriptSegment.getBlocks()) {
+				if(block instanceof StimulusFunction && block.isActivated()) stimulusFunctions.add((StimulusFunction) block);
+			}
+		}
+		return stimulusFunctions;
+	}
+	
+	/**
+	 * File of the stimulus generated on this output by the first activated stimulus block of the process
+	 * which generates it, null if no activated stimulus block generates it
+	 */
+	public static String getStimulusFile(Process process, String output) {
+		for (StimulusFunction stimulusFunction : getActivatedStimulusFunctions(process)) {
+			String file = stimulusFunction.getStimulusFile(output);
+			if(file != null) return file;
+		}
+		return null;
+	}
+	
+	/*
+	 * The stimuli edited in the dialog are entirely written in the transient properties at each
+	 * change : they are those saved when the dialog is validated (see ModifyFunctionalBlockCommand)
+	 */
+	private void updateTransientProperties() {
+		getTransientProperties().put(stimuliNumberKey, String.valueOf(editedStimuli.size()));
+		for (int i = 0; i < editedStimuli.size(); i++) {
+			getTransientProperties().put(getOutputKey(i), editedStimuli.get(i).getOutput());
+			getTransientProperties().put(getAbsolutePathToFileKey(i), editedStimuli.get(i).getAbsolutePathToFile());
+		}
 	}
 	
 	@Override
@@ -100,79 +245,254 @@ public class StimulusFunction extends GenericFunction {
 		this.titleAreaDialog = (TitleAreaDialog) titleAreaDialog;
 		Process process = (Process) context;
 		DACQConfiguration dacqConfiguration = process.getDACQConfiguration();
+		String[] stimuliProposal = new String[0];
+		if(dacqConfiguration instanceof ADWinDACQConfiguration) stimuliProposal = dacqConfiguration.getStimuliProposal();
+		final String[] proposal = stimuliProposal;
+		guiProcess = process;
+		guiProposal = proposal;
+		
+		editedStimuli = getStimuli();
+		// Stimuli of a previous cancelled edition must not be saved
+		updateTransientProperties();
 		
 		Composite container  = (Composite) parent;
 		Composite paramContainer = new Composite(container, SWT.NORMAL);
 		paramContainer.setLayoutData(new GridData(SWT.FILL, SWT.FILL, true, true));
 		paramContainer.setLayout(new GridLayout(3, false));
 		
-		Label fileLabel = new Label(paramContainer, SWT.NORMAL);
-		fileLabel.setLayoutData(new GridData(SWT.RIGHT, SWT.CENTER, false, false));
-		fileLabel.setText(DocometreMessages.PathToFileLabel);
-		fileLabel.setToolTipText(DocometreMessages.PathToFileTooltip);
+		Label stimuliLabel = new Label(paramContainer, SWT.NORMAL);
+		stimuliLabel.setLayoutData(new GridData(SWT.RIGHT, SWT.TOP, false, false));
+		stimuliLabel.setText(DocometreMessages.StimuliLabel);
+		stimuliLabel.setToolTipText(DocometreMessages.PathToFileTooltip);
 		
-		Text pathText = new Text(paramContainer, SWT.READ_ONLY | SWT.BORDER);
-		pathText.setLayoutData(new GridData(SWT.FILL, SWT.FILL, true, false));
-		pathText.setText(getProperty(absolutePathToFileKey, ""));
-		pathText.addModifyListener(new ModifyListener() {
-			@Override
-			public void modifyText(ModifyEvent e) {
-				getTransientProperties().put(absolutePathToFileKey, pathText.getText());
-			}
-		});
+		Composite tableContainer = new Composite(paramContainer, SWT.NORMAL);
+		GridData tableGridData = new GridData(SWT.FILL, SWT.FILL, true, true);
+		tableGridData.widthHint = 600;
+		tableGridData.heightHint = 150;
+		tableContainer.setLayoutData(tableGridData);
+		TableColumnLayout tableColumnLayout = new TableColumnLayout();
+		tableContainer.setLayout(tableColumnLayout);
 		
-		Button browseButton = new Button(paramContainer, SWT.FLAT);
-		browseButton.setLayoutData(new GridData(SWT.FILL, SWT.FILL, false, false));
-		browseButton.setText(DocometreMessages.Browse);
-		browseButton.addSelectionListener(new DialogSelectionHandler(pathText, false, PlatformUI.getWorkbench().getActiveWorkbenchWindow().getShell()));
+		TableViewer stimuliTableViewer = new TableViewer(tableContainer, SWT.BORDER | SWT.FULL_SELECTION | SWT.MULTI);
+		stimuliTableViewer.getTable().setHeaderVisible(true);
+		stimuliTableViewer.getTable().setLinesVisible(true);
+		stimuliTableViewer.setContentProvider(ArrayContentProvider.getInstance());
+		ColumnViewerToolTipSupport.enableFor(stimuliTableViewer);
 		
-		Label channelLabel = new Label(paramContainer, SWT.NORMAL);
-		channelLabel.setLayoutData(new GridData(SWT.RIGHT, SWT.CENTER, false, false));
-		channelLabel.setText(DocometreMessages.ChannelName_Label);
-		
-		ComboViewer channelComboViewer = new ComboViewer(paramContainer, SWT.BORDER | SWT.READ_ONLY);
-		channelComboViewer.getCombo().setLayoutData(new GridData(SWT.FILL, SWT.FILL, true, false, 2, 1));
-		channelComboViewer.getCombo().addModifyListener(new ModifyListener() {
-			
-			@Override
-			public void modifyText(ModifyEvent e) {
-				StimulusFunction.this.titleAreaDialog.setErrorMessage(null);
-				String[] input = (String[])channelComboViewer.getInput();
-				if(input == null) return;
-				if(!Arrays.asList(input).contains(channelComboViewer.getCombo().getText())) {
-					Pattern pattern = Pattern.compile("[-]?\\d+(\\.\\d+)?");
-					Matcher matcher = pattern.matcher(channelComboViewer.getCombo().getText());
-					if(!matcher.matches()) {
-						String message = NLS.bind(DocometreMessages.FloatValueNotValidLabel, channelComboViewer.getCombo().getText());
-						StimulusFunction.this.titleAreaDialog.setErrorMessage(message);
-					}
-				}
-			}
-		});
-		channelComboViewer.setContentProvider(ArrayContentProvider.getInstance());
-		channelComboViewer.setLabelProvider(new LabelProvider(){
+		// Output column
+		TableViewerColumn outputColumn = new TableViewerColumn(stimuliTableViewer, SWT.NONE);
+		outputColumn.getColumn().setText(DocometreMessages.StimulusOutputColumn);
+		tableColumnLayout.setColumnData(outputColumn.getColumn(), new ColumnWeightData(30, 120, true));
+		outputColumn.setLabelProvider(new ColumnLabelProvider() {
 			@Override
 			public String getText(Object element) {
-				if(element instanceof Operator) return ((Operator)element).getValue();
-				return super.getText(element);
+				return ((Stimulus)element).getOutput();
 			}
 		});
-		if(dacqConfiguration instanceof ADWinDACQConfiguration) channelComboViewer.setInput(dacqConfiguration.getStimuliProposal());
-		channelComboViewer.getCombo().addModifyListener(new ModifyListener() {
+		outputColumn.setEditingSupport(new EditingSupport(stimuliTableViewer) {
+			private ComboBoxViewerCellEditor cellEditor;
 			@Override
-			public void modifyText(ModifyEvent e) {
-				getTransientProperties().put(outputKey, channelComboViewer.getCombo().getText());
+			protected CellEditor getCellEditor(Object element) {
+				if(cellEditor == null) {
+					cellEditor = new ComboBoxViewerCellEditor(stimuliTableViewer.getTable(), SWT.READ_ONLY);
+					cellEditor.setContentProvider(ArrayContentProvider.getInstance());
+					cellEditor.setLabelProvider(new LabelProvider());
+					cellEditor.setInput(proposal);
+				}
+				return cellEditor;
+			}
+			@Override
+			protected boolean canEdit(Object element) {
+				return true;
+			}
+			@Override
+			protected Object getValue(Object element) {
+				return ((Stimulus)element).getOutput();
+			}
+			@Override
+			protected void setValue(Object element, Object value) {
+				if(value == null) return;
+				((Stimulus)element).output = value.toString();
+				stimuliTableViewer.update(element, null);
+				stimuliChanged();
 			}
 		});
-		String value  = getProperty(outputKey, "");
-		channelComboViewer.getCombo().setText(value);
+		
+		// File column
+		TableViewerColumn fileColumn = new TableViewerColumn(stimuliTableViewer, SWT.NONE);
+		fileColumn.getColumn().setText(DocometreMessages.StimulusFileColumn);
+		tableColumnLayout.setColumnData(fileColumn.getColumn(), new ColumnWeightData(70, 200, true));
+		fileColumn.setLabelProvider(new ColumnLabelProvider() {
+			@Override
+			public String getText(Object element) {
+				return ((Stimulus)element).getAbsolutePathToFile();
+			}
+			@Override
+			public String getToolTipText(Object element) {
+				return ((Stimulus)element).getAbsolutePathToFile();
+			}
+		});
+		fileColumn.setEditingSupport(new EditingSupport(stimuliTableViewer) {
+			private DialogCellEditor cellEditor;
+			@Override
+			protected CellEditor getCellEditor(Object element) {
+				if(cellEditor == null) {
+					cellEditor = new DialogCellEditor(stimuliTableViewer.getTable()) {
+						@Override
+						protected Object openDialogBox(Control cellEditorWindow) {
+							return openStimulusFileDialog(cellEditorWindow, (String) getValue());
+						}
+					};
+				}
+				return cellEditor;
+			}
+			@Override
+			protected boolean canEdit(Object element) {
+				return true;
+			}
+			@Override
+			protected Object getValue(Object element) {
+				return ((Stimulus)element).getAbsolutePathToFile();
+			}
+			@Override
+			protected void setValue(Object element, Object value) {
+				if(value == null) return;
+				((Stimulus)element).absolutePathToFile = value.toString();
+				stimuliTableViewer.update(element, null);
+				stimuliChanged();
+			}
+		});
+		
+		stimuliTableViewer.setInput(editedStimuli);
+		
+		// Add and remove buttons
+		Composite buttonsContainer = new Composite(paramContainer, SWT.NORMAL);
+		buttonsContainer.setLayoutData(new GridData(SWT.FILL, SWT.TOP, false, false));
+		GridLayout buttonsLayout = new GridLayout(1, true);
+		buttonsLayout.marginWidth = 0;
+		buttonsLayout.marginHeight = 0;
+		buttonsContainer.setLayout(buttonsLayout);
+		
+		Button addButton = new Button(buttonsContainer, SWT.PUSH);
+		addButton.setLayoutData(new GridData(SWT.FILL, SWT.TOP, true, false));
+		addButton.setText(DocometreMessages.AddStimulusButton);
+		addButton.setToolTipText(DocometreMessages.AddStimulusButtonTooltip);
+		addButton.addSelectionListener(new SelectionAdapter() {
+			@Override
+			public void widgetSelected(SelectionEvent e) {
+				String file = openStimulusFileDialog(addButton, null);
+				if(file == null) return;
+				// First output declared as stimulus and not yet used by this block
+				Set<String> usedOutputs = new HashSet<>();
+				for (Stimulus stimulus : editedStimuli) usedOutputs.add(stimulus.getOutput());
+				String output = "";
+				for (String item : proposal) {
+					if(!usedOutputs.contains(item)) {
+						output = item;
+						break;
+					}
+				}
+				Stimulus stimulus = new Stimulus(output, file);
+				editedStimuli.add(stimulus);
+				stimuliTableViewer.refresh();
+				stimuliTableViewer.reveal(stimulus);
+				stimuliChanged();
+				stimuliTableViewer.editElement(stimulus, 0);
+			}
+		});
+		
+		Button removeButton = new Button(buttonsContainer, SWT.PUSH);
+		removeButton.setLayoutData(new GridData(SWT.FILL, SWT.TOP, true, false));
+		removeButton.setText(DocometreMessages.RemoveStimulusButton);
+		removeButton.setToolTipText(DocometreMessages.RemoveStimulusButtonTooltip);
+		removeButton.setEnabled(false);
+		removeButton.addSelectionListener(new SelectionAdapter() {
+			@Override
+			public void widgetSelected(SelectionEvent e) {
+				IStructuredSelection selection = stimuliTableViewer.getStructuredSelection();
+				if(selection.isEmpty()) return;
+				editedStimuli.removeAll(selection.toList());
+				stimuliTableViewer.refresh();
+				removeButton.setEnabled(false);
+				stimuliChanged();
+			}
+		});
+		stimuliTableViewer.addSelectionChangedListener(event -> removeButton.setEnabled(!event.getSelection().isEmpty()));
 		
 		addCommentField(paramContainer, 2, context);
+		
+		validate();
 		
 		return paramContainer;
 	}
 	
+	private void stimuliChanged() {
+		updateTransientProperties();
+		validate();
+	}
 	
+	/*
+	 * Error messages (validation not allowed) and warning messages of the dialog
+	 */
+	private void validate() {
+		if(titleAreaDialog == null || guiProcess == null) return;
+		
+		String errorMessage = null;
+		List<String> warningMessages = new ArrayList<>();
+		
+		if(editedStimuli.isEmpty()) errorMessage = DocometreMessages.NoStimulusDefined;
+		
+		Set<String> outputs = new HashSet<>();
+		List<String> proposalList = Arrays.asList(guiProposal);
+		for (int i = 0; i < editedStimuli.size() && errorMessage == null; i++) {
+			Stimulus stimulus = editedStimuli.get(i);
+			String output = stimulus.getOutput();
+			String file = stimulus.getAbsolutePathToFile();
+			if(output.isEmpty()) {
+				errorMessage = NLS.bind(DocometreMessages.StimulusOutputEmpty, i + 1);
+			} else if(!outputs.add(output)) {
+				errorMessage = NLS.bind(DocometreMessages.StimulusOutputDuplicated, output);
+			} else if(file.isEmpty()) {
+				errorMessage = NLS.bind(DocometreMessages.StimulusFileEmpty, output);
+			} else {
+				if(!proposalList.contains(output)) warningMessages.add(NLS.bind(DocometreMessages.StimulusOutputNotDeclared, output));
+				if(!(new File(file)).isFile()) warningMessages.add(NLS.bind(DocometreMessages.StimulusFileNotFound, file));
+			}
+		}
+		
+		if(errorMessage == null) {
+			// Outputs already generated by another activated stimulus block of the process
+			for (StimulusFunction stimulusFunction : getActivatedStimulusFunctions(guiProcess)) {
+				if(stimulusFunction == this) continue;
+				for (Stimulus stimulus : stimulusFunction.getStimuli()) {
+					if(outputs.contains(stimulus.getOutput())) 
+						warningMessages.add(NLS.bind(DocometreMessages.StimulusOutputUsedInAnotherBlock, stimulus.getOutput()));
+				}
+			}
+		}
+		
+		titleAreaDialog.setErrorMessage(errorMessage);
+		if(warningMessages.isEmpty()) {
+			titleAreaDialog.setMessage(NLS.bind(DocometreMessages.FunctionConfigurationDialog_Message, getDescription(guiProcess)));
+		} else {
+			titleAreaDialog.setMessage(String.join("\n", new LinkedHashSet<>(warningMessages)), IMessageProvider.WARNING);
+		}
+	}
+	
+	/*
+	 * Selection of a stimulus file, null if cancelled
+	 */
+	private String openStimulusFileDialog(Control control, String currentFile) {
+		FileDialog fileDialog = new FileDialog(control.getShell(), SWT.OPEN);
+		fileDialog.setText(DocometreMessages.StimulusFileDialogTitle);
+		fileDialog.setFilterExtensions(new String[] {"*.samples", "*.*"});
+		if(currentFile != null && !currentFile.isEmpty()) {
+			File file = new File(currentFile);
+			if(file.getParent() != null) fileDialog.setFilterPath(file.getParent());
+			fileDialog.setFileName(file.getName());
+		}
+		return fileDialog.open();
+	}
 	
 	@Override
 	public String getCode(Object context, Object step, Object...objects) {
@@ -182,29 +502,31 @@ public class StimulusFunction extends GenericFunction {
 		
 		if(process instanceof ADWinProcess) {
 			if(step == ScriptSegmentType.INITIALIZE || step == ScriptSegmentType.LOOP || step == ScriptSegmentType.FINALIZE) {
-				
-				String output = getProperty(outputKey, "");
-				String transferNumber = "0";
 				DACQConfiguration dacqConfiguration = process.getDACQConfiguration();
 				float globalFrequency = Float.parseFloat(dacqConfiguration.getProperty(ADWinDACQConfigurationProperties.GLOBAL_FREQUENCY));
-				float frequency = globalFrequency;
 				Channel[] channels = dacqConfiguration.getChannels();
-				for (Channel channel : channels) {
-					if(channel.getProperty(ChannelProperties.NAME).equals(output)) {
-						frequency = Float.parseFloat(channel.getProperty(ChannelProperties.SAMPLE_FREQUENCY));
-						transferNumber = channel.getProperty(ChannelProperties.TRANSFER_NUMBER);
-					}
-				}
-				int frequencyRatio = (int)(globalFrequency / frequency);
-				String absolutePathToFile = getProperty(absolutePathToFileKey, "");
+				String functionCode = FunctionFactory.getProperty(process, functionFileName, FUNCTION_CODE.toUpperCase());
 				
-				code = code + "\nREM Stimulus Function\n\n";
-				String key = FUNCTION_CODE;
-				String temporaryCode = FunctionFactory.getProperty(process, functionFileName, key.toUpperCase());
-				code = temporaryCode.replaceAll(outputKey, output).replace(absolutePathToFileKey, absolutePathToFile);
-				code = code.replaceAll(frequencyRatioKey, String.valueOf(frequencyRatio));
-				code = code.replaceAll(transferNumberKey, transferNumber);
-				code = code + "\n\n";
+				code = "\nREM Stimulus Function\n\n";
+				for (Stimulus stimulus : getStimuli()) {
+					String output = stimulus.getOutput();
+					if(output.isEmpty()) continue;
+					String transferNumber = "0";
+					float frequency = globalFrequency;
+					for (Channel channel : channels) {
+						if(channel.getProperty(ChannelProperties.NAME).equals(output)) {
+							frequency = Float.parseFloat(channel.getProperty(ChannelProperties.SAMPLE_FREQUENCY));
+							transferNumber = channel.getProperty(ChannelProperties.TRANSFER_NUMBER);
+						}
+					}
+					int frequencyRatio = (int)(globalFrequency / frequency);
+					// The path to file is replaced last : it may contain any of the other keys
+					String stimulusCode = functionCode.replaceAll(outputKey, Matcher.quoteReplacement(output));
+					stimulusCode = stimulusCode.replaceAll(frequencyRatioKey, String.valueOf(frequencyRatio));
+					stimulusCode = stimulusCode.replaceAll(transferNumberKey, Matcher.quoteReplacement(transferNumber));
+					stimulusCode = stimulusCode.replace(absolutePathToFileKey, stimulus.getAbsolutePathToFile());
+					code = code + stimulusCode + "\n\n";
+				}
 			}
 		}
 		return code;
