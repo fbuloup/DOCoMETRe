@@ -90,10 +90,10 @@ public class ModifyFunctionalBlockCommand extends Command {
 	@Override
 	public void undo() {
 		activateSegmentProcessEditor();
+		// The properties added by execute() must be removed too
+		function.getProperties().clear();
 		Set<String> keySet = oldProperties.keySet();
-		if(keySet.isEmpty()) {
-			function.getProperties().clear();
-		} else for (String key : keySet) {
+		for (String key : keySet) {
 			function.setProperty(key, oldProperties.get(key));
 		}
 		updateFigureLabel();

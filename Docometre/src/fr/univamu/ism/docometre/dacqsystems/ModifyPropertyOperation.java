@@ -56,6 +56,7 @@ import org.eclipse.osgi.util.NLS;
 
 import fr.univamu.ism.docometre.Activator;
 import fr.univamu.ism.docometre.dacqsystems.adwin.ADWinDACQConfiguration;
+import fr.univamu.ism.docometre.dacqsystems.adwin.ADWinDigInOutChannelProperties;
 import fr.univamu.ism.docometre.dacqsystems.adwin.ADWinDACQConfigurationProperties;
 import fr.univamu.ism.docometre.dacqsystems.adwin.ADWinVariable;
 import fr.univamu.ism.docometre.dacqsystems.arduinouno.ArduinoUnoAnInModule;
@@ -77,6 +78,8 @@ public class ModifyPropertyOperation extends AbstractOperation {
 	private String oldValue;
 	private AbstractElement element;
 	private Object uiElement;
+	// Stimulus unchecked because the digital channel became an input (see execute())
+	private boolean stimulusUnchecked;
 	
 	public ModifyPropertyOperation(Object uiElement, String label, Property property, AbstractElement element, String newValue, IUndoContext undoContext) {
 		super(label);
@@ -94,8 +97,20 @@ public class ModifyPropertyOperation extends AbstractOperation {
 		if(ArduinoUnoChannelProperties.USED.equals(property) && "true".equals(newValue)) {
 			applyChange = !checkIfAlreadyUsed();
 		}
+		// A digital input can't be a stimulus
+		if(ADWinDigInOutChannelProperties.STIMULUS.equals(property) && "true".equals(newValue)) {
+			applyChange = !ADWinDigInOutChannelProperties.INPUT.equals(element.getProperty(ADWinDigInOutChannelProperties.IN_OUT));
+		}
 		if(applyChange) {
 			element.setProperty(property, newValue);
+			// A digital output which becomes an input is no longer a stimulus
+			stimulusUnchecked = false;
+			if(ADWinDigInOutChannelProperties.IN_OUT.equals(property) && ADWinDigInOutChannelProperties.INPUT.equals(newValue)) {
+				if("true".equals(element.getProperty(ADWinDigInOutChannelProperties.STIMULUS))) {
+					element.setProperty(ADWinDigInOutChannelProperties.STIMULUS, "false");
+					stimulusUnchecked = true;
+				}
+			}
 			updateChannelsTransferNumber();
 			boolean globalFrequencyChanged = ArduinoUnoDACQConfigurationProperties.GLOBAL_FREQUENCY.equals(property);
 			globalFrequencyChanged = globalFrequencyChanged || ADWinDACQConfigurationProperties.GLOBAL_FREQUENCY.equals(property);
@@ -183,6 +198,7 @@ public class ModifyPropertyOperation extends AbstractOperation {
 	public IStatus undo(IProgressMonitor monitor, IAdaptable info) throws ExecutionException {
 		setFocus();
 		element.setProperty(property, oldValue);
+		if(stimulusUnchecked) element.setProperty(ADWinDigInOutChannelProperties.STIMULUS, "true");
 		updateChannelsTransferNumber();
 		boolean globalFrequencyChanged = ArduinoUnoDACQConfigurationProperties.GLOBAL_FREQUENCY.equals(property);
 		globalFrequencyChanged = globalFrequencyChanged || ADWinDACQConfigurationProperties.GLOBAL_FREQUENCY.equals(property);

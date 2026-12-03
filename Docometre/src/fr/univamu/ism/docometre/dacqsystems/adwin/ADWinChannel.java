@@ -52,7 +52,6 @@ import java.nio.FloatBuffer;
 import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
-import java.util.List;
 
 import org.apache.log4j.Logger;
 import org.eclipse.core.resources.IFolder;
@@ -71,8 +70,6 @@ import fr.univamu.ism.docometre.dacqsystems.Module;
 import fr.univamu.ism.docometre.dacqsystems.Process;
 import fr.univamu.ism.docometre.dacqsystems.Property;
 import fr.univamu.ism.docometre.dacqsystems.functions.StimulusFunction;
-import fr.univamu.ism.process.Block;
-import fr.univamu.ism.process.ScriptSegment;
 
 public class ADWinChannel extends Channel {
 
@@ -229,9 +226,8 @@ public class ADWinChannel extends Channel {
 			
 			if(isStimulus) {
 				generationRefillPeriodNanos = computeGenerationRefillPeriodNanos(process);
-				fileName = getStimulusFileName(process.getInitializeBlocksContainer());
-				if(fileName == null) fileName = getStimulusFileName(process.getLoopBlocksContainer());
-				if(fileName == null) fileName = getStimulusFileName(process.getFinalizeBlocksContainer());
+				// Deactivated stimulus blocks are ignored
+				fileName = StimulusFunction.getStimulusFile(process, getProperty(ChannelProperties.NAME));
 				if(fileName != null) {
 					inputFile = new FileInputStream(fileName);
 					fileChannel = inputFile.getChannel();
@@ -353,21 +349,6 @@ public class ADWinChannel extends Channel {
 		outputFile = null;
 	}
 	
-	private String getStimulusFileName(ScriptSegment scriptSegment) throws FileNotFoundException {
-		String fileName = null;
-		List<Block> blocks = scriptSegment.getBlocks();
-		for (Block block : blocks) {
-			if(block instanceof StimulusFunction) {
-				String output = ((StimulusFunction)block).getProperties().get(StimulusFunction.outputKey);
-				if(getProperty(ChannelProperties.NAME).equals(output)) {
-					fileName = ((StimulusFunction)block).getProperties().get(StimulusFunction.absolutePathToFileKey);
-					break;
-				}
-			}
-		}
-		return fileName;
-	}
-	
 	public void close(Process process) {
 		try {
 			boolean isRecorded = Boolean.valueOf(getProperty(ChannelProperties.RECORD));
@@ -400,9 +381,7 @@ public class ADWinChannel extends Channel {
 				if(inputFile != null) inputFile.close();
 				if(isRecorded) {
 					// This is a recorded stimulus
-					String stimulusFileName = getStimulusFileName(process.getInitializeBlocksContainer());
-					if(stimulusFileName == null) stimulusFileName = getStimulusFileName(process.getLoopBlocksContainer());
-					if(stimulusFileName == null) stimulusFileName = getStimulusFileName(process.getFinalizeBlocksContainer());
+					String stimulusFileName = StimulusFunction.getStimulusFile(process, getProperty(ChannelProperties.NAME));
 
 					if(stimulusFileName != null) {
 						String saveFileName = prefix + getProperty(ChannelProperties.NAME) + suffix;

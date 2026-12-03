@@ -209,7 +209,7 @@
 		<tr><td>Compute expression(s)</td><td>yes</td><td>yes</td></tr>
 		<tr><td>Terminate process</td><td>yes</td><td>yes</td></tr>
 		<tr><td>Transfer (send a channel or variable to the computer, when it is not auto transferred)</td><td>yes</td><td>-</td></tr>
-		<tr><td>Stimulus (generate an output from a stimulus file)</td><td>yes</td><td>-</td></tr>
+		<tr><td>Stimulus (generate one or several outputs from stimulus files)</td><td>yes</td><td>-</td></tr>
 		<tr><td>Averaging filter, Median filter, Binary median filter, Filtered derivator</td><td>yes</td><td>-</td></tr>
 		<tr><td>Serial port functions (read a byte, write bytes, ASCII characters, float or long values)</td><td>yes</td><td>-</td></tr>
 		<tr><td>JVL MAC141 servomotor functions (change mode, read and write registers)</td><td>yes</td><td>-</td></tr>
@@ -236,6 +236,79 @@
 		file of 32 bits floating point values: see
 		<a href="../advancedconcepts/createstimulusfile.html">How to create
 		stimulus file with Matlab or Python ?</a>.</p>
+	<p>A <b>Stimulus</b> block (ADwin) generates one or several signals: its
+		dialog shows a table with one row per stimulus, giving the output on
+		which it is generated and its samples file. <b>Add...</b> asks for the
+		samples file, then proposes the first output not yet used by the block;
+		the output and the file of a row are changed by clicking on them, and
+		<b>Remove</b> deletes the selected rows. <b>Edit...</b> opens the
+		stimulus editor: the channels of the stimuli are listed on the left
+		and the curves of the selected channels are displayed in the chart
+		(all of them when the editor is opened), with the actual sample
+		frequency of each channel. Above the list, the combo proposes the
+		outputs declared as stimulus which are not yet in the list (it is
+		empty and disabled when all of them are listed): <b>Add</b> adds the
+		selected one to the list, with the sample frequency of its channel
+		but without samples, so without curve yet. The context menu of the
+		list (or the <kbd>Delete</kbd> key) removes the selected channels,
+		which can then be added again. The signal of an analog output (channel of
+		an analog outputs module or float variable) or of a digital output
+		(channel of a digital inputs/outputs module or int variable, levels 0 and
+		1) is modified with the <b>Modify...</b> item of the context menu or with
+		a double click on the channel. For an analog output, the <b>Apply ...</b>
+		dialog has three tabs: <b>Constant</b>
+		(From, To, Amplitude), <b>Ramp</b> (from the first point From, Amplitude
+		to the second point To, Amplitude) and <b>Sine</b> (Constant + Amplitude
+		&times; sin(2&pi; &times; Frequency &times; t + Phase), t being measured
+		from From and the phase given in degrees). Times are in milliseconds: the
+		samples from From (included) to To (excluded) are modified. If To is
+		beyond the end of the signal, the signal is lengthened, the samples
+		between its end and From being 0. With <b>Add to existing values</b>
+		checked, the values of the shape are added to the samples instead of
+		replacing them. For a digital output, the dialog has two tabs:
+		<b>Level</b> (From, To, Amplitude 0 or 1) and <b>Square signal</b> (From,
+		To, Frequency, Initial state, Initial state time): in each period
+		(1 / Frequency, measured from From), the signal is at the initial state
+		during the initial state time, then at the opposite state until the end
+		of the period. The initial state time must be greater than 0 and less
+		than the period, and the frequency at most half the sample frequency.
+		With <b>Add to existing values</b> checked, the result is a logical OR
+		of the samples and of the shape. Each click on <b>Apply</b> modifies the signal and
+		updates its curve (the channel is added to the displayed channels if
+		needed); the dialog stays open until it is closed (close box or
+		<kbd>Escape</kbd>). This dialog is not modal: while it is open, the
+		displayed channels can be changed in the list and the chart can be
+		zoomed. <b>Modify...</b> on another channel makes the opened dialog
+		modify this channel (its name is in the title of the dialog), the typed
+		values being kept. The zoom of the chart is kept when the curves are
+		updated. When the kind of output (analog or digital) changes, the dialog
+		is opened again with the tabs of this kind.
+		<b>Save...</b> (next to <b>Close</b>) is enabled when signals have been
+		modified: it saves the modified signals at the root of the experiment,
+		in a folder named <b>Stimulus</b> by default (the name can be changed,
+		the folder is created if needed), as files <i>channel name</i>.samples;
+		existing files with the same names are overwritten. The saved files
+		become those of their stimuli in the table of the block, the channels
+		added in the editor are added to the table once their signal is saved
+		and the channels removed in the editor are removed from the table
+		(validated with the <b>OK</b> button of the block dialog). Closing the
+		editor while modified signals are not saved asks for confirmation.
+		The chart is the one chosen in the general
+		preferences: OpenGL with "SWT + OpenGL v2", SWT otherwise. Only the outputs whose
+		<b>Stimulus</b> column is checked in the DACQ configuration (analog
+		outputs, digital outputs and variables) are proposed. The dialog cannot
+		be validated while the block has no stimulus, while an output is used
+		twice in the block, or while a row has no output or no file. A warning
+		is displayed when a file does not exist on this computer, when an
+		output is no longer declared as stimulus, or when an output is also
+		generated by another stimulus block of the process: only the first
+		activated block found (Initialize, then Loop, then Finalize segment)
+		is then used. Deactivated stimulus blocks are ignored when the process
+		runs. Blocks created with previous versions, which generated a single
+		signal, are opened as blocks with one stimulus. Stimulus files should
+		preferably be placed in the experiment: their paths are then saved
+		relatively to it, and they follow the experiment when it is exported
+		(see <a href="importexport.html">Import and export</a>).</p>
 	<p>The dialog of the <b>Compute expression(s)</b> function has two tabs:
 		<b>Expressions List</b>, where each expression is typed, then added,
 		modified, deleted or moved; and <b>Source Code</b>, where all the

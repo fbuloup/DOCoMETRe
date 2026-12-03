@@ -1,9 +1,9 @@
 MENU_TITLE = Stimulus
-DESCRIPTION = Signal generation function
+DESCRIPTION = Generation of one or several signals from samples files
 MENU_TITLE_FR = Stimulus
 MENU_TITLE_PL = Bodziec
-DESCRIPTION_FR = Fonction de génération d'un signal
-DESCRIPTION_PL = Funkcja generowania sygnału
+DESCRIPTION_FR = Génération d'un ou plusieurs signaux à partir de fichiers d'échantillons
+DESCRIPTION_PL = Generowanie jednego lub kilku sygnałów z plików próbek
 # Several segments are available in ADBascic code :
 # HEADER, INCLUDE, DECLARATION, INITIALIZATION, ACQUISITION, RECOVERY, TRANSFER, EVENT, GENERATION and FINISH
 # The ADBasic function code you need to add in any segments INITIALIZATION, EVENT or FINISH may require contributions to any other segment.
@@ -12,6 +12,8 @@ DESCRIPTION_PL = Funkcja generowania sygnału
 # ADBasic code depends on sytem and cpu types. 
 # Finally the property keys FUNCTION_CODE (and optionally FUNCTION_CODE_SYSTEMTYPE_CPUTYPE) contain the effective ADBasic function code which will be added to
 # any of segments INITIALIZATION, EVENT or FINISH depending on the actual function position.
+# A stimulus block may generate several signals : FUNCTION_CODE is the code for one of them and is added
+# once for each stimulus of the block (see StimulusFunction.getCode()).
 # Take care of the fact that each key must be upper case !
 
 FUNCTION_CODE = REM STIMULUS - This file : absolutePathToFile\n\
