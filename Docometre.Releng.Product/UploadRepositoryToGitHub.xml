@@ -18,6 +18,17 @@
 		<os family="mac" />
 	</condition>
 
+	<!-- GitHub CLI : full path, as Eclipse launched from the Finder or the Dock (macOS) does not get the
+	     PATH of the shell (/usr/local/bin, /opt/homebrew/bin missing). May be set in github.properties
+	     (gh.executable=...), otherwise first one found below, otherwise "gh" from the PATH -->
+	<condition property="gh.executable" value="/usr/local/bin/gh">
+		<available file="/usr/local/bin/gh" />
+	</condition>
+	<condition property="gh.executable" value="/opt/homebrew/bin/gh">
+		<available file="/opt/homebrew/bin/gh" />
+	</condition>
+	<property name="gh.executable" value="gh"/>
+
 	<condition property="linux.present">
 		<available file="./target/products/DocometreProduct-linux.gtk.x86_64.zip" />
 	</condition>
@@ -60,7 +71,7 @@
 
 	<!-- Delete actual release -->
 	<target name="B1_delete-releases">
-		<exec executable="gh" failonerror="true">
+		<exec executable="${gh.executable}" failonerror="true">
 			<env key="GITHUB_TOKEN" value="${GH_TOKEN}"/>
 			<arg value="release"/>
 			<arg value="delete"/>
@@ -74,7 +85,7 @@
 	<!-- Create new release and upload ZIP and DMG files -->
 	<target name="C1_upload-releases">
 		<!-- Crée une release via GitHub CLI -->
-		<exec executable="gh" failonerror="true">
+		<exec executable="${gh.executable}" failonerror="true">
 			<env key="GITHUB_TOKEN" value="${GH_TOKEN}"/>
 			<arg value="release"/>
 			<arg value="create"/>
@@ -151,7 +162,7 @@
 	</target>
 
 	<target name="C3_Delete-zip-assets">
-		<exec executable="gh" failonerror="true">
+		<exec executable="${gh.executable}" failonerror="true">
 			<env key="GITHUB_TOKEN" value="${GH_TOKEN}"/>
 			<arg value="release"/>
 			<arg value="delete-asset"/>
