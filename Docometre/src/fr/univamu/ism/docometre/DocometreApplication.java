@@ -129,6 +129,8 @@ public class DocometreApplication implements IApplication {
 		// Language is set by framework at startup : relaunch if chosen language is not current one
 		String relaunchCommandLine = Languages.getStartupRelaunchCommandLine();
 		if(relaunchCommandLine != null) {
+			// macOS : relaunch through LaunchServices, the relaunch of the native launcher may fail (see MacOSRelauncher)
+			if(MacOSRelauncher.scheduleRelaunch(Languages.getRelaunchProgramArguments(Languages.getPreferredLanguage()))) return IApplication.EXIT_OK;
 			System.setProperty(IApplicationContext.EXIT_DATA_PROPERTY, relaunchCommandLine);
 			return IApplication.EXIT_RELAUNCH;
 		}
@@ -222,10 +224,19 @@ public class DocometreApplication implements IApplication {
 		try {
 			int returnCode = PlatformUI.createAndRunWorkbench(display, new ApplicationWorkbenchAdvisor());
 			Activator.logInfoMessage("createAndRunWorkbench return code : " + returnCode, getClass());
-			if (returnCode == PlatformUI.RETURN_RESTART)
+			if (returnCode == PlatformUI.RETURN_RESTART) {
+				// macOS : the restart of the native launcher may fail silently (application closed
+				// and not started again, especially after a p2 update) : DOCoMETRe is relaunched
+				// through LaunchServices (open -n) once this instance has ended, with the chosen
+				// language (see MacOSRelauncher)
+				if(MacOSRelauncher.scheduleRelaunch(Languages.getRelaunchProgramArguments(Languages.getPreferredLanguage()))) {
+					// Relaunch data set by the workbench (p2 update) or by the appearance preferences : not used
+					System.clearProperty(IApplicationContext.EXIT_DATA_PROPERTY);
+					return IApplication.EXIT_OK;
+				}
 				// Relaunch is requested by appearance preferences to apply chosen language
 				return Languages.isRelaunchRequested() ? IApplication.EXIT_RELAUNCH : IApplication.EXIT_RESTART;
-			else
+			} else
 				return IApplication.EXIT_OK;
 		} finally {
 			display.dispose();
