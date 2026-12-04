@@ -4,7 +4,9 @@ import org.eclipse.swt.SWT;
 import org.eclipse.swt.graphics.Point;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Control;
+import org.eclipse.swt.widgets.Display;
 import org.eclipse.swt.widgets.Event;
+import org.eclipse.swt.widgets.Listener;
 
 import com.jogamp.newt.event.KeyAdapter;
 import com.jogamp.newt.event.KeyEvent;
@@ -36,6 +38,12 @@ final class NewtGLHost extends GLHost {
     // ignore a repeated key within a short delay
     private long lastForwardedWhen = -1;
     private short lastForwardedKeyCode = 0;
+
+    // Display filter on SWT.Show / SWT.Hide: keeps the NEWT window visibility in step
+    // with the SWT canvas visibility (see syncVisibility)
+    private Listener visibilityFilter;
+    private Display visibilityDisplay;
+    private boolean visibilitySyncPending;
 
 	NewtGLHost(Composite parent, GLCapabilities capabilities, GLChartRenderer renderer) {
 		glWindow = GLWindow.create(capabilities);
@@ -75,11 +83,70 @@ final class NewtGLHost extends GLHost {
 		attachKeyboardInput(renderer);
 		animator = new FPSAnimator(glWindow, FPS, true);
 		canvas.addListener(SWT.Dispose, e -> close());
+		attachVisibilityTracking();
 		try {
 			animator.start();
 		} catch (RuntimeException | Error e) {
 			close();
 			throw e;
+		}
+	}
+
+	/**
+	 * The NEWT window is a native window placed over the SWT canvas, not a view of
+	 * the SWT hierarchy : NewtCanvasSWT hides it only when the canvas itself is
+	 * hidden (SWT.Show / SWT.Hide of the canvas). When an ancestor is hidden (other
+	 * editor tab selected, perspective without the editor area, minimized part
+	 * stack...), the canvas receives no event and the NEWT window stays visible,
+	 * in front of the other parts. The NEWT window visibility is therefore
+	 * synchronized with {@link Control#isVisible()} (which takes the ancestors and
+	 * the shell into account) on each Show / Hide of any widget (display filter :
+	 * the ancestors may change, the workbench reparents the editor area) and on
+	 * each paint, resize or move of the canvas.
+	 */
+	private void attachVisibilityTracking() {
+		Display display = canvas.getDisplay();
+		visibilityDisplay = display;
+		visibilityFilter = e -> {
+			syncVisibility();
+			// Again once the event is processed : the Show / Hide event may be sent
+			// before the visibility of the widget is changed
+			if (!visibilitySyncPending && !canvas.isDisposed()) {
+				visibilitySyncPending = true;
+				display.asyncExec(() -> {
+					visibilitySyncPending = false;
+					syncVisibility();
+				});
+			}
+		};
+		display.addFilter(SWT.Show, visibilityFilter);
+		display.addFilter(SWT.Hide, visibilityFilter);
+		Listener canvasListener = e -> syncVisibility();
+		canvas.addListener(SWT.Paint, canvasListener);
+		canvas.addListener(SWT.Resize, canvasListener);
+		canvas.addListener(SWT.Move, canvasListener);
+		display.asyncExec(this::syncVisibility);
+	}
+
+	/** Shows / hides the NEWT window according to the visibility of the SWT canvas. */
+	private void syncVisibility() {
+		if (canvas == null || canvas.isDisposed() || !glWindow.isNativeValid())
+			return;
+		boolean visible = canvas.isVisible();
+		if (glWindow.isVisible() != visible)
+			glWindow.setVisible(true, visible);
+	}
+
+	/** Removes the display filter added by {@link #attachVisibilityTracking()}. */
+	private void detachVisibilityTracking() {
+		Listener filter = visibilityFilter;
+		visibilityFilter = null;
+		if (filter == null)
+			return;
+		Display display = visibilityDisplay;
+		if (display != null && !display.isDisposed()) {
+			display.removeFilter(SWT.Show, filter);
+			display.removeFilter(SWT.Hide, filter);
 		}
 	}
 
@@ -471,6 +538,7 @@ final class NewtGLHost extends GLHost {
 
 	@Override
 	protected void destroy() {
+		detachVisibilityTracking();
 		animator.stop();
 		if (!canvas.isDisposed())
 			canvas.dispose();
