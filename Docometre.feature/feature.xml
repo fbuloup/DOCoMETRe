@@ -6,7 +6,12 @@
       provider-name="ISM">
 
    <description>
-      -- 2026-12-04
+      -- 2026-12-04 (2)
+ADDED : Nothing
+FIXED :
+* Ant release script: run gh from its full path 
+on macOS
+-- 2026-12-04
 ADDED : Nothing
 FIXED :
 * macOS : OpenGL charts are now hidden when their
