@@ -156,6 +156,19 @@ public final class Languages {
 	}
 	
 	/*
+	 * Program arguments to relaunch DOCoMETRe with this language through the open command (macOS,
+	 * see MacOSRelauncher) : -nl argument, none for SYSTEM
+	 */
+	public static List<String> getRelaunchProgramArguments(String language) {
+		List<String> arguments = new ArrayList<>();
+		if(language != null && !SYSTEM.equals(language)) {
+			arguments.add(CMD_NL);
+			arguments.add(language);
+		}
+		return arguments;
+	}
+	
+	/*
 	 * Value of -nl program argument, null if none
 	 */
 	public static String getLanguageArgument() {

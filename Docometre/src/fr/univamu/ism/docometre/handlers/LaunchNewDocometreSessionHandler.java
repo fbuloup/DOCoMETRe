@@ -51,12 +51,11 @@ import java.util.List;
 import org.eclipse.core.commands.AbstractHandler;
 import org.eclipse.core.commands.ExecutionEvent;
 import org.eclipse.core.commands.ExecutionException;
-import org.eclipse.core.runtime.IPath;
-import org.eclipse.core.runtime.Path;
 import org.eclipse.osgi.util.NLS;
 
 import fr.univamu.ism.docometre.Activator;
 import fr.univamu.ism.docometre.DocometreMessages;
+import fr.univamu.ism.docometre.MacOSRelauncher;
 
 public class LaunchNewDocometreSessionHandler extends AbstractHandler {
 	
@@ -66,13 +65,10 @@ public class LaunchNewDocometreSessionHandler extends AbstractHandler {
 	@Override
 	public Object execute(ExecutionEvent event) throws ExecutionException {
 		
-		String launcher = System.getProperty("user.dir"); //$NON-NLS-1$
-		IPath path = Path.fromOSString(launcher);
-		path = path.removeLastSegments(2);
-		
-		File application = path.toFile();
-		if (!(application.exists() && application.isDirectory() && application.getName().endsWith(".app"))) { //$NON-NLS-1$
-			String message = NLS.bind(DocometreMessages.CantLaunchNewDocometreInstance, application.getAbsolutePath());
+		// Docometre.app, found from the launcher path or the working directory
+		File application = MacOSRelauncher.getApplicationBundle();
+		if (application == null) {
+			String message = NLS.bind(DocometreMessages.CantLaunchNewDocometreInstance, System.getProperty("user.dir")); //$NON-NLS-1$
 			Activator.logErrorMessage(message);
 			return null;
 		}  
