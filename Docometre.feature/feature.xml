@@ -6,7 +6,11 @@
       provider-name="ISM">
 
    <description>
-      -- 2026-12-04 (2)
+      -- 2026-12-04 (3)
+Test restart on update
+ADDED : Nothing
+FIXED : Nothing
+-- 2026-12-04 (2)
 ADDED : Nothing
 FIXED :
 * Ant release script: run gh from its full path 
