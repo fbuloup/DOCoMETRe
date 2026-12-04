@@ -6,7 +6,19 @@
       provider-name="ISM">
 
    <description>
-      -- 2026-12-03 (2)
+      -- 2026-12-04
+ADDED : Nothing
+FIXED :
+* macOS : OpenGL charts are now hidden when their
+editor or view is hidden (other editor tab
+selected, other perspective, minimized stack).
+They no longer stay in front of the other parts
+* macOS : restart (Restart menu, after an update,
+language or theme change) now relaunches
+DOCoMETRe. It is done with &quot;open -n&quot; once the
+application has ended, as the restart of the
+Eclipse launcher may fail (Eclipse bug 563821)
+-- 2026-12-03 (2)
 ADDED : Nothing
 FIXED :
 * Tooltip of function blocks : code is now indented 
