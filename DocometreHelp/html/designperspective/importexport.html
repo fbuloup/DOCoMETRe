@@ -165,6 +165,17 @@
 		inside another experiment: they remain valid after the import. A
 		stimulus file located outside the workspace is referenced by its
 		absolute path and is not exported.</p>
+	<p>In the same way, the <b>libraries paths</b> of the DACQ
+		configurations (ADbasic libraries path, Arduino Libraries path) are
+		saved relatively to the libraries installed with DOCoMETRe, and
+		resolved against the installation of the computer that opens them,
+		whatever its operating system, its installation folder or its version
+		of DOCoMETRe: an experiment exported on one computer can be imported
+		and compiled on another one without changing these paths. The absolute
+		paths saved by previous versions, possibly on another computer, are
+		recognized and resolved the same way. A libraries folder chosen
+		outside the installation of DOCoMETRe is kept as it is, and must exist
+		on the other computer.</p>
 
 	<h2><a name="importexperiment">Importing an experiment</a></h2>
 

@@ -135,6 +135,39 @@ interrupt. In your own functions (user functions, expressions), do the same : <c
 at the end of a line), and never <code>Serial.print</code>, <code>noInterrupts()</code> or dynamic memory (<code>String</code>). Processes
 compiled with a previous version of DOCoMETRe which transfer analog outputs (PWM or AOUT_DAC) or ADS1115 inputs must be compiled again.</p>
 
+<h2><a name="diary">The diary of an Arduino trial shows errors in red : what do they mean ?</a></h2>
+<p>At the end of each trial, DOCoMETRe writes in the diary what happened on the serial link with the Arduino. The errors are written in red,
+with an error marker in the margin of the diary (see <a href="../designperspective/subjectsessiontrial.html#diaries">Diaries</a>) : the data of
+the trial may be incomplete, check them before going on with the session.</p>
+<ul>
+<li><i>ERROR : period of the real time loop exceeded at ... sec. (workload 200%) : reduce the frequency or the number of transferred
+channels</i> : the real time loop lasted more than its period (written once per trial). Its periods have been lengthened and, on the
+Uno R3, the serial port is no longer read while it happens, so a stop requested by the user may not be received. Lower the global
+frequency, transfer fewer channels, or move computations out of the real time loop (see
+<a href="../dacqsystems/ArduinoUnoTopic.html#frequency">Choosing the global frequency</a>).</li>
+<li><i>ERROR : messages lost, messages buffer full</i>, or any other message of the Arduino which starts with <i>ERROR</i> (for example
+<i>Error : unable to start real time loop timer !</i>) : it is written as the Arduino sent it, during or at the end of the trial. The
+messages buffer of the board is full when <code>loop()</code> has no time left to send the samples (period exceeded, see above, or too many
+transferred channels for the baud rate) : samples have been lost.</li>
+<li><i>ERROR : message corrupted on the serial link (data lost) : ...</i> : a data message received at the end of the trial could not be
+read, because characters have been lost or mixed on the serial link (USB bridge of the board or driver of the serial port). This mostly
+happens on the Uno R3, when the stop char of the PC crosses the flow of the data. Samples have been lost.</li>
+<li><i>ERROR : name : n samples instead of m (samples lost or corrupted on the serial link)</i> : at the end of the trial, the
+transferred channels of the same sample frequency must have the same number of samples. A channel with fewer samples has lost some on the
+serial link.</li>
+<li><i>Stop 's' char sent again (Arduino still running at ... sec.)</i> : not an error. After a stop requested by the user, the Arduino
+still sent its time 0.3 s later : the 's' char of the PC was lost on the way, so it is sent again (5 times at most). The trial then ends
+normally.</li>
+<li><i>Last time and workload received : ... sec. - Workload : ...%</i> (in green) : not an error. The time and workload of the last
+message of the Arduino, always written at the end of the trial, even for a trial shorter than the one second interval of the <i>At :</i>
+lines.</li>
+<li><i>Message received during the end handshake : ...</i> : a text sent by the process (for example by a user function) after the
+end of the trial.</li>
+</ul>
+<p>When data are lost, lower the global frequency or the number of transferred channels, check the USB cable (short, without hub),
+and compile the process again with the current version of DOCoMETRe. With the Uno R4 or the Portenta Machine Control, see also
+<a href="#r4serial">above</a>.</p>
+
 <h2><a name="calibration">Calibration, monitoring : "The calibration firmware does not answer" or "Upload of the calibration firmware failed".</a></h2>
 <ul>
 	<li>Check the serial port (Device path) and the board (Uno R3, Uno R4 WiFi, Uno R4 Minima or Portenta Machine Control) in the General tab of the DACQ configuration, and
