@@ -3,7 +3,6 @@ package fr.univamu.ism.docometre.chartxyz;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
-import java.lang.reflect.Method;
 
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.graphics.Point;
@@ -45,7 +44,7 @@ final class NewtGLHost extends GLHost {
 
 	// Mouse state
 	private int lastX, lastY;
-	private volatile boolean leftDown, rightDown;
+	private boolean leftDown, rightDown;
 	private int rightPressX, rightPressY;
 	private boolean rightDragged; // the right button moved beyond CLICK_TOLERANCE: pan, no context menu
 	
@@ -65,12 +64,6 @@ final class NewtGLHost extends GLHost {
     // with the visible part of the SWT canvas in its shell (see attachBoundsTracking)
     private Listener boundsFilter;
     private boolean boundsSyncPending;
-
-    // Period of the tracking of the mouse over the chart (ms, see attachHoverTracking)
-    private static final int HOVER_TRACKING_PERIOD = 40;
-    private final Runnable hoverTracker = this::trackHover;
-    // Focus action of the NEWT window : the NEWT window does not request the focus itself
-    private Window.FocusRunnable newtFocusAction;
 
     // Visible part of the SWT canvas, covered by the NEWT window, when the canvas is partly hidden
     // by its ancestors (see setBounds); null when the whole canvas is visible
@@ -107,7 +100,7 @@ final class NewtGLHost extends GLHost {
 			// on macOS, raise the application above the other ones. The focus is given to
 			// the
 			// SWT canvas instead (see attachKeyboardInput).
-			newtFocusAction = () -> {
+			glWindow.setFocusAction(() -> {
 				NewtCanvasSWT swtCanvas = created;
 				if (swtCanvas != null && !swtCanvas.isDisposed()) {
 					swtCanvas.getDisplay().asyncExec(() -> {
@@ -116,8 +109,7 @@ final class NewtGLHost extends GLHost {
 					});
 				}
 				return true; // the NEWT window shall not request the focus
-			};
-			glWindow.setFocusAction(newtFocusAction);
+			});
 		} catch (RuntimeException | Error e) {
 			glWindow.destroy(); // the native window must not outlive the failure
 			throw e;
@@ -129,7 +121,6 @@ final class NewtGLHost extends GLHost {
 		canvas.addListener(SWT.Dispose, e -> close());
 		attachVisibilityTracking();
 		attachBoundsTracking();
-		attachHoverTracking();
 		try {
 			animator.start();
 		} catch (RuntimeException | Error e) {
@@ -345,97 +336,6 @@ final class NewtGLHost extends GLHost {
 		// NewtCanvasSWT gives the size of the canvas to the NEWT window when the canvas is resized
 		if (glWindow.getWidth() != part.width || glWindow.getHeight() != part.height)
 			glWindow.setSize(part.width, part.height);
-	}
-
-	/**
-	 * On macOS, the NEWT window only receives the mouse moves when it is the key window
-	 * (acceptsMouseMovedEvents) and, when it is not, the first click only makes it the
-	 * key window (it does not accept the first mouse) : the cursor of the chart does not
-	 * follow the mouse and the first click is lost. But when the NEWT window is the key
-	 * window, the shell is not active anymore (Display#getActiveShell returns null : no
-	 * drag of the editors in the editor area...). The NEWT window is therefore the key
-	 * window only while the mouse is over the visible part of the chart, if its shell is
-	 * active (not to take the focus from another window or a dialog) : the SWT canvas takes
-	 * the SWT focus and the NEWT window the native focus when the mouse enters the chart,
-	 * the shell takes the native focus back when the mouse leaves it. Nothing changes while
-	 * a mouse button is pressed (zoom, pan, drag of an editor...). The position of the mouse
-	 * is polled : NEWT sends no event while it is not the key window.
-	 */
-	private void attachHoverTracking() {
-		canvas.getDisplay().timerExec(HOVER_TRACKING_PERIOD, hoverTracker);
-	}
-
-	/** Stops the tracking started by {@link #attachHoverTracking()}. */
-	private void detachHoverTracking() {
-		Display display = visibilityDisplay;
-		if (display != null && !display.isDisposed())
-			display.timerExec(-1, hoverTracker);
-	}
-
-	/** Gives the native focus to the NEWT window or to the shell, see {@link #attachHoverTracking()}. */
-	private void trackHover() {
-		if (canvas == null || canvas.isDisposed())
-			return;
-		Display display = canvas.getDisplay();
-		try {
-			if (!glWindow.isNativeValid() || isMouseButtonPressed())
-				return;
-			Shell shell = canvas.getShell();
-			Point cursorLocation = display.getCursorLocation();
-			boolean inside = glWindow.isVisible() && getVisiblePart().contains(canvas.toControl(cursorLocation));
-			if (inside && !glWindow.hasFocus() && display.getActiveShell() == shell) {
-				canvas.setFocus();
-				requestNewtFocus();
-			} else if (!inside && glWindow.hasFocus() && shell.getBounds().contains(cursorLocation)) {
-				// The keyboard focus stays on the SWT canvas
-				shell.setActive();
-			}
-		} finally {
-			if (!canvas.isDisposed())
-				display.timerExec(HOVER_TRACKING_PERIOD, hoverTracker);
-		}
-	}
-
-	/**
-	 * Native focus for the NEWT window : its focus action, which prevents it, is removed
-	 * during the request (it is checked by the request itself).
-	 */
-	private void requestNewtFocus() {
-		glWindow.setFocusAction(null);
-		try {
-			glWindow.requestFocus(false);
-		} finally {
-			glWindow.setFocusAction(newtFocusAction);
-		}
-	}
-
-	// NSEvent#pressedMouseButtons of SWT on macOS (internal), null elsewhere or if not accessible
-	private static final Method PRESSED_MOUSE_BUTTONS = findPressedMouseButtons();
-
-	private static Method findPressedMouseButtons() {
-		try {
-			Class<?> nsEvent = Class.forName("org.eclipse.swt.internal.cocoa.NSEvent", false,
-					Display.class.getClassLoader());
-			return nsEvent.getMethod("pressedMouseButtons");
-		} catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
-			return null;
-		}
-	}
-
-	/**
-	 * @return true if a mouse button is pressed, over the chart or over any other widget
-	 *         (only over the chart if NSEvent#pressedMouseButtons is not accessible)
-	 */
-	private boolean isMouseButtonPressed() {
-		if (leftDown || rightDown)
-			return true;
-		if (PRESSED_MOUSE_BUTTONS == null)
-			return false;
-		try {
-			return ((Number) PRESSED_MOUSE_BUTTONS.invoke(null)).longValue() != 0;
-		} catch (ReflectiveOperationException | RuntimeException e) {
-			return false;
-		}
 	}
 
 	/**
@@ -942,7 +842,6 @@ final class NewtGLHost extends GLHost {
 	protected void destroy() {
 		detachVisibilityTracking();
 		detachBoundsTracking();
-		detachHoverTracking();
 		animator.stop();
 		if (!canvas.isDisposed())
 			canvas.dispose();
