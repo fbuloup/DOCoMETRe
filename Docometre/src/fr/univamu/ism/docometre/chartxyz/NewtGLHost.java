@@ -1,8 +1,13 @@
 package fr.univamu.ism.docometre.chartxyz;
 
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
+
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.graphics.Point;
 import org.eclipse.swt.graphics.Rectangle;
+import org.eclipse.swt.widgets.Canvas;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Control;
 import org.eclipse.swt.widgets.Display;
@@ -15,12 +20,15 @@ import com.jogamp.newt.event.KeyAdapter;
 import com.jogamp.newt.event.KeyEvent;
 import com.jogamp.newt.event.MouseAdapter;
 import com.jogamp.newt.event.MouseEvent;
+import com.jogamp.newt.Window;
 import com.jogamp.newt.opengl.GLWindow;
 import com.jogamp.opengl.GLAutoDrawable;
 import com.jogamp.opengl.GLEventListener;
 import com.jogamp.newt.swt.NewtCanvasSWT;
 import com.jogamp.opengl.GLCapabilities;
 import com.jogamp.opengl.util.FPSAnimator;
+
+import fr.univamu.ism.docometre.Activator;
 
 import jogamp.newt.driver.DriverUpdatePosition;
 
@@ -81,9 +89,8 @@ final class NewtGLHost extends GLHost {
 			glWindow.addGLEventListener(new VisiblePartRenderer(renderer));
 			attachMouseInput(renderer);
 			attachNewtKeyboard(renderer);
-			created = NewtCanvasSWT.create(parent, SWT.NO_BACKGROUND, glWindow);
-			if (created == null)
-				throw new IllegalStateException("Unable to embed the NEWT window in SWT.");
+			// Created in the SWT thread, like NewtCanvasSWT.create
+			created = new SWTFocusNewtCanvas(parent, SWT.NO_BACKGROUND, glWindow);
 			// Set after NewtCanvasSWT.create, which resets the focus action of the NEWT
 			// window :
 			// the NEWT window must not request the keyboard focus itself, it would steal
@@ -119,6 +126,56 @@ final class NewtGLHost extends GLHost {
 		} catch (RuntimeException | Error e) {
 			close();
 			throw e;
+		}
+	}
+
+	/**
+	 * NewtCanvasSWT whose SWT focus is not given to the NEWT window.
+	 * NewtCanvasSWT#forceFocus (called by Control#setFocus) removes the focus action of
+	 * the NEWT window (see the constructor of NewtGLHost) and requests the native focus
+	 * for it : on macOS, the NEWT window, a child window of the shell, then becomes the
+	 * key window and the shell is deactivated (Display#getActiveShell returns null).
+	 * Each time the part of a chart is activated (its setFocus gives the focus to the
+	 * chart), the workbench window was deactivated : among other things, its editors
+	 * could not be dragged in the editor area (DnDManager does not start a drag without
+	 * an active shell), and the keyboard focus left SWT when the mouse entered a chart.
+	 * Here the focus stays in SWT : only Control#forceFocus is called, the keys are
+	 * received by the SWT canvas (see attachKeyboardInput).
+	 */
+	private static final class SWTFocusNewtCanvas extends NewtCanvasSWT {
+
+		// Control#forceFocus, without the override of NewtCanvasSWT ; null if it is not
+		// accessible (NewtCanvasSWT#forceFocus is then used)
+		private static final MethodHandle CONTROL_FORCE_FOCUS = findControlForceFocus();
+
+		private static MethodHandle findControlForceFocus() {
+			try {
+				// As an invokespecial from Canvas : Canvas#forceFocus or the inherited one
+				MethodHandles.Lookup lookup = MethodHandles.privateLookupIn(Canvas.class, MethodHandles.lookup());
+				return lookup.findSpecial(Canvas.class, "forceFocus", MethodType.methodType(boolean.class),
+						Canvas.class);
+			} catch (ReflectiveOperationException | RuntimeException e) {
+				if (Activator.getDefault() != null)
+					Activator.logWarningMessage("The NEWT charts will take the native focus : " + e.getMessage());
+				return null;
+			}
+		}
+
+		SWTFocusNewtCanvas(Composite parent, int style, Window child) {
+			super(parent, style, child);
+		}
+
+		@Override
+		public boolean forceFocus() {
+			if (CONTROL_FORCE_FOCUS == null)
+				return super.forceFocus();
+			try {
+				return (boolean) CONTROL_FORCE_FOCUS.invokeExact((Canvas) this);
+			} catch (RuntimeException | Error e) {
+				throw e;
+			} catch (Throwable e) {
+				throw new IllegalStateException(e);
+			}
 		}
 	}
 
