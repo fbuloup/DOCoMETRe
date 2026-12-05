@@ -577,7 +577,7 @@ public class StimulusFunction extends GenericFunction {
 		editButton.setLayoutData(new GridData(SWT.FILL, SWT.TOP, true, false));
 		editButton.setText(DocometreMessages.EditStimuliButton);
 		editButton.setToolTipText(DocometreMessages.EditStimuliButtonTooltip);
-		editButton.setEnabled(!editedStimuli.isEmpty());
+		updateEditButton();
 		editButton.addSelectionListener(new SelectionAdapter() {
 			@Override
 			public void widgetSelected(SelectionEvent e) {
@@ -603,8 +603,18 @@ public class StimulusFunction extends GenericFunction {
 	
 	private void stimuliChanged() {
 		updateTransientProperties();
-		if(editButton != null && !editButton.isDisposed()) editButton.setEnabled(!editedStimuli.isEmpty());
+		updateEditButton();
 		validate();
+	}
+	
+	/*
+	 * The editor can be opened when the block has stimuli or when outputs are declared as stimulus in the
+	 * DACQ configuration : signals can then be created in the editor without any samples file.
+	 */
+	private void updateEditButton() {
+		if(editButton == null || editButton.isDisposed()) return;
+		boolean hasDeclaredOutputs = guiProposal != null && guiProposal.length > 0;
+		editButton.setEnabled(!editedStimuli.isEmpty() || hasDeclaredOutputs);
 	}
 	
 	/*
