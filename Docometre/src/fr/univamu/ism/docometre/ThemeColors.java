@@ -184,6 +184,15 @@ public final class ThemeColors {
 	}
 	
 	/*
+	 * Text color of the consoles for the text without ANSI color sequence (see CONSOLE_TEXT_COLOR_KEY), to be set before
+	 * the first console is shown : the console reads it once, when its ANSI support is initialized. Default scope : not
+	 * saved, the theme is read again at each startup, and a color set by the user would take precedence.
+	 */
+	public static void setConsoleTextColor(boolean dark) {
+		DefaultScope.INSTANCE.getNode(DEBUG_UI_PREFERENCES_NODE).put(CONSOLE_TEXT_COLOR_KEY, dark ? DARK_CONSOLE_TEXT_RGB : LIGHT_CONSOLE_TEXT_RGB);
+	}
+	
+	/*
 	 * Help topics (DocometreHelp html pages) have no style sheet : the help server adds
 	 * DocometreHelp/css/dark_topic.css to each of them, whatever the theme of DOCoMETRe. Its rules apply
 	 * only when the browser is in dark mode (CSS prefers-color-scheme media feature), as the frames of the
