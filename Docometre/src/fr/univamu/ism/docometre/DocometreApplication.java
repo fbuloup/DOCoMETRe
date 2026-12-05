@@ -219,7 +219,7 @@ public class DocometreApplication implements IApplication {
 		ThemeColors.removePersistedThemeColors();
 		ThemeColors.setDarkTheme(ThemeColors.isDarkThemeAtStartup());
 		ThemeColors.setWindowsNativeTheme(ThemeColors.isDarkTheme());
-		ThemeColors.setHelpTheme(ThemeColors.isDarkTheme());
+		ThemeColors.setHelpTheme();
 		ThemeColors.setConsoleTextColor(ThemeColors.isDarkTheme());
 		try {
 			int returnCode = PlatformUI.createAndRunWorkbench(display, new ApplicationWorkbenchAdvisor());

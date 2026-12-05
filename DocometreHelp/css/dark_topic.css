@@ -1,24 +1,43 @@
-/* DOCoMETRe help topics in dark theme.
- * Added to every help topic by the help server (org.eclipse.help.base/topic_css preference),
- * set at startup by ThemeColors.setHelpTheme() when DOCoMETRe uses the dark theme.
- * Background and text: same colors as the Eclipse help dark theme (org.eclipse.help.base/doc/darkTheme.css). */
+/* DOCoMETRe help topics in dark mode.
+ * Added to every help topic by the help server (org.eclipse.help.base/topic_css preference, and nav_css for the
+ * navigation pages), set at startup by ThemeColors.setHelpTheme().
+ * The rules apply only when the browser is in dark mode, as the frames of the help server (table of contents,
+ * search bar, tabs), which include its advanced/darkTheme.css with the same media feature : the topics and the
+ * frames are then always both light or both dark.
+ * Background and text: same colors as the Eclipse help dark theme (org.eclipse.help.webapp/advanced/darkTheme.css). */
 
-body {
-	color: #F0F0F0;
-	background: #3D3D3D;
-}
+@media (prefers-color-scheme: dark) {
 
-a:link,
-a:visited {
-	color: #8AB4F8;
-}
+	html,
+	body {
+		color: #F0F0F0;
+		background: #3D3D3D;
+	}
 
-pre,
-code {
-	color: #E6E6E6;
-}
+	/* Pages with their own style sheet, which sets black text on each element (e.g. the help_home.html page of
+	 * the help server and its book.css) */
+	h1, h2, h3, h4, h5, h6,
+	p, table, td, th, caption,
+	ul, ol, dl, li, dd, dt,
+	div, span, b, strong, i, em, label {
+		color: #F0F0F0;
+	}
 
-/* Warnings written in pure red (style="color:rgba(255,0,0,1);"): lighter red, readable on a dark background */
-[style*="255,0,0"] {
-	color: #FF6B6B !important;
+	a:link,
+	a:visited,
+	a:link *,
+	a:visited * {
+		color: #8AB4F8;
+	}
+
+	pre,
+	code,
+	kbd {
+		color: #E6E6E6;
+	}
+
+	/* Warnings written in pure red (style="color:rgba(255,0,0,1);"): lighter red, readable on a dark background */
+	[style*="255,0,0"] {
+		color: #FF6B6B !important;
+	}
 }
