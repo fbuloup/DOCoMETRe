@@ -6,7 +6,31 @@
       provider-name="ISM">
 
    <description>
-      -- 2026-12-04 (3)
+      -- 2026-12-05
+ADDED :
+* Help : new topics on the tooltip of function
+blocks (description and first lines of the
+generated code), the workload of 100% shown while
+an Arduino wait block waits, the errors written
+in the diary of an Arduino trial, the calibration
+and monitoring dialog (collapsible channels and
+graphs), the portable libraries paths of DACQ
+configurations and the input_pullup pins proposed
+by the Arduino digital input blocks
+FIXED :
+* Stimulus block : Edit... button is now enabled
+as soon as an output is declared as stimulus in
+the DACQ configuration, so a first signal can be
+created in the stimulus editor without any
+samples file
+* Help in dark mode : pages now follow the light
+or dark mode of the browser, as the table of
+contents, search bar and tabs of the help server.
+The table of contents no longer stays white
+beside dark pages, and the pages of the help
+server (e.g. Using the help system) are readable
+again
+-- 2026-12-04 (3)
 Test restart on update
 ADDED : Nothing
 FIXED : Nothing
