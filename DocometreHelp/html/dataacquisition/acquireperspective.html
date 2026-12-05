@@ -113,7 +113,16 @@
 		<li><b>Workload : xx% - Time : yy</b>: real time system processor
 			workload and elapsed time of the current trial. A workload close to
 			100% means the real time loop period is too short for what the
-			process has to do.</li>
+			process has to do. With Arduino, a workload of 200% means that the
+			period has been exceeded (an error is then written in the diary,
+			see <a href="../troubleshoots/arduinouno.html#diary">Arduino
+			diary messages</a>). Exception: while an <b>Analog Wait</b> or a
+			<b>Digital Wait</b> block of an Arduino process waits for its input
+			(usually in the Initialize segment, before the real time loop),
+			the board sends every second a workload of <b>100%</b> with a time
+			of 0: the board is busy waiting, this is not an overload. The
+			usual workload and time come back when the condition of the wait
+			is met.</li>
 		<li><b>Pause pending...</b>: a pause has been requested (see
 			<kbd>Pause</kbd> below); the experiment will stop after the current
 			trial.</li>

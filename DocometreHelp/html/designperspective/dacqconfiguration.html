@@ -110,7 +110,10 @@
 			<td>ADBasic libraries path</td>
 			<td>Folder of the DOCoMETRe ADbasic libraries (read only, use the
 				Browse... button). A warning is displayed when these libraries
-				are older than the version of DOCoMETRe.</td>
+				are older than the version of DOCoMETRe. When this folder is the
+				one installed with DOCoMETRe, its path is saved independently of
+				the computer (see <a href="importexport.html#exportexperiment">Exporting
+				an experiment</a>).</td>
 		</tr>
 		<tr>
 			<td>ADBasic version</td>
@@ -175,7 +178,10 @@
 		</tr>
 		<tr>
 			<td>Arduino Libraries path</td>
-			<td>Folder of the DOCoMETRe Arduino libraries.</td>
+			<td>Folder of the DOCoMETRe Arduino libraries. When this folder is
+				the one installed with DOCoMETRe, its path is saved independently
+				of the computer (see <a href="importexport.html#exportexperiment">Exporting
+				an experiment</a>).</td>
 		</tr>
 		<tr>
 			<td>Builder path, AVRDude path</td>
@@ -588,10 +594,33 @@
 	<h2><a name="calibration">Calibration and monitoring</a></h2>
 
 	<p>The <b>Calibration, monitoring</b> button of the General tab opens a
-		dialog that shows the inputs and outputs of the system. After the
-		proceed button has been pressed, the inputs are monitored and the
-		outputs take the values given in the dialog: set these values before
-		starting the monitoring. For each analog input, the minimum and
+		dialog that shows the inputs of the system on the left and its outputs
+		on the right (a side without channels is not displayed). After the
+		<b>Start monitoring</b> button has been pressed, the inputs are
+		monitored and the outputs take the values given in the dialog: set
+		these values before starting the monitoring. <b>Stop monitoring</b>
+		(after confirmation) stops it.</p>
+	<p>Each channel is shown in a <b>group that can be expanded or
+		collapsed</b>: click on its title bar or on its toggle button (Show/hide
+		the graph) at the right. The groups are collapsed when the dialog is
+		opened. The title bar always shows the name and the number of the
+		channel, and its value or its command:</p>
+	<ul>
+		<li><b>analog input</b>: current value after the name, and a
+			<b>Calibrated values</b> check box which displays the value in
+			physical unit instead of the raw value of the converter;</li>
+		<li><b>digital input</b>: current value (0 or 1) after the name;</li>
+		<li><b>analog output</b>: numeric field of the value (see below);</li>
+		<li><b>digital output</b>: ON/OFF switch, click on it to change the
+			state.</li>
+	</ul>
+	<p>An expanded group shows the <b>graph</b> of the channel over the last
+		10 seconds and, for an analog input, its calibration fields (on one line,
+		or on two lines when the dialog is narrow). Each time a graph is shown or
+		hidden, all the graphs restart together at time 0, so they share the
+		same time axis. Expand only the channels you need: each displayed
+		graph costs drawing time.</p>
+	<p>For each analog input, the minimum and
 		maximum raw values of the converter can be captured from the current
 		value (buttons Capture Min Value and Capture Max Value) or typed
 		(integers, validate with <kbd>Enter</kbd>), and the corresponding
@@ -600,8 +629,7 @@
 		UMax) of the channel, which is then calibrated. The default
 		calibration button, at the right of UMax, resets the channel to the
 		default values of the hardware (after confirmation). The values are saved
-		at once in the configuration file. "Show calibrated values" displays the values in physical
-		unit. When the calibration has been modified, do not forget to save
+		at once in the configuration file. When the calibration has been modified, do not forget to save
 		the configuration and to recompile the associated processes.</p>
 	<p>The value of an analog output is set in a numeric field with two
 		arrows. The arrows (keep the button pressed to repeat) and the mouse

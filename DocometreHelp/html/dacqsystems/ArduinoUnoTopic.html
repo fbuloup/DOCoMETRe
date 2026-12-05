@@ -125,7 +125,13 @@
 			the samples would be disturbed. On the R4 (WiFi and Minima) the serial
 			link with the computer is a USB link that doesn't use these pins,
 			which are free;</li>
-		<li>pin 13 is connected to the LED of the board.</li>
+		<li>pin 13 is connected to the LED of the board;</li>
+		<li>the <b>Acquire digital input value</b> and <b>Digital Wait</b>
+			function blocks propose the pins in <code>input</code> mode and the
+			pins in <code>input_pullup</code> mode: they are read the same way,
+			their mode is set by the digital inputs/outputs module. With the
+			pull-up resistor, an open switch reads 1 and a closed switch
+			(connected to the ground) reads 0.</li>
 	</ul>
 
 	<h2><a name="memoryeffect">Memory effect of the analog inputs</a></h2>

@@ -97,7 +97,12 @@ MyExperiment
 	<ul>
 		<li>Look at the workload displayed in the status bar of the Acquire
 			perspective: a workload close to 100% means that the period of the
-			real time loop is too short for the process.</li>
+			real time loop is too short for the process. With Arduino, a
+			workload of exactly 100% with a time of 0 is displayed while an
+			Analog Wait or Digital Wait block waits for its input: it is not an
+			overload (see
+			<a href="../dataacquisition/acquireperspective.html">Acquire
+			perspective</a>).</li>
 		<li>If the diary reports data losses, increase the buffer size (B.S.)
 			of the corresponding channels in the DACQ configuration.</li>
 		<li>Deactivating blocks (context menu &gt; Toggle activated state in the
