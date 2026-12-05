@@ -7,6 +7,7 @@ import org.eclipse.swt.widgets.Control;
 import org.eclipse.swt.widgets.Display;
 import org.eclipse.swt.widgets.Event;
 import org.eclipse.swt.widgets.Listener;
+import org.eclipse.swt.widgets.Widget;
 
 import com.jogamp.newt.event.KeyAdapter;
 import com.jogamp.newt.event.KeyEvent;
@@ -16,6 +17,8 @@ import com.jogamp.newt.opengl.GLWindow;
 import com.jogamp.newt.swt.NewtCanvasSWT;
 import com.jogamp.opengl.GLCapabilities;
 import com.jogamp.opengl.util.FPSAnimator;
+
+import jogamp.newt.driver.DriverUpdatePosition;
 
 /**
  * OpenGL surface in a NEWT window embedded by NewtCanvasSWT (macOS), animated
@@ -44,6 +47,11 @@ final class NewtGLHost extends GLHost {
     private Listener visibilityFilter;
     private Display visibilityDisplay;
     private boolean visibilitySyncPending;
+
+    // Display filter on SWT.Move / SWT.Resize: keeps the NEWT window position in step
+    // with the position of the SWT canvas in its shell (see attachPositionTracking)
+    private Listener positionFilter;
+    private boolean positionSyncPending;
 
 	NewtGLHost(Composite parent, GLCapabilities capabilities, GLChartRenderer renderer) {
 		glWindow = GLWindow.create(capabilities);
@@ -84,6 +92,7 @@ final class NewtGLHost extends GLHost {
 		animator = new FPSAnimator(glWindow, FPS, true);
 		canvas.addListener(SWT.Dispose, e -> close());
 		attachVisibilityTracking();
+		attachPositionTracking();
 		try {
 			animator.start();
 		} catch (RuntimeException | Error e) {
@@ -133,8 +142,63 @@ final class NewtGLHost extends GLHost {
 		if (canvas == null || canvas.isDisposed() || !glWindow.isNativeValid())
 			return;
 		boolean visible = canvas.isVisible();
-		if (glWindow.isVisible() != visible)
+		if (glWindow.isVisible() != visible) {
 			glWindow.setVisible(true, visible);
+			// The ancestors may have moved while the NEWT window was hidden
+			if (visible)
+				syncPosition();
+		}
+	}
+
+	/**
+	 * On macOS, the NEWT window is a native child window placed over the SWT
+	 * canvas at its location in the shell, computed when it is created or
+	 * reconfigured. NewtCanvasSWT updates its size when the canvas is resized, but
+	 * never its location (the location of the canvas relative to its parent
+	 * is always the same, unlike its location in the shell) : when an ancestor of
+	 * the canvas is moved or resized (expand / collapse of a group, layout of the
+	 * other widgets of a window, scrolling, sash, resize of the window...), the
+	 * canvas moves in the shell without any event and the NEWT window stays at its
+	 * former location, over the other widgets. JOGL only handles that case for an
+	 * AWT parent (AWTParentWindowAdapter). The location of the NEWT window is
+	 * therefore updated after each Move / Resize of the canvas or of any of its
+	 * ancestors (display filter : the ancestors may change), once the layout in
+	 * progress is done.
+	 */
+	private void attachPositionTracking() {
+		Display display = canvas.getDisplay();
+		positionFilter = e -> {
+			if (positionSyncPending || canvas.isDisposed() || !isCanvasOrAncestor(e.widget))
+				return;
+			positionSyncPending = true;
+			display.asyncExec(() -> {
+				positionSyncPending = false;
+				syncPosition();
+			});
+		};
+		display.addFilter(SWT.Move, positionFilter);
+		display.addFilter(SWT.Resize, positionFilter);
+	}
+
+	/** @return true if widget is the SWT canvas or one of its ancestors */
+	private boolean isCanvasOrAncestor(Widget widget) {
+		if (!(widget instanceof Control))
+			return false;
+		for (Control control = canvas; control != null; control = control.getParent())
+			if (control == widget)
+				return true;
+		return false;
+	}
+
+	/**
+	 * Places the NEWT window at the current location of the SWT canvas in its
+	 * shell (location relative to the canvas : 0, 0).
+	 */
+	private void syncPosition() {
+		if (canvas == null || canvas.isDisposed() || !glWindow.isNativeValid())
+			return;
+		if (glWindow.getDelegatedWindow() instanceof DriverUpdatePosition driverUpdatePosition)
+			driverUpdatePosition.updatePosition(0, 0);
 	}
 
 	/** Removes the display filter added by {@link #attachVisibilityTracking()}. */
@@ -147,6 +211,19 @@ final class NewtGLHost extends GLHost {
 		if (display != null && !display.isDisposed()) {
 			display.removeFilter(SWT.Show, filter);
 			display.removeFilter(SWT.Hide, filter);
+		}
+	}
+
+	/** Removes the display filter added by {@link #attachPositionTracking()}. */
+	private void detachPositionTracking() {
+		Listener filter = positionFilter;
+		positionFilter = null;
+		if (filter == null)
+			return;
+		Display display = visibilityDisplay;
+		if (display != null && !display.isDisposed()) {
+			display.removeFilter(SWT.Move, filter);
+			display.removeFilter(SWT.Resize, filter);
 		}
 	}
 
@@ -539,6 +616,7 @@ final class NewtGLHost extends GLHost {
 	@Override
 	protected void destroy() {
 		detachVisibilityTracking();
+		detachPositionTracking();
 		animator.stop();
 		if (!canvas.isDisposed())
 			canvas.dispose();
