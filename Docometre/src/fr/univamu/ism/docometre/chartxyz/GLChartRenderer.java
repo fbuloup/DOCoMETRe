@@ -6,6 +6,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 
+import com.jogamp.opengl.GL;
 import com.jogamp.opengl.GL2;
 import com.jogamp.opengl.GLAutoDrawable;
 import com.jogamp.opengl.GLContext;
@@ -54,6 +55,10 @@ public abstract class GLChartRenderer implements GLEventListener, ChartInteracti
     /** Size of the drawing area (pixels). */
     protected int width = 1, height = 1;
 
+    // Location of the drawable in the chart, in pixels (OpenGL window coordinates : origin at the bottom
+    // left) : not 0 when the drawable only covers a part of the chart (see setDrawableLocation)
+    private int drawableX, drawableY;
+
     private final List<DisplayOptionListener> displayOptionListeners = new CopyOnWriteArrayList<>();
     private final Object optionsLock = new Object(); // option changes and their detection are atomic
 
@@ -97,6 +102,37 @@ public abstract class GLChartRenderer implements GLEventListener, ChartInteracti
 
     /** Goes back to the initial view (R key). */
     public abstract void resetView();
+
+    // ------------------------------------------------------------------
+    // Viewport
+
+    /**
+     * Location of the drawable in the chart, in pixels (OpenGL window coordinates : origin at the bottom
+     * left), when the drawable only covers the visible part of the chart (the rest of the chart is hidden
+     * by the widgets around it) : the chart is laid out with its full size (width and height given to
+     * {@link #reshape(GLAutoDrawable, int, int, int, int)}) and drawn shifted by this location, the parts
+     * outside the drawable being clipped. To be called in the OpenGL thread, before each frame.
+     */
+    final void setDrawableLocation(int x, int y) {
+        drawableX = x;
+        drawableY = y;
+    }
+
+    /**
+     * glViewport in the coordinates of the whole chart (see {@link #setDrawableLocation(int, int)}) :
+     * to be used instead of GL#glViewport.
+     */
+    protected final void viewport(GL gl, int x, int y, int width, int height) {
+        gl.glViewport(x - drawableX, y - drawableY, width, height);
+    }
+
+    /**
+     * glScissor in the coordinates of the whole chart (see {@link #setDrawableLocation(int, int)}) :
+     * to be used instead of GL#glScissor.
+     */
+    protected final void scissor(GL gl, int x, int y, int width, int height) {
+        gl.glScissor(x - drawableX, y - drawableY, width, height);
+    }
 
     // ------------------------------------------------------------------
     // Swap interval
