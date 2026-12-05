@@ -2,11 +2,13 @@ package fr.univamu.ism.docometre.chartxyz;
 
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.graphics.Point;
+import org.eclipse.swt.graphics.Rectangle;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Control;
 import org.eclipse.swt.widgets.Display;
 import org.eclipse.swt.widgets.Event;
 import org.eclipse.swt.widgets.Listener;
+import org.eclipse.swt.widgets.Shell;
 import org.eclipse.swt.widgets.Widget;
 
 import com.jogamp.newt.event.KeyAdapter;
@@ -14,6 +16,8 @@ import com.jogamp.newt.event.KeyEvent;
 import com.jogamp.newt.event.MouseAdapter;
 import com.jogamp.newt.event.MouseEvent;
 import com.jogamp.newt.opengl.GLWindow;
+import com.jogamp.opengl.GLAutoDrawable;
+import com.jogamp.opengl.GLEventListener;
 import com.jogamp.newt.swt.NewtCanvasSWT;
 import com.jogamp.opengl.GLCapabilities;
 import com.jogamp.opengl.util.FPSAnimator;
@@ -48,16 +52,33 @@ final class NewtGLHost extends GLHost {
     private Display visibilityDisplay;
     private boolean visibilitySyncPending;
 
-    // Display filter on SWT.Move / SWT.Resize: keeps the NEWT window position in step
-    // with the position of the SWT canvas in its shell (see attachPositionTracking)
-    private Listener positionFilter;
-    private boolean positionSyncPending;
+    // Display filter on SWT.Move / SWT.Resize: keeps the NEWT window bounds in step
+    // with the visible part of the SWT canvas in its shell (see attachBoundsTracking)
+    private Listener boundsFilter;
+    private boolean boundsSyncPending;
+
+    // Visible part of the SWT canvas, covered by the NEWT window, when the canvas is partly hidden
+    // by its ancestors (see setBounds); null when the whole canvas is visible
+    private volatile VisiblePart visiblePart;
+    // Location of the NEWT window at its last update (see setBounds)
+    private NewtLocation lastNewtLocation;
+
+    /**
+     * Visible part of the SWT canvas : location in the canvas and full size of the canvas, in window
+     * units (SWT points), the size of the part being the size of the NEWT window.
+     */
+    private record VisiblePart(int x, int y, int fullWidth, int fullHeight) {
+    }
+
+    /** Location of the NEWT window relative to the SWT canvas and in the display, in window units. */
+    private record NewtLocation(int x, int y, int displayX, int displayY) {
+    }
 
 	NewtGLHost(Composite parent, GLCapabilities capabilities, GLChartRenderer renderer) {
 		glWindow = GLWindow.create(capabilities);
 		NewtCanvasSWT created;
 		try {
-			glWindow.addGLEventListener(renderer);
+			glWindow.addGLEventListener(new VisiblePartRenderer(renderer));
 			attachMouseInput(renderer);
 			attachNewtKeyboard(renderer);
 			created = NewtCanvasSWT.create(parent, SWT.NO_BACKGROUND, glWindow);
@@ -92,7 +113,7 @@ final class NewtGLHost extends GLHost {
 		animator = new FPSAnimator(glWindow, FPS, true);
 		canvas.addListener(SWT.Dispose, e -> close());
 		attachVisibilityTracking();
-		attachPositionTracking();
+		attachBoundsTracking();
 		try {
 			animator.start();
 		} catch (RuntimeException | Error e) {
@@ -137,47 +158,50 @@ final class NewtGLHost extends GLHost {
 		display.asyncExec(this::syncVisibility);
 	}
 
-	/** Shows / hides the NEWT window according to the visibility of the SWT canvas. */
+	/**
+	 * Shows / hides the NEWT window according to the visibility of the SWT canvas, and
+	 * places it over the visible part of the canvas (see {@link #attachBoundsTracking()}).
+	 */
 	private void syncVisibility() {
-		if (canvas == null || canvas.isDisposed() || !glWindow.isNativeValid())
-			return;
-		boolean visible = canvas.isVisible();
-		if (glWindow.isVisible() != visible) {
-			glWindow.setVisible(true, visible);
-			// The ancestors may have moved while the NEWT window was hidden
-			if (visible)
-				syncPosition();
-		}
+		sync();
 	}
 
 	/**
 	 * On macOS, the NEWT window is a native child window placed over the SWT
 	 * canvas at its location in the shell, computed when it is created or
-	 * reconfigured. NewtCanvasSWT updates its size when the canvas is resized, but
-	 * never its location (the location of the canvas relative to its parent
-	 * is always the same, unlike its location in the shell) : when an ancestor of
-	 * the canvas is moved or resized (expand / collapse of a group, layout of the
-	 * other widgets of a window, scrolling, sash, resize of the window...), the
-	 * canvas moves in the shell without any event and the NEWT window stays at its
-	 * former location, over the other widgets. JOGL only handles that case for an
-	 * AWT parent (AWTParentWindowAdapter). The location of the NEWT window is
-	 * therefore updated after each Move / Resize of the canvas or of any of its
-	 * ancestors (display filter : the ancestors may change), once the layout in
-	 * progress is done.
+	 * reconfigured. It has two defects :
+	 * <ul>
+	 * <li>NewtCanvasSWT updates its size when the canvas is resized, but never its
+	 * location (the location of the canvas relative to its parent is always the
+	 * same, unlike its location in the shell) : when an ancestor of the canvas is
+	 * moved or resized (expand / collapse of a group, layout of the other widgets
+	 * of a window, scrolling, sash, resize of the window...), the canvas moves in
+	 * the shell without any event and the NEWT window stays at its former
+	 * location, over the other widgets. JOGL only handles that case for an AWT
+	 * parent (AWTParentWindowAdapter).</li>
+	 * <li>being a native window, it is not clipped by the ancestors of the canvas :
+	 * when the canvas is partly hidden (scrolled composite, window too small...),
+	 * the whole chart is drawn over the other widgets.</li>
+	 * </ul>
+	 * The bounds of the NEWT window are therefore updated after each Move / Resize
+	 * of the canvas or of any of its ancestors (display filter : the ancestors may
+	 * change), once the layout in progress is done : the NEWT window covers only the
+	 * visible part of the canvas, in which the chart is drawn with the full size of
+	 * the canvas (see {@link VisiblePartRenderer}).
 	 */
-	private void attachPositionTracking() {
+	private void attachBoundsTracking() {
 		Display display = canvas.getDisplay();
-		positionFilter = e -> {
-			if (positionSyncPending || canvas.isDisposed() || !isCanvasOrAncestor(e.widget))
+		boundsFilter = e -> {
+			if (boundsSyncPending || canvas.isDisposed() || !isCanvasOrAncestor(e.widget))
 				return;
-			positionSyncPending = true;
+			boundsSyncPending = true;
 			display.asyncExec(() -> {
-				positionSyncPending = false;
-				syncPosition();
+				boundsSyncPending = false;
+				sync();
 			});
 		};
-		display.addFilter(SWT.Move, positionFilter);
-		display.addFilter(SWT.Resize, positionFilter);
+		display.addFilter(SWT.Move, boundsFilter);
+		display.addFilter(SWT.Resize, boundsFilter);
 	}
 
 	/** @return true if widget is the SWT canvas or one of its ancestors */
@@ -191,14 +215,161 @@ final class NewtGLHost extends GLHost {
 	}
 
 	/**
-	 * Places the NEWT window at the current location of the SWT canvas in its
-	 * shell (location relative to the canvas : 0, 0).
+	 * Shows the NEWT window over the visible part of the SWT canvas if the canvas is
+	 * visible and is not fully hidden by its ancestors, otherwise hides it.
 	 */
-	private void syncPosition() {
+	private void sync() {
 		if (canvas == null || canvas.isDisposed() || !glWindow.isNativeValid())
 			return;
-		if (glWindow.getDelegatedWindow() instanceof DriverUpdatePosition driverUpdatePosition)
-			driverUpdatePosition.updatePosition(0, 0);
+		Rectangle part = canvas.isVisible() ? getVisiblePart() : new Rectangle(0, 0, 0, 0);
+		boolean visible = !part.isEmpty();
+		// Placed again when shown : NewtCanvasSWT may have changed it while it was hidden
+		if (visible)
+			setBounds(part, !glWindow.isVisible());
+		if (glWindow.isVisible() != visible)
+			glWindow.setVisible(true, visible);
+	}
+
+	/**
+	 * @return the part of the SWT canvas which is not hidden by its ancestors (intersection
+	 *         with their client areas, up to the shell), in the coordinates of the canvas
+	 */
+	private Rectangle getVisiblePart() {
+		Rectangle area = canvas.getClientArea();
+		Point origin = canvas.toDisplay(area.x, area.y);
+		Rectangle part = new Rectangle(origin.x, origin.y, area.width, area.height);
+		for (Composite parent = canvas.getParent(); parent != null && !part.isEmpty(); parent = parent.getParent()) {
+			Rectangle clientArea = parent.getClientArea();
+			Point location = parent.toDisplay(clientArea.x, clientArea.y);
+			part = part.intersection(new Rectangle(location.x, location.y, clientArea.width, clientArea.height));
+			if (parent instanceof Shell)
+				break; // the parent of a dialog is another shell
+		}
+		if (part.isEmpty())
+			return new Rectangle(0, 0, 0, 0);
+		part.x -= origin.x - area.x;
+		part.y -= origin.y - area.y;
+		return part;
+	}
+
+	/**
+	 * Places the NEWT window over part, the visible part of the SWT canvas (in its
+	 * coordinates). Only the location of a child window can be updated without its parent
+	 * moving (macOS) : elsewhere, the NEWT window keeps covering the whole canvas. The
+	 * location is only updated if it changed, unless force.
+	 */
+	private void setBounds(Rectangle part, boolean force) {
+		if (!(glWindow.getDelegatedWindow() instanceof DriverUpdatePosition driverUpdatePosition)) {
+			visiblePart = null;
+			return;
+		}
+		Rectangle area = canvas.getClientArea();
+		boolean whole = part.x == area.x && part.y == area.y && part.width == area.width
+				&& part.height == area.height;
+		int x = part.x - area.x, y = part.y - area.y;
+		visiblePart = whole ? null : new VisiblePart(x, y, area.width, area.height);
+		// Location relative to the canvas (kept by NEWT for the next reconfigurations) and
+		// in the display, then size (the size is changed at this location)
+		Point location = canvas.toDisplay(part.x, part.y);
+		NewtLocation newtLocation = new NewtLocation(x, y, location.x, location.y);
+		if (force || !newtLocation.equals(lastNewtLocation)) {
+			lastNewtLocation = newtLocation;
+			driverUpdatePosition.updatePosition(x, y);
+		}
+		// NewtCanvasSWT gives the size of the canvas to the NEWT window when the canvas is resized
+		if (glWindow.getWidth() != part.width || glWindow.getHeight() != part.height)
+			glWindow.setSize(part.width, part.height);
+	}
+
+	/**
+	 * Renderer drawing the chart with the full size of the SWT canvas when the NEWT
+	 * window only covers its visible part (see {@link NewtGLHost#visiblePart}) : the
+	 * renderer is laid out with the full size (reshape) and its viewports are shifted
+	 * so that the visible part of the chart is drawn in the NEWT window, the rest being
+	 * clipped (see {@link GLChartRenderer#setDrawableLocation(int, int)}).
+	 */
+	private final class VisiblePartRenderer implements GLEventListener {
+
+		private final GLChartRenderer renderer;
+		// Size given to the renderer at the last reshape, in pixels
+		private int width = -1, height = -1;
+		// A reshape of the drawable must be passed to the renderer
+		private boolean reshapeRequested = true;
+
+		VisiblePartRenderer(GLChartRenderer renderer) {
+			this.renderer = renderer;
+		}
+
+		@Override
+		public void init(GLAutoDrawable drawable) {
+			reshapeRequested = true;
+			renderer.init(drawable);
+		}
+
+		@Override
+		public void dispose(GLAutoDrawable drawable) {
+			renderer.dispose(drawable);
+		}
+
+		@Override
+		public void reshape(GLAutoDrawable drawable, int x, int y, int width, int height) {
+			// Passed to the renderer before the next frame, with the full size of the chart
+			reshapeRequested = true;
+		}
+
+		@Override
+		public void display(GLAutoDrawable drawable) {
+			int surfaceWidth = drawable.getSurfaceWidth(), surfaceHeight = drawable.getSurfaceHeight();
+			VisiblePart part = visiblePart;
+			int fullWidth = surfaceWidth, fullHeight = surfaceHeight, left = 0, bottom = 0;
+			if (part != null) {
+				float[] scale = pixelScale();
+				fullWidth = Math.max(surfaceWidth, Math.round(part.fullWidth() * scale[0]));
+				fullHeight = Math.max(surfaceHeight, Math.round(part.fullHeight() * scale[1]));
+				left = Math.min(Math.round(part.x() * scale[0]), fullWidth - surfaceWidth);
+				// OpenGL window coordinates : origin at the bottom left
+				int top = Math.min(Math.round(part.y() * scale[1]), fullHeight - surfaceHeight);
+				bottom = fullHeight - surfaceHeight - top;
+			}
+			renderer.setDrawableLocation(left, bottom);
+			if (reshapeRequested || fullWidth != width || fullHeight != height) {
+				reshapeRequested = false;
+				width = fullWidth;
+				height = fullHeight;
+				renderer.reshape(drawable, 0, 0, fullWidth, fullHeight);
+			}
+			// Viewport of the whole chart, for the renderers which only set it in reshape
+			drawable.getGL().glViewport(-left, -bottom, fullWidth, fullHeight);
+			renderer.display(drawable);
+		}
+	}
+
+	/**
+	 * Location of a NEWT mouse event in the whole chart : the NEWT window may cover only
+	 * a part of the SWT canvas (pixels).
+	 */
+	private int chartX(MouseEvent e) {
+		VisiblePart part = visiblePart;
+		return part == null ? e.getX() : e.getX() + Math.round(part.x() * pixelScale()[0]);
+	}
+
+	private int chartY(MouseEvent e) {
+		VisiblePart part = visiblePart;
+		return part == null ? e.getY() : e.getY() + Math.round(part.y() * pixelScale()[1]);
+	}
+
+	/** Width of the whole chart, in pixels : the NEWT window may cover only a part of the SWT canvas. */
+	private int chartWidth() {
+		VisiblePart part = visiblePart;
+		int surfaceWidth = glWindow.getSurfaceWidth();
+		return part == null ? surfaceWidth : Math.max(surfaceWidth, Math.round(part.fullWidth() * pixelScale()[0]));
+	}
+
+	/** Height of the whole chart, in pixels : the NEWT window may cover only a part of the SWT canvas. */
+	private int chartHeight() {
+		VisiblePart part = visiblePart;
+		int surfaceHeight = glWindow.getSurfaceHeight();
+		return part == null ? surfaceHeight : Math.max(surfaceHeight, Math.round(part.fullHeight() * pixelScale()[1]));
 	}
 
 	/** Removes the display filter added by {@link #attachVisibilityTracking()}. */
@@ -214,10 +385,10 @@ final class NewtGLHost extends GLHost {
 		}
 	}
 
-	/** Removes the display filter added by {@link #attachPositionTracking()}. */
-	private void detachPositionTracking() {
-		Listener filter = positionFilter;
-		positionFilter = null;
+	/** Removes the display filter added by {@link #attachBoundsTracking()}. */
+	private void detachBoundsTracking() {
+		Listener filter = boundsFilter;
+		boundsFilter = null;
 		if (filter == null)
 			return;
 		Display display = visibilityDisplay;
@@ -246,8 +417,7 @@ final class NewtGLHost extends GLHost {
 					rightPressY = e.getY();
 					rightDragged = false;
 				}
-				int button = toButton(e), x = e.getX(), y = e.getY(), w = glWindow.getSurfaceWidth(),
-						h = glWindow.getSurfaceHeight();
+				int button = toButton(e), x = chartX(e), y = chartY(e), w = chartWidth(), h = chartHeight();
 				// Like the drag, in the OpenGL thread: press, drag and release are processed
 				// there in order
 				int modifiers = modifiers(e);
@@ -289,8 +459,7 @@ final class NewtGLHost extends GLHost {
 					leftDown = false;
 				if (e.getButton() == MouseEvent.BUTTON3)
 					rightDown = false;
-				int button = toButton(e), x = e.getX(), y = e.getY(), w = glWindow.getSurfaceWidth(),
-						h = glWindow.getSurfaceHeight();
+				int button = toButton(e), x = chartX(e), y = chartY(e), w = chartWidth(), h = chartHeight();
 				if (button != 0)
 					glWindow.invoke(false, d -> {
 						interaction.release(button, x, y, w, h);
@@ -305,8 +474,7 @@ final class NewtGLHost extends GLHost {
 			public void mouseClicked(MouseEvent e) {
 				if (e.getClickCount() != 2)
 					return;
-				int button = toButton(e), x = e.getX(), y = e.getY(), w = glWindow.getSurfaceWidth(),
-						h = glWindow.getSurfaceHeight();
+				int button = toButton(e), x = chartX(e), y = chartY(e), w = chartWidth(), h = chartHeight();
 				int modifiers = modifiers(e);
 				if (button != 0)
 					glWindow.invoke(false, d -> {
@@ -328,7 +496,7 @@ final class NewtGLHost extends GLHost {
 				}
 				int button = leftDown ? ChartInteraction.LEFT_BUTTON : rightDown ? ChartInteraction.RIGHT_BUTTON : 0;
 				if (button != 0) {
-					int x = e.getX(), y = e.getY(), w = glWindow.getSurfaceWidth(), h = glWindow.getSurfaceHeight();
+					int x = chartX(e), y = chartY(e), w = chartWidth(), h = chartHeight();
 					// run in the OpenGL thread at the beginning of the next frame: no concurrent
 					// access to the renderer
 					glWindow.invoke(false, d -> {
@@ -342,7 +510,7 @@ final class NewtGLHost extends GLHost {
 			public void mouseMoved(MouseEvent e) {
 				lastX = e.getX();
 				lastY = e.getY();
-				int x = e.getX(), y = e.getY(), w = glWindow.getSurfaceWidth(), h = glWindow.getSurfaceHeight();
+				int x = chartX(e), y = chartY(e), w = chartWidth(), h = chartHeight();
 				glWindow.invoke(false, d -> {
 					interaction.move(x, y, w, h);
 					return true;
@@ -616,7 +784,7 @@ final class NewtGLHost extends GLHost {
 	@Override
 	protected void destroy() {
 		detachVisibilityTracking();
-		detachPositionTracking();
+		detachBoundsTracking();
 		animator.stop();
 		if (!canvas.isDisposed())
 			canvas.dispose();

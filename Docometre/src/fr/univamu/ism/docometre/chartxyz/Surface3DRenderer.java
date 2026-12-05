@@ -114,7 +114,7 @@ public class Surface3DRenderer extends GLChartRenderer {
     @Override
     public void reshape(GLAutoDrawable drawable, int x, int y, int width, int height) {
     	super.reshape(drawable, x, y, width, height);
-        drawable.getGL().getGL2().glViewport(0, 0, this.width, this.height);
+        viewport(drawable.getGL(), 0, 0, this.width, this.height);
     }
 
     /**

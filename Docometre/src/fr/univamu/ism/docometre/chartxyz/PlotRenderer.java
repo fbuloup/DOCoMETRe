@@ -267,7 +267,7 @@ public abstract class PlotRenderer<C extends CurveData<C>> extends CurveChartRen
         beginFrame();
         applySwapInterval(drawable);
         GL2 gl = drawable.getGL().getGL2();
-        gl.glViewport(0, 0, width, height);
+        viewport(gl, 0, 0, width, height);
         gl.glClear(GL2.GL_COLOR_BUFFER_BIT);
 
         updateData();
@@ -281,9 +281,9 @@ public abstract class PlotRenderer<C extends CurveData<C>> extends CurveChartRen
         double origin = xOrigin();
 
         // --- Plot area: x relative to origin, y in data units ---
-        gl.glViewport(marginLeft, marginBottom, plotWidth, plotHeight);
+        viewport(gl, marginLeft, marginBottom, plotWidth, plotHeight);
         gl.glEnable(GL2.GL_SCISSOR_TEST);
-        gl.glScissor(marginLeft, marginBottom, plotWidth, plotHeight);
+        scissor(gl, marginLeft, marginBottom, plotWidth, plotHeight);
         setProjection(gl, viewMinX - origin, viewMaxX - origin, viewMinY, viewMaxY);
 
         if (showGrid) drawGrid(gl, stepX, stepY, origin);
@@ -293,7 +293,7 @@ public abstract class PlotRenderer<C extends CurveData<C>> extends CurveChartRen
         gl.glDisable(GL2.GL_SCISSOR_TEST);
 
         // --- Decorations (frame, tick labels), in pixels over the whole surface ---
-        gl.glViewport(0, 0, width, height);
+        viewport(gl, 0, 0, width, height);
         setProjection(gl, 0, width, 0, height);
 
         drawFrame(gl);
@@ -1668,7 +1668,7 @@ public abstract class PlotRenderer<C extends CurveData<C>> extends CurveChartRen
         MarkerBadge selectedBadge = null;
         boolean labels = markerLabelsVisible;
         gl.glEnable(GL2.GL_SCISSOR_TEST); // symbols clipped by the plot area
-        gl.glScissor(marginLeft, marginBottom, plotWidth, plotHeight);
+        scissor(gl, marginLeft, marginBottom, plotWidth, plotHeight);
         for (int m = 0; m < markers.size(); m++) {
             Marker marker = markers.get(m);
             double ax = markerAxisX(marker.x);
