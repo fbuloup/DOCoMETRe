@@ -661,13 +661,15 @@ final class NewtGLHost extends GLHost {
 	private void attachBoundsTracking() {
 		Display display = canvas.getDisplay();
 		for (int i = 0; i < delayedSyncs.length; i++)
-			delayedSyncs[i] = this::sync;
+			delayedSyncs[i] = () -> sync(true);
 		boundsFilter = e -> {
 			if (canvas.isDisposed() || !isCanvasOrAncestor(e.widget))
 				return;
-			// Again a little later : some changes move the canvas in the display without any event,
-			// e.g. the animated full screen mode of macOS (the content of the shell moves up when its
-			// title bar is hidden, after its last resize). The delays are restarted on each event.
+			// Again a little later, the location of the NEWT window being computed again : NEWT computes
+			// it in the display from the location of the parent (native view of the canvas), which may
+			// not be up to date yet during an animation (full screen mode of macOS : the NEWT window
+			// stayed below its place, by the height of the title bar of the shell, although the
+			// location of the canvas in the display was right). The delays are restarted on each event.
 			for (int i = 0; i < delayedSyncs.length; i++)
 				display.timerExec(DELAYED_SYNCS[i], delayedSyncs[i]);
 			if (boundsSyncPending)
@@ -697,6 +699,14 @@ final class NewtGLHost extends GLHost {
 	 * visible and is not fully hidden by its ancestors, otherwise hides it.
 	 */
 	private void sync() {
+		sync(false);
+	}
+
+	/**
+	 * Same as {@link #sync()}, the location of the NEWT window being computed again by NEWT if
+	 * forcePosition, even if the location of the canvas did not change.
+	 */
+	private void sync(boolean forcePosition) {
 		if (canvas == null || canvas.isDisposed() || !glWindow.isNativeValid())
 			return;
 		// NewtCanvasSWT removes the focus action when it attaches the NEWT window (reparentWindow, done
@@ -707,7 +717,7 @@ final class NewtGLHost extends GLHost {
 		boolean visible = !part.isEmpty();
 		// Placed again when shown : NewtCanvasSWT may have changed it while it was hidden
 		if (visible)
-			setBounds(part, !glWindow.isVisible());
+			setBounds(part, forcePosition || !glWindow.isVisible());
 		if (glWindow.isVisible() != visible)
 			glWindow.setVisible(true, visible);
 	}
@@ -755,10 +765,16 @@ final class NewtGLHost extends GLHost {
 		Point location = canvas.toDisplay(part.x, part.y);
 		NewtLocation newtLocation = new NewtLocation(x, y, location.x, location.y);
 		if (force || !newtLocation.equals(lastNewtLocation)) {
-			trace(traceName + " NEWT window placed at " + newtLocation + (force ? " (forced)" : "") + ", size "
-					+ part.width + "x" + part.height);
+			boolean changed = !newtLocation.equals(lastNewtLocation);
 			lastNewtLocation = newtLocation;
 			driverUpdatePosition.updatePosition(x, y);
+			if (TRACE) {
+				com.jogamp.nativewindow.util.Point newtScreen = glWindow.getLocationOnScreen(null);
+				if (changed || newtScreen.getX() != location.x || newtScreen.getY() != location.y)
+					trace(traceName + " NEWT window placed at " + newtLocation + (force ? " (forced)" : "")
+							+ ", size " + part.width + "x" + part.height + ", NEWT computes " + newtScreen.getX()
+							+ "," + newtScreen.getY());
+			}
 		}
 		// NewtCanvasSWT gives the size of the canvas to the NEWT window when the canvas is resized
 		if (glWindow.getWidth() != part.width || glWindow.getHeight() != part.height)
