@@ -69,6 +69,10 @@ final class NewtGLHost extends GLHost {
     // with the visible part of the SWT canvas in its shell (see attachBoundsTracking)
     private Listener boundsFilter;
     private boolean boundsSyncPending;
+    // Delays (ms) of the syncs done again after the last Move / Resize of the canvas or of an ancestor,
+    // and the runnables doing them (see attachBoundsTracking)
+    private static final int[] DELAYED_SYNCS = { 150, 500, 1000, 2000 };
+    private final Runnable[] delayedSyncs = new Runnable[DELAYED_SYNCS.length];
 
     // Focus action of the NEWT window : the NEWT window does not request the focus itself
     private Window.FocusRunnable newtFocusAction;
@@ -656,8 +660,17 @@ final class NewtGLHost extends GLHost {
 	 */
 	private void attachBoundsTracking() {
 		Display display = canvas.getDisplay();
+		for (int i = 0; i < delayedSyncs.length; i++)
+			delayedSyncs[i] = this::sync;
 		boundsFilter = e -> {
-			if (boundsSyncPending || canvas.isDisposed() || !isCanvasOrAncestor(e.widget))
+			if (canvas.isDisposed() || !isCanvasOrAncestor(e.widget))
+				return;
+			// Again a little later : some changes move the canvas in the display without any event,
+			// e.g. the animated full screen mode of macOS (the content of the shell moves up when its
+			// title bar is hidden, after its last resize). The delays are restarted on each event.
+			for (int i = 0; i < delayedSyncs.length; i++)
+				display.timerExec(DELAYED_SYNCS[i], delayedSyncs[i]);
+			if (boundsSyncPending)
 				return;
 			boundsSyncPending = true;
 			display.asyncExec(() -> {
@@ -742,6 +755,8 @@ final class NewtGLHost extends GLHost {
 		Point location = canvas.toDisplay(part.x, part.y);
 		NewtLocation newtLocation = new NewtLocation(x, y, location.x, location.y);
 		if (force || !newtLocation.equals(lastNewtLocation)) {
+			trace(traceName + " NEWT window placed at " + newtLocation + (force ? " (forced)" : "") + ", size "
+					+ part.width + "x" + part.height);
 			lastNewtLocation = newtLocation;
 			driverUpdatePosition.updatePosition(x, y);
 		}
@@ -856,6 +871,11 @@ final class NewtGLHost extends GLHost {
 
 	/** Removes the display filter added by {@link #attachBoundsTracking()}. */
 	private void detachBoundsTracking() {
+		Display timerDisplay = visibilityDisplay;
+		if (timerDisplay != null && !timerDisplay.isDisposed())
+			for (Runnable delayedSync : delayedSyncs)
+				if (delayedSync != null)
+					timerDisplay.timerExec(-1, delayedSync);
 		Listener filter = boundsFilter;
 		boundsFilter = null;
 		if (filter == null)
