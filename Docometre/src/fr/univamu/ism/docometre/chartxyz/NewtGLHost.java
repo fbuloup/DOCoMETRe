@@ -81,6 +81,8 @@ final class NewtGLHost extends GLHost {
     // Chart whose NEWT window must have the native focus : the last one given the native focus, as long
     // as no other control takes the SWT focus (see attachFocusTracking). SWT thread only.
     private static NewtGLHost nativeFocusOwner;
+    // Charts of the application (SWT thread)
+    private static final List<NewtGLHost> HOSTS = new ArrayList<>();
 
     // Visible part of the SWT canvas, covered by the NEWT window, when the canvas is partly hidden
     // by its ancestors (see setBounds); null when the whole canvas is visible
@@ -255,6 +257,7 @@ final class NewtGLHost extends GLHost {
 		}
 		canvas = created;
 		canvas.setData(this);
+		HOSTS.add(this);
 		TRACE_HOSTS.add(this);
 		installTraceFilters(canvas.getDisplay());
 		traceState(canvas.getDisplay(), traceName + " created, NEWT handle 0x" + Long.toHexString(glWindow.getWindowHandle()));
@@ -335,26 +338,23 @@ final class NewtGLHost extends GLHost {
 	}
 
 	/**
-	 * On macOS, the NEWT window only receives the mouse moves when it is the key
-	 * window (the cursor of the chart follows the mouse) and, when it is not, its first
-	 * click only makes it the key window. But while it is the key window, the shell is
-	 * not active (Display#getActiveShell returns null), and DnDManager does not start
-	 * the drag of an editor without an active shell. Therefore :
+	 * On macOS, the NEWT windows receive the mouse moves while the shell is the key window, but the
+	 * first click on a NEWT window which is not the key window only makes it the key window (the
+	 * click is not received). While a NEWT window is the key window, the shell is not active
+	 * (Display#getActiveShell returns null) : DnDManager does not start the drag of an editor, the
+	 * SWT focus does not follow the mouse... Therefore :
 	 * <ul>
-	 * <li>the NEWT window takes the native focus when the SWT focus is given to the
-	 * canvas by the application (activation of the part of the chart : click on its
-	 * tab...), see {@link #requestNativeFocus()}, but not when the mouse enters the
-	 * chart nor when NEWT requests the focus (see {@link #setSWTFocus()}). This chart
-	 * becomes the native focus owner ({@link #nativeFocusOwner}) until another control
-	 * takes the SWT focus;</li>
-	 * <li>when a NEWT window becomes the key window although it is not the native focus
-	 * owner (late request : NEWT processes the requests asynchronously, or click on the
-	 * chart of a part which is not active), the click on the chart activates its part and
-	 * the chart becomes the native focus owner ; otherwise the native focus is given back
-	 * to the native focus owner, or to the shell if there is none. The SWT focus must not
-	 * be given to the canvas in the other cases : Control#forceFocus makes the shell the
-	 * key window (Decorations#bringToTop), the NEWT window would lose the native focus and
-	 * the focus would go back and forth between the charts;</li>
+	 * <li>the shell stays the key window : the NEWT window never takes the native focus when the
+	 * SWT focus is given to the canvas (see {@link #requestNativeFocus()}) nor when NEWT requests
+	 * it (focus action, kept installed : see {@link #sync()});</li>
+	 * <li>after a click on a chart, its NEWT window is the key window : the part of the chart is
+	 * activated (SWT focus, which makes the shell the key window), then the NEWT window takes the
+	 * native focus again, so that the next clicks on the chart are received. This chart is the
+	 * native focus owner ({@link #nativeFocusOwner}) until another control takes the SWT focus;
+	 * when another NEWT window becomes the key window, the native focus is given back to the
+	 * owner, or to the shell if there is none;</li>
+	 * <li>when the mouse enters another chart, the SWT focus is given to it, which makes the shell
+	 * the key window again;</li>
 	 * <li>the shell takes the native focus back when a drag starts in it (SWT.DragDetect,
 	 * sent before the listeners of DnDManager), e.g. the drag of the tab of an editor.</li>
 	 * </ul>
@@ -369,6 +369,13 @@ final class NewtGLHost extends GLHost {
 				if (swtCanvas == null || swtCanvas.isDisposed())
 					return;
 				swtCanvas.getDisplay().asyncExec(NewtGLHost.this::newtWindowFocused);
+			}
+
+			@Override
+			public void windowResized(com.jogamp.newt.event.WindowEvent e) {
+				// Sent by NewtCanvasSWT just after it attached the NEWT window and removed its focus
+				// action (see sync)
+				glWindow.setFocusAction(newtFocusAction);
 			}
 
 			@Override
@@ -435,6 +442,19 @@ final class NewtGLHost extends GLHost {
 		}
 	}
 
+	/**
+	 * @return true if the NEWT window of a chart of shell is the key window (the shell is then not
+	 *         active)
+	 */
+	private static boolean isNewtKeyWindowOf(Shell shell) {
+		if (shell.getDisplay().getActiveShell() != null)
+			return false;
+		for (NewtGLHost host : HOSTS)
+			if (!host.canvas.isDisposed() && host.canvas.getShell() == shell && host.glWindow.hasFocus())
+				return true;
+		return false;
+	}
+
 	/** Removes the display filters added by {@link #attachFocusTracking()}. */
 	private void detachFocusTracking() {
 		if (nativeFocusOwner == this)
@@ -465,10 +485,8 @@ final class NewtGLHost extends GLHost {
 	}
 
 	/**
-	 * Called each time the canvas takes the SWT focus : the chart becomes the native focus
-	 * owner and its NEWT window takes the native focus, unless the focus is given by
-	 * {@link #setSWTFocus()} or the shell is not active (another window or a dialog has the
-	 * focus).
+	 * Called each time the canvas takes the SWT focus : the NEWT window does not take the native
+	 * focus (see {@link #attachFocusTracking()}). Only traced for now.
 	 */
 	private void requestNativeFocus() {
 		if (swtFocusOnly || canvas == null || canvas.isDisposed() || !glWindow.isNativeValid()
@@ -477,13 +495,9 @@ final class NewtGLHost extends GLHost {
 				trace(traceName + " requestNativeFocus: skipped (canvas or NEWT window not valid / visible)");
 			return;
 		}
-		if (canvas.getDisplay().getActiveShell() != canvas.getShell()) {
-			traceState(canvas.getDisplay(), traceName + " requestNativeFocus: skipped (shell not active)");
-			return;
-		}
-		traceState(canvas.getDisplay(), traceName + " requestNativeFocus: becomes owner");
-		nativeFocusOwner = this;
-		requestNewtFocus();
+		// The NEWT window does not take the native focus : the shell stays the key window (the mouse
+		// moves are received by all the charts, the keyboard by the SWT canvas)
+		traceState(canvas.getDisplay(), traceName + " requestNativeFocus: SWT focus only");
 	}
 
 	/**
@@ -600,6 +614,9 @@ final class NewtGLHost extends GLHost {
 	private void sync() {
 		if (canvas == null || canvas.isDisposed() || !glWindow.isNativeValid())
 			return;
+		// NewtCanvasSWT removes the focus action when it attaches the NEWT window (reparentWindow, done
+		// later than the creation, at the first paint or resize of the canvas)
+		glWindow.setFocusAction(newtFocusAction);
 		Rectangle part = canvas.isVisible() ? getVisiblePart() : new Rectangle(0, 0, 0, 0);
 		boolean visible = !part.isEmpty();
 		// Placed again when shown : NewtCanvasSWT may have changed it while it was hidden
@@ -822,9 +839,17 @@ final class NewtGLHost extends GLHost {
 				traceNextMove = true;
 				trace(traceName + " NEWT mouseEntered (newtHasFocus=" + glWindow.hasFocus() + ")");
 				swtCanvas.getDisplay().asyncExec(() -> {
-					if (!swtCanvas.isDisposed() && swtCanvas.getShell() == swtCanvas.getDisplay().getActiveShell()) {
-						setSWTFocus(); // not the native focus : see attachFocusTracking
-					} else if (!swtCanvas.isDisposed())
+					if (swtCanvas.isDisposed())
+						return;
+					if (glWindow.hasFocus()) {
+						// Key window since a click on this chart : it keeps it (its clicks are received)
+						traceState(swtCanvas.getDisplay(), traceName + " mouseEntered: NEWT window already key, nothing");
+					} else if (swtCanvas.getShell() == swtCanvas.getDisplay().getActiveShell()
+							|| isNewtKeyWindowOf(swtCanvas.getShell())) {
+						// Not the native focus (see attachFocusTracking) : the shell becomes the key
+						// window again if the NEWT window of another chart was
+						setSWTFocus();
+					} else
 						traceState(swtCanvas.getDisplay(), traceName + " mouseEntered: no SWT focus (shell not active)");
 				});
 			}
@@ -1179,6 +1204,7 @@ final class NewtGLHost extends GLHost {
 
 	@Override
 	protected void destroy() {
+		HOSTS.remove(this);
 		TRACE_HOSTS.remove(this);
 		trace(traceName + " destroyed");
 		detachVisibilityTracking();
