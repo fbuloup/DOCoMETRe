@@ -105,8 +105,10 @@ final class NewtGLHost extends GLHost {
     private record NewtLocation(int x, int y, int displayX, int displayY) {
     }
 
-    // ---- TEMPORARY DIAGNOSTIC TRACES (focus of the NEWT windows on macOS) ----
-    private static final boolean TRACE = true;
+    // ---- DIAGNOSTIC TRACES (focus and location of the NEWT windows on macOS) ----
+    // Disabled by default ; enabled by the JVM argument -Ddocometre.newt.trace=true. Written to the
+    // standard output and to the log of the application, prefixed by [NEWT-FOCUS].
+    private static final boolean TRACE = Boolean.getBoolean("docometre.newt.trace");
     private static final long TRACE_T0 = System.currentTimeMillis();
     private static final List<NewtGLHost> TRACE_HOSTS = new ArrayList<>(); // SWT thread
     private static int traceCounter;
