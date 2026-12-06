@@ -58,6 +58,8 @@ import org.eclipse.core.runtime.IProgressMonitor;
 
 import py4j.ClientServer;
 import py4j.ClientServer.ClientServerBuilder;
+import py4j.reflection.ClassLoadingStrategy;
+import py4j.reflection.ReflectionUtil;
 
 public final class PythonController  {
 	
@@ -67,6 +69,24 @@ public final class PythonController  {
 	private static final int MAXIMUM_MESSAGE_LENGTH = 10000;
 	// Marks the end of Python output in the lines queue
 	private static final String END_OF_OUTPUT = new String("");
+	
+	/*
+	 * Py4J loads the interfaces of the Python objects (PythonEntryPoint) with the context class loader
+	 * of its threads by default. This loader depends on the way the application is launched : in an exported
+	 * product, it may load another PythonEntryPoint class than the one of this bundle, and the proxy of the
+	 * Python entry point is then refused by JavaEntryPoint.setPythonEntryPoint (method does not exist).
+	 * Py4J classes are therefore loaded with the class loader of this bundle, whatever the thread.
+	 */
+	private static final ClassLoadingStrategy CLASS_LOADING_STRATEGY = new ClassLoadingStrategy() {
+		@Override
+		public Class<?> classForName(String className) throws ClassNotFoundException {
+			return Class.forName(className, true, getClassLoader());
+		}
+		@Override
+		public ClassLoader getClassLoader() {
+			return PythonController.class.getClassLoader();
+		}
+	};
 	
 	public static synchronized PythonController getInstance() {
 		if(pythonController == null) pythonController = new PythonController();
@@ -88,6 +108,7 @@ public final class PythonController  {
 	
 	public boolean startServer(String pythonLocation, String pythonScriptsLocation, int timeOut, IProgressMonitor monitor, int javaPort, int pythonPort) throws Exception {
 		try {
+			ReflectionUtil.setClassLoadingStrategy(CLASS_LOADING_STRATEGY);
 			javaEntryPoint = new JavaEntryPoint();
 			ClientServerBuilder clientServerBuilder = new ClientServer.ClientServerBuilder(javaEntryPoint);
 			clientServerBuilder.javaPort(javaPort);

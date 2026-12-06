@@ -1344,6 +1344,9 @@ public final class DocometreMessages extends NLS {
 	public static String SaveAllMenuTooltip;
 	
 	public static String RuntimeFolder;
+	public static String DuplicateBundlesMessage;
+	public static String DuplicateBundlesDialogTitle;
+	public static String DuplicateBundlesDoNotShowAgain;
 
 	public static String CompileDialog_Title;
 	public static String CompileDialog_Message;

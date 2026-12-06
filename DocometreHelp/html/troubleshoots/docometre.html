@@ -12,6 +12,41 @@
 <p>In a Wayland session (Ubuntu 22.04 and later, Fedora, WSL2 with WSLg...), DOCoMETRe starts itself again
 with the X11 backend of GTK, because its OpenGL charts only work with X11 : the splash screen may then be
 displayed twice. This is normal, see <a href="../general/startuphelp.html#linux">Linux: Wayland sessions</a>.</p>
+<h2><a name="duplicatebundles">Why are several versions of DOCoMETRe plug-ins loaded ?</a></h2>
+<p>At start, DOCoMETRe checks that each of its plug-ins is loaded only once. If a plug-in is loaded in several versions,
+a warning is written in the messages view and a dialog lists these plug-ins with their versions, the most recent one first :</p>
+<pre>
+  PythonController : 1.0.0.202611291600, 1.0.0.202611242023, 1.0.0.202604132030
+  py4j-java : 1.0.0.202611291600, 1.0.0.202611242023, 1.0.0.202604132030
+</pre>
+<p>These old versions are remains of updates : with some releases prior to november 29, 2026, the update
+(<b>Check for Updates</b>) could not remove the old versions from the list of the plug-ins loaded at start, the
+<b>bundles.info</b> file. They are then loaded with the new ones and a class can be found in two plug-ins. The Python
+engine may not start (error <b>Method setPythonEntryPoint(...) does not exist</b>) and other errors may occur.</p>
+<p>The installation history (<b>About DOCoMETRe</b>, <b>Installation Details</b>, <b>Installation History</b> tab) does not
+use this file : these remains have nothing to do with it. The <b>Plug-ins</b> tab of the same dialog shows the versions
+actually loaded.</p>
+<p>To fix it, either :</p>
+<ul>
+  <li>reinstall DOCoMETRe in a new folder (the workspace, where the experiments are, is not in the installation folder and is kept);</li>
+  <li>or clean the <b>bundles.info</b> file, whose path is given in the message :
+  <ol>
+    <li>close DOCoMETRe;</li>
+    <li>take a backup of <b>configuration/org.eclipse.equinox.simpleconfigurator/bundles.info</b> file, in the installation folder;</li>
+    <li>for each plug-in of the message, remove from this file the lines of the old versions and keep the line of the first version listed;</li>
+    <li>start DOCoMETRe again : the message is no longer displayed.</li>
+  </ol></li>
+</ul>
+<p>In the example above, the line to keep and a line to remove are :</p>
+<pre>
+PythonController,1.0.0.202611291600,plugins/PythonController_1.0.0.202611291600.jar,4,false   (kept)
+PythonController,1.0.0.202604132030,plugins/PythonController_1.0.0.202604132029.jar,4,false   (removed)
+</pre>
+<p>The lines to remove can also be recognized as their version (second field) differs from the one in the file name
+(third field). Do not delete the files of the old versions in the <b>plugins</b> folder : this folder is managed by the update
+mechanism, and once their lines are removed these files are no longer loaded.</p>
+<p>The <b>Do not show this message again</b> check box of the dialog only hides the dialog at next starts : the warning is still
+written in the messages view as long as several versions are loaded.</p>
 <h2>How to debug the focus and the position of the charts on macOS ?</h2>
 <p>On macOS, each OpenGL chart (data editors, real time charts, calibration and monitoring dialog...) is drawn in its own
 native window, placed over the chart area of DOCoMETRe. If the keyboard focus or the mouse cursor does not follow the

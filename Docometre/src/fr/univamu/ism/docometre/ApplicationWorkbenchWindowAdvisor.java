@@ -54,6 +54,7 @@ import org.eclipse.e4.ui.model.application.ui.basic.MTrimBar;
 import org.eclipse.e4.ui.model.application.ui.basic.MTrimmedWindow;
 import org.eclipse.e4.ui.model.application.ui.basic.MWindow;
 import org.eclipse.swt.graphics.Point;
+import org.eclipse.swt.widgets.Shell;
 import org.eclipse.ui.PlatformUI;
 import org.eclipse.ui.application.ActionBarAdvisor;
 import org.eclipse.ui.application.IActionBarConfigurer;
@@ -87,6 +88,8 @@ public class ApplicationWorkbenchWindowAdvisor extends WorkbenchWindowAdvisor {
         if(!Languages.isRelaunchPossible())
         	Activator.logInfoMessage("Preferred language : " + Languages.getPreferredLanguage() + " - Language argument (-nl) : " + Languages.getLanguageArgument() + " - Relaunch possible : false",  getClass());
 		Activator.logInfoMessage(DocometreMessages.RuntimeFolder + System.getProperty("user.dir"), getClass());
+		// Plug-ins loaded in several versions (remains of old updates) : warning in messages view
+		DuplicateBundlesChecker.logWarning();
         try {
 			if(Activator.getDefault().getPreferenceStore().getBoolean(GeneralPreferenceConstants.REDIRECT_STD_ERR_OUT_TO_FILE)) {
 				String filePath = Activator.getDefault().getPreferenceStore().getString(GeneralPreferenceConstants.STD_ERR_OUT_FILE);
@@ -124,6 +127,14 @@ public class ApplicationWorkbenchWindowAdvisor extends WorkbenchWindowAdvisor {
 		PlatformUI.getWorkbench().getOperationSupport().getOperationHistory().setLimit(IOperationHistory.GLOBAL_UNDO_CONTEXT, historyLimit);
 		UndoRedoUserApprover promptingUserApprover = new UndoRedoUserApprover(IOperationHistory.GLOBAL_UNDO_CONTEXT);
 		PlatformUI.getWorkbench().getOperationSupport().getOperationHistory().addOperationApprover(promptingUserApprover);
+		
+		// Plug-ins loaded in several versions (remains of old updates) : dialog, once the window is displayed
+		if(DuplicateBundlesChecker.hasDuplicateBundles()) {
+			Shell shell = getWindowConfigurer().getWindow().getShell();
+			shell.getDisplay().asyncExec(() -> {
+				if(!shell.isDisposed()) DuplicateBundlesChecker.openDialog(shell);
+			});
+		}
     }
 	
 	

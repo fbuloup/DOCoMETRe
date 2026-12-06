@@ -72,6 +72,7 @@ public class PreferencesInitializer extends AbstractPreferenceInitializer {
 		IPreferenceStore preferenceStore = Activator.getDefault().getPreferenceStore();
 		defaults.put(GeneralPreferenceConstants.PREF_UNDO_LIMIT, "10");
 		defaults.putBoolean(GeneralPreferenceConstants.PREF_CONFIRM_UNDO, true);
+		defaults.putBoolean(GeneralPreferenceConstants.SHOW_DUPLICATE_BUNDLES_DIALOG, true);
 		defaults.putBoolean(GeneralPreferenceConstants.SHOW_TRADITIONAL_STYLE_TABS, false);
 		defaults.putBoolean(GeneralPreferenceConstants.SHOW_WORKSPACE_SELECTION_DIALOG, ChooseWorkspaceData.getInstance().getShowDialog());
 		defaults.put(GeneralPreferenceConstants.WINE_FULL_PATH, "");//"/Applications/Wine Staging.app/Contents/Resources/wine/bin/wine");

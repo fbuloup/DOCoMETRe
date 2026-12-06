@@ -60,6 +60,7 @@ public class GeneralPreferenceConstants {
 	public static final String FIRST_LAUNCH = "FIRST_LAUNCH";
 	public static final String PREF_UNDO_LIMIT = "PREF_UNDO_LIMIT";
 	public static final String PREF_CONFIRM_UNDO = "PREF_CONFIRM_UNDO";
+	public static final String SHOW_DUPLICATE_BUNDLES_DIALOG = "SHOW_DUPLICATE_BUNDLES_DIALOG";
 	public static final String SHOW_WORKSPACE_SELECTION_DIALOG = "SHOW_WORKSPACE_SELECTION_DIALOG";
 	public static final String MAX_RECENT_WORKSPACES = "MAX_RECENT_WORKSPACES";
 	public static final String RECENT_WORKSPACES = "RECENT_WORKSPACES";
