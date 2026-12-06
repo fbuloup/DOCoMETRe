@@ -348,8 +348,10 @@ final class NewtGLHost extends GLHost {
 	 * SWT focus is given to the canvas (see {@link #requestNativeFocus()}) nor when NEWT requests
 	 * it (focus action, kept installed : see {@link #sync()});</li>
 	 * <li>after a click on a chart, its NEWT window is the key window : the part of the chart is
-	 * activated (SWT focus, which makes the shell the key window), then the NEWT window takes the
-	 * native focus again, so that the next clicks on the chart are received. This chart is the
+	 * activated (SWT focus, which makes the shell the key window). The click is received, the NEWT
+	 * view accepting the first mouse (see {@link #installAcceptsFirstMouse()}) ; if that is not
+	 * possible, the NEWT window takes the native focus again, so that the next clicks on the chart
+	 * are received. This chart is the
 	 * native focus owner ({@link #nativeFocusOwner}) until another control takes the SWT focus;
 	 * when another NEWT window becomes the key window, the native focus is given back to the
 	 * owner, or to the shell if there is none;</li>
@@ -419,9 +421,18 @@ final class NewtGLHost extends GLHost {
 		}
 		Point cursor = canvas.toControl(canvas.getDisplay().getCursorLocation());
 		if (glWindow.isVisible() && getVisiblePart().contains(cursor)) {
-			traceState(canvas.getDisplay(), traceName + " newtWindowFocused: cursor inside -> setSWTFocus, owner, requestNewtFocus later");
 			// Click on the chart : its part is activated (SWT focus, which makes the shell the key
-			// window), then the NEWT window takes the native focus again, once NEWT knows it lost it
+			// window)
+			if (acceptsFirstMouse == Boolean.TRUE) {
+				// The click is received even if the NEWT window is not the key window : the shell
+				// stays the key window
+				traceState(canvas.getDisplay(), traceName + " newtWindowFocused: cursor inside -> setSWTFocus");
+				setSWTFocus();
+				return;
+			}
+			// Otherwise, the NEWT window takes the native focus again, once NEWT knows it lost it, so
+			// that the next clicks on the chart are received
+			traceState(canvas.getDisplay(), traceName + " newtWindowFocused: cursor inside -> setSWTFocus, owner, requestNewtFocus later");
 			setSWTFocus();
 			nativeFocusOwner = this;
 			canvas.getDisplay().asyncExec(() -> {
@@ -440,6 +451,58 @@ final class NewtGLHost extends GLHost {
 			traceState(canvas.getDisplay(), traceName + " newtWindowFocused: cursor outside, no owner -> shell.setActive()");
 			canvas.getShell().setActive();
 		}
+	}
+
+	/**
+	 * On macOS, the first click on a window which is not the key window only makes it the key
+	 * window, unless the clicked view accepts the first mouse (NSView#acceptsFirstMouse:, NO by
+	 * default) : the view of the NEWT windows (NewtNSView) does not override it, the first click
+	 * on a chart was lost (a zoom had to be started twice). The method is added to the class
+	 * NewtNSView (Objective-C runtime, through SWT, by reflection : internal API of SWT Cocoa),
+	 * once the NEWT native library is loaded. True if done, false if impossible, null if not
+	 * tried yet. SWT thread only.
+	 */
+	private static Boolean acceptsFirstMouse;
+	// Kept : its native address is the implementation of NewtNSView#acceptsFirstMouse:
+	private static Object acceptsFirstMouseCallback;
+
+	private static void installAcceptsFirstMouse() {
+		if (acceptsFirstMouse != null)
+			return;
+		acceptsFirstMouse = Boolean.FALSE;
+		try {
+			ClassLoader loader = Display.class.getClassLoader();
+			Class<?> os = Class.forName("org.eclipse.swt.internal.cocoa.OS", true, loader);
+			Class<?> callbackClass = Class.forName("org.eclipse.swt.internal.Callback", true, loader);
+			long viewClass = (long) os.getMethod("objc_lookUpClass", String.class).invoke(null, "NewtNSView");
+			if (viewClass == 0) {
+				acceptsFirstMouse = null; // NEWT native library not loaded yet
+				return;
+			}
+			// Static method acceptsFirstMouse(long, long, long) of this class
+			Object callback = callbackClass.getConstructor(Object.class, String.class, int.class)
+					.newInstance(NewtGLHost.class, "acceptsFirstMouse", 3);
+			long address = (long) callbackClass.getMethod("getAddress").invoke(callback);
+			if (address == 0)
+				throw new IllegalStateException("no callback address");
+			acceptsFirstMouseCallback = callback;
+			long selector = (long) os.getMethod("sel_registerName", String.class).invoke(null, "acceptsFirstMouse:");
+			boolean added = (boolean) os.getMethod("class_addMethod", long.class, long.class, long.class, String.class)
+					.invoke(null, viewClass, selector, address, "c@:@");
+			acceptsFirstMouse = added;
+			trace("acceptsFirstMouse: added to NewtNSView = " + added);
+		} catch (Throwable e) {
+			trace("acceptsFirstMouse: not added (" + e + ")");
+			if (Activator.getDefault() != null)
+				Activator.logWarningMessage("The first click on the NEWT charts will be lost : " + e);
+		}
+	}
+
+	/** NewtNSView#acceptsFirstMouse: (native callback, main thread) : YES. */
+	@SuppressWarnings("unused")
+	private static long acceptsFirstMouse(long id, long selector, long event) {
+		trace("NewtNSView acceptsFirstMouse: -> YES");
+		return 1;
 	}
 
 	/**
@@ -617,6 +680,7 @@ final class NewtGLHost extends GLHost {
 		// NewtCanvasSWT removes the focus action when it attaches the NEWT window (reparentWindow, done
 		// later than the creation, at the first paint or resize of the canvas)
 		glWindow.setFocusAction(newtFocusAction);
+		installAcceptsFirstMouse();
 		Rectangle part = canvas.isVisible() ? getVisiblePart() : new Rectangle(0, 0, 0, 0);
 		boolean visible = !part.isEmpty();
 		// Placed again when shown : NewtCanvasSWT may have changed it while it was hidden
