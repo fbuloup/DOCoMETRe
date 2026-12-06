@@ -12,6 +12,43 @@
 <p>In a Wayland session (Ubuntu 22.04 and later, Fedora, WSL2 with WSLg...), DOCoMETRe starts itself again
 with the X11 backend of GTK, because its OpenGL charts only work with X11 : the splash screen may then be
 displayed twice. This is normal, see <a href="../general/startuphelp.html#linux">Linux: Wayland sessions</a>.</p>
+<h2>How to debug the focus and the position of the charts on macOS ?</h2>
+<p>On macOS, each OpenGL chart (data editors, real time charts, calibration and monitoring dialog...) is drawn in its own
+native window, placed over the chart area of DOCoMETRe. If the keyboard focus or the mouse cursor does not follow the
+mouse from one chart to another, if a click on a chart has no effect, or if a chart is not at its place (after a full
+screen switch, an expand or collapse of a group, an editor moved...), diagnostic traces can be written by adding the
+<b>-Ddocometre.newt.trace=true</b> argument.</p>
+
+<p>This argument is a Java virtual machine one, not a program one : in <b>DOCoMETRe.ini</b> file,
+it must be on its own line <b>after</b> the <b>-vmargs</b> line :</p>
+<pre>
+-startup
+../Eclipse/plugins/org.eclipse.equinox.launcher_1.6.100.v20201223-0822.jar
+--launcher.library
+../Eclipse/plugins/org.eclipse.equinox.launcher.cocoa.macosx.x86_64_1.2.100.v20210209-1541
+-vmargs
+--add-modules=ALL-SYSTEM
+-Xmx2048m
+-XstartOnFirstThread
+<b>-Ddocometre.newt.trace=true</b>
+</pre>
+<p>When DOCoMETRe is launched from Eclipse, add this argument to the <b>VM arguments</b> field of the <b>Arguments</b> tab
+of the launch configuration. As for the debugging options below, take a backup of <b>DOCoMETRe.ini</b> before any change.</p>
+
+<p>The traces are then written to the standard output, in the messages console of DOCoMETRe and in the log file of
+the workspace (<b>workspace/.metadata/.log</b>), prefixed by <b>[NEWT-FOCUS]</b>. Each trace gives the time in ms since
+the first chart creation, the charts being named G1, G2... in their creation order :</p>
+<ul>
+  <li>the native events of the charts : focus gained and lost, mouse entered and exited, mouse buttons pressed and released,
+  first mouse move after each of these events;</li>
+  <li>the events of the user interface : activation of the windows, keyboard focus given to a control, mouse click on a control;</li>
+  <li>the decisions taken about the focus of the charts and each new position of their native windows (position computed by
+  DOCoMETRe and position computed by the OpenGL library);</li>
+  <li>the state at that time : active window, control with the keyboard focus, macOS key window, charts having the native focus,
+  mouse buttons pressed.</li>
+</ul>
+<p>Without this argument, nothing is written. Remove it once the debugging is over : the traces are numerous (each mouse move from a
+chart to another one is traced) and make the log file grow quickly.</p>
 <h2>How to debug timing during acquisition ?</h2>
 <p>When trials follow one another, you may want to know how long DOCoMETRe takes between the end of a trial
 and the start of the next one, and where this time is spent (charts creation, files, boot of the system...).
