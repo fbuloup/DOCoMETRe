@@ -240,8 +240,17 @@ final class NewtGLHost extends GLHost {
 			// the
 			// SWT canvas instead (see attachKeyboardInput).
 			newtFocusAction = () -> {
-				trace(traceName + " NEWT focusAction called (focus request made by NEWT, refused)");
 				NewtCanvasSWT swtCanvas = created;
+				// Request made by NewtCanvasSWT when the canvas takes the SWT focus (SWT.FocusIn) :
+				// nothing to do. Giving the SWT focus again later would make the focus go back and
+				// forth between two charts which took it one after the other (each FocusIn
+				// requesting a new SWT focus for its canvas)
+				if (swtCanvas != null && !swtCanvas.isDisposed() && Display.getCurrent() == swtCanvas.getDisplay()
+						&& swtCanvas.isFocusControl()) {
+					trace(traceName + " NEWT focusAction called (canvas already has the SWT focus, refused, nothing)");
+					return true;
+				}
+				trace(traceName + " NEWT focusAction called (focus request made by NEWT, refused)");
 				if (swtCanvas != null && !swtCanvas.isDisposed()) {
 					swtCanvas.getDisplay().asyncExec(() -> {
 						if (!swtCanvas.isDisposed())
