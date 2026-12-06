@@ -6,7 +6,39 @@
       provider-name="ISM">
 
    <description>
-      -- 2026-12-05
+      -- 2026-12-06
+ADDED :
+* Help : new topic on the diagnostic traces of
+the focus and of the position of the OpenGL
+charts on macOS, written when DOCoMETRe is
+started with the -Ddocometre.newt.trace=true
+JVM argument (Troubleshoots, How to debug ?)
+FIXED :
+* macOS : OpenGL charts now stay at the place of
+their area when it moves (expand or collapse of
+a group in the calibration and monitoring
+dialog, scrolling, sash, window resized...),
+for inputs and outputs
+* macOS : partly hidden OpenGL charts (scrolled
+area, window too small) are now clipped to their
+visible part instead of being drawn over the
+other widgets
+* macOS : editors with OpenGL charts can be
+dragged again in the editor area
+* macOS : keyboard focus and cursor of the
+OpenGL charts follow the mouse again from one
+chart to another, also when coming back to an
+editor or after a click on a chart. The focus no
+longer goes back and forth between two charts
+after editors have been moved
+* macOS : the first click on an OpenGL chart is
+now taken into account (a zoom no longer has to
+be started twice)
+* macOS : OpenGL charts are now at their place in
+full screen mode (process test or trials) : one
+of them stayed below its place by the height of
+the title bar
+-- 2026-12-05
 ADDED :
 * Help : new topics on the tooltip of function
 blocks (description and first lines of the
