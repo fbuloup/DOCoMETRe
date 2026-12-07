@@ -6,7 +6,19 @@
       provider-name="ISM">
 
    <description>
-      -- 2026-12-07
+      -- 2026-12-07 (2)
+ADDED : Nothing
+FIXED :
+* Arduino : upload to an Uno R4 Minima or a
+Portenta Machine Control now works when another
+board of the same model is connected (used by
+another software, PsychoPy...). The board is
+given to dfu-util by its serial number (error
+&amp;amp;quot;More than one DFU capable USB device
+found!&amp;amp;quot;). Needs arduino-cli 1.1.0 or later,
+otherwise a warning is written in the messages
+view
+-- 2026-12-07
 ADDED :
 * Start : plug-ins loaded in several versions
 (same version, different qualifiers, remains of
