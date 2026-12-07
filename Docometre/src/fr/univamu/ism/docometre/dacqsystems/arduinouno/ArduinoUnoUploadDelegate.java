@@ -46,10 +46,16 @@ import java.io.File;
 import java.io.FileWriter;
 import java.io.IOException;
 import java.io.InputStreamReader;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
 import java.util.concurrent.TimeUnit;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import org.eclipse.core.runtime.Platform;
 
+import fr.univamu.ism.docometre.Activator;
 import fr.univamu.ism.docometre.dacqsystems.DACQConfiguration;
 
 /**
@@ -84,7 +90,212 @@ public final class ArduinoUnoUploadDelegate {
 		}
 		String fullQualifiedBoardName = ArduinoUnoDACQConfigurationProperties.getFullyQualifiedBoardName(arduinoUnoRelease);
 		String arduinoCLIPATH = dacqConfiguration.getProperty(ArduinoUnoDACQConfigurationProperties.ARDUINOCLI_PATH);
-		return arduinoCLIPATH + " upload -p " + devicePath + " --fqbn " + fullQualifiedBoardName + " -i " + binaryFilePath;
+		String command = arduinoCLIPATH + " upload -p " + devicePath + " --fqbn " + fullQualifiedBoardName + " -i " + binaryFilePath;
+		// Native USB boards (Uno R4 Minima, Portenta Machine Control) : uploaded with dfu-util, which refuses to upload
+		// when several DFU capable devices are connected ("More than one DFU capable USB device found!"), for instance a
+		// second board of the same model used by another software (PsychoPy...) : the board is then given by its serial
+		// number
+		if(ArduinoUnoDACQConfigurationProperties.isNativeUSB(arduinoUnoRelease)) {
+			String serialNumberProperty = getDFUSerialNumberUploadProperty(arduinoCLIPATH, devicePath);
+			if(serialNumberProperty != null) command = command + " " + serialNumberProperty;
+		}
+		return command;
+	}
+
+	/*
+	 * Alternate setting of the DFU interface of the native USB boards (upload.interface in boards.txt of the cores
+	 * arduino:renesas_uno and arduino:mbed_portenta)
+	 */
+	private static final String DFU_INTERFACE = "0";
+
+	/*
+	 * First version of arduino-cli with the --upload-property option of upload
+	 */
+	private static final int[] UPLOAD_PROPERTY_MIN_VERSION = {1, 1, 0};
+
+	/*
+	 * Maximum duration of the commands of arduino-cli run to find the serial number of the board
+	 */
+	private static final long CLI_COMMAND_TIMEOUT_MS = 20000;
+
+	/**
+	 * Serial port detected by arduino-cli (board list --format json)
+	 */
+	public static final class DetectedPort {
+		private final String address;
+		private final String vid;
+		private final String pid;
+		private final String serialNumber;
+
+		public DetectedPort(String address, String vid, String pid, String serialNumber) {
+			this.address = address;
+			this.vid = vid;
+			this.pid = pid;
+			this.serialNumber = serialNumber;
+		}
+
+		public String getAddress() {
+			return address;
+		}
+
+		public String getVid() {
+			return vid;
+		}
+
+		public String getPid() {
+			return pid;
+		}
+
+		public String getSerialNumber() {
+			return serialNumber;
+		}
+
+		/**
+		 * @return true if the port is the device path : on macOS, /dev/tty.xxx and /dev/cu.xxx are the same device, on
+		 * Windows the case of COMx is not significant
+		 */
+		public boolean isDevice(String devicePath) {
+			if(address == null || devicePath == null) return false;
+			return normalizeAddress(address).equalsIgnoreCase(normalizeAddress(devicePath.trim()));
+		}
+
+		/**
+		 * @return true if the other port has the same USB vendor and product ids : same model of board
+		 */
+		public boolean isSameModel(DetectedPort otherPort) {
+			if(vid == null || pid == null) return false;
+			return vid.equalsIgnoreCase(otherPort.vid) && pid.equalsIgnoreCase(otherPort.pid);
+		}
+
+		private static String normalizeAddress(String address) {
+			return address.replaceFirst("^/dev/(tty|cu)\\.", "/dev/");
+		}
+	}
+
+	/**
+	 * @param boardListJSON output of "arduino-cli board list --format json" (array of the ports for arduino-cli older
+	 * than 1.0, object with a detected_ports array since 1.0)
+	 * @return the serial ports with their address, vendor id, product id and serial number (null when unknown)
+	 */
+	public static List<DetectedPort> parseDetectedPorts(String boardListJSON) {
+		List<DetectedPort> detectedPorts = new ArrayList<>();
+		if(boardListJSON == null) return detectedPorts;
+		// Each "port" object holds address, protocol, properties (vid, pid, serialNumber) : the matching boards (name,
+		// fqbn) next to it have none of these keys
+		String[] portsParts = boardListJSON.split("\"port\"\\s*:");
+		for (int i = 1; i < portsParts.length; i++) {
+			String portPart = portsParts[i];
+			String address = getJSONString(portPart, "address");
+			if(address == null) continue;
+			detectedPorts.add(new DetectedPort(address, getJSONString(portPart, "vid"), getJSONString(portPart, "pid"), getJSONString(portPart, "serialNumber")));
+		}
+		return detectedPorts;
+	}
+
+	private static String getJSONString(String json, String key) {
+		Matcher matcher = Pattern.compile("\"" + key + "\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"").matcher(json);
+		if(!matcher.find()) return null;
+		return matcher.group(1).replaceAll("\\\\(.)", "$1");
+	}
+
+	/**
+	 * @param versionJSON output of "arduino-cli version --format json"
+	 * @return true if this version of arduino-cli has the --upload-property option of upload (1.1.0 or later), false
+	 * if it is older or unknown
+	 */
+	public static boolean hasUploadPropertyOption(String versionJSON) {
+		String version = getJSONString(versionJSON == null ? "" : versionJSON, "VersionString");
+		if(version == null) return false;
+		Matcher matcher = Pattern.compile("^(\\d+)\\.(\\d+)\\.(\\d+)").matcher(version.trim());
+		if(!matcher.find()) return false;
+		for (int i = 0; i < UPLOAD_PROPERTY_MIN_VERSION.length; i++) {
+			int number = Integer.parseInt(matcher.group(i + 1));
+			if(number != UPLOAD_PROPERTY_MIN_VERSION[i]) return number > UPLOAD_PROPERTY_MIN_VERSION[i];
+		}
+		return true;
+	}
+
+	/**
+	 * @param serialNumber the serial number of the board
+	 * @return the option of arduino-cli upload which gives the serial number of the board to dfu-util : -S
+	 * serialNumber, (serial number of the board in run time mode, running its sketch, any serial number in DFU mode :
+	 * the bootloader can have another one), added to the alternate setting -a{upload.interface} of the upload
+	 * pattern of the core, which is kept as it is
+	 */
+	public static String getDFUSerialNumberOption(String serialNumber) {
+		return "--upload-property \"upload.interface=" + DFU_INTERFACE + " -S " + serialNumber + ",\"";
+	}
+
+	/*
+	 * The option which gives the serial number of the board to dfu-util, only when another board of the same model is
+	 * connected (dfu-util would find two DFU capable devices), null when it is not needed or when the serial number
+	 * can not be found (upload as before)
+	 */
+	private static String getDFUSerialNumberUploadProperty(String arduinoCLIPath, String devicePath) {
+		try {
+			List<DetectedPort> detectedPorts = parseDetectedPorts(runCLICommand(arduinoCLIPath, "board", "list", "--format", "json"));
+			DetectedPort boardPort = null;
+			for (DetectedPort detectedPort : detectedPorts) {
+				if(detectedPort.isDevice(devicePath)) boardPort = detectedPort;
+			}
+			if(boardPort == null) return null;
+			boolean otherBoard = false;
+			for (DetectedPort detectedPort : detectedPorts) {
+				if(detectedPort != boardPort && boardPort.isSameModel(detectedPort)) otherBoard = true;
+			}
+			if(!otherBoard) return null;
+			String serialNumber = boardPort.getSerialNumber();
+			// Serial number written in the upload script : letters and digits only
+			if(serialNumber == null || !serialNumber.matches("[A-Za-z0-9]+")) {
+				Activator.logWarningMessage("Several boards of the same model are connected but the serial number of the board on " + devicePath + " is unknown : dfu-util may not be able to upload");
+				return null;
+			}
+			if(!hasUploadPropertyOption(runCLICommand(arduinoCLIPath, "version", "--format", "json"))) {
+				Activator.logWarningMessage("Several boards of the same model are connected : arduino-cli 1.1.0 or later is needed to give the serial number of the board on " + devicePath + " (" + serialNumber + ") to dfu-util. Update arduino-cli or disconnect the other boards");
+				return null;
+			}
+			Activator.logInfoMessage("Several boards of the same model are connected : upload to the board on " + devicePath + " (serial number " + serialNumber + ")", ArduinoUnoUploadDelegate.class);
+			return getDFUSerialNumberOption(serialNumber);
+		} catch (IOException | InterruptedException | RuntimeException e) {
+			Activator.logWarningMessage("Serial number of the board on " + devicePath + " not found : " + e.getMessage());
+			return null;
+		}
+	}
+
+	/*
+	 * Runs arduino-cli with the arguments : its standard output
+	 */
+	private static String runCLICommand(String arduinoCLIPath, String... arguments) throws IOException, InterruptedException {
+		List<String> command = new ArrayList<>();
+		command.add(arduinoCLIPath.trim().replaceAll("^\"|\"$", ""));
+		command.addAll(Arrays.asList(arguments));
+		ProcessBuilder processBuilder = new ProcessBuilder(command);
+		processBuilder.redirectError(ProcessBuilder.Redirect.DISCARD);
+		java.lang.Process process = processBuilder.start();
+		StringBuilder output = new StringBuilder();
+		Thread outputReader = new Thread(() -> {
+			try (BufferedReader input = new BufferedReader(new InputStreamReader(process.getInputStream()))) {
+				String line;
+				while((line = input.readLine()) != null) {
+					synchronized (output) {
+						output.append(line).append("\n");
+					}
+				}
+			} catch (IOException e) {
+				// Stream closed : arduino-cli has been stopped
+			}
+		}, "arduino-cli output");
+		outputReader.setDaemon(true);
+		outputReader.start();
+		if(!process.waitFor(CLI_COMMAND_TIMEOUT_MS, TimeUnit.MILLISECONDS)) {
+			process.descendants().forEach(ProcessHandle::destroyForcibly);
+			process.destroyForcibly();
+			throw new IOException("arduino-cli " + String.join(" ", arguments) + " stopped after " + CLI_COMMAND_TIMEOUT_MS/1000 + " s");
+		}
+		outputReader.join(1000);
+		synchronized (output) {
+			return output.toString();
+		}
 	}
 	
 	/**
