@@ -478,8 +478,6 @@ final class NewtGLHost extends GLHost {
 	 * tried yet. SWT thread only.
 	 */
 	private static Boolean acceptsFirstMouse;
-	// Kept : its native address is the implementation of NewtNSView#acceptsFirstMouse:
-	private static Object acceptsFirstMouseCallback;
 
 	private static void installAcceptsFirstMouse() {
 		if (acceptsFirstMouse != null)
@@ -494,13 +492,14 @@ final class NewtGLHost extends GLHost {
 				acceptsFirstMouse = null; // NEWT native library not loaded yet
 				return;
 			}
-			// Static method acceptsFirstMouse(long, long, long) of this class
+			// Static method acceptsFirstMouse(long, long, long) of this class. The callback must never be
+			// disposed : its native address stays the implementation of NewtNSView#acceptsFirstMouse: until
+			// the end of the application (the SWT Callback is not released when it is garbage collected)
 			Object callback = callbackClass.getConstructor(Object.class, String.class, int.class)
 					.newInstance(NewtGLHost.class, "acceptsFirstMouse", 3);
 			long address = (long) callbackClass.getMethod("getAddress").invoke(callback);
 			if (address == 0)
 				throw new IllegalStateException("no callback address");
-			acceptsFirstMouseCallback = callback;
 			long selector = (long) os.getMethod("sel_registerName", String.class).invoke(null, "acceptsFirstMouse:");
 			boolean added = (boolean) os.getMethod("class_addMethod", long.class, long.class, long.class, String.class)
 					.invoke(null, viewClass, selector, address, "c@:@");
