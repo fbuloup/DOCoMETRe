@@ -6,7 +6,30 @@
       provider-name="ISM">
 
    <description>
-      -- 2026-12-06
+      -- 2026-12-07
+ADDED :
+* Start : plug-ins loaded in several versions
+(same version, different qualifiers, remains of
+old updates) are now reported as a warning in
+the messages view and in a dialog (Help button,
+&amp;quot;Do not show this message again&amp;quot; check box)
+* Help : new topic &amp;quot;Why are several versions of
+DOCoMETRe plug-ins loaded ?&amp;quot; (Troubleshoots,
+With DOCoMETRe), how to clean bundles.info
+FIXED :
+* Python engine : it now starts even when old
+versions of the plug-ins are still loaded. Py4J
+now loads the classes with the class loader of
+the PythonController plug-in (error &amp;quot;Method
+setPythonEntryPoint(...) does not exist&amp;quot;)
+* French messages : apostrophes doubled in six
+messages whose arguments were not replaced
+(trial folder migration, system editor not
+launched, trials list, front and end cut values,
+stimulus file not found)
+* macOS : unused field removed from the OpenGL
+charts code (no change of behavior)
+-- 2026-12-06
 ADDED :
 * Help : new topic on the diagnostic traces of
 the focus and of the position of the OpenGL
