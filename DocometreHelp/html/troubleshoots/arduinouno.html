@@ -168,12 +168,44 @@ end of the trial.</li>
 and compile the process again with the current version of DOCoMETRe. With the Uno R4 or the Portenta Machine Control, see also
 <a href="#r4serial">above</a>.</p>
 
+<h2><a name="severalboards">Uno R4 Minima or Portenta Machine Control : the upload fails with "More than one DFU capable USB device found!".</a></h2>
+<p>
+These boards are uploaded by arduino-cli with the <b>dfu-util</b> tool, which finds the board by its USB identifiers (vendor and
+product ids) only. When another board of the same model is connected to the computer, for instance a board used at the same time by
+another software (PsychoPy...), dfu-util finds two devices and refuses to upload :
+</p>
+<pre>
+   Error : More than one DFU capable USB device found! Try `--list' and specify the serial number or disconnect all but one device
+   Failed uploading: uploading error: exit status 74
+</pre>
+<p>
+DOCoMETRe then gives the serial number of the board connected to the serial port of the DACQ configuration (Device path) to
+dfu-util : before the upload, it reads this serial number with <code>arduino-cli board list</code> and adds it to the upload command
+with the <code>--upload-property</code> option. The messages view then shows "Several boards of the same model are connected :
+upload to the board on <i>port</i> (serial number <i>number</i>)". This is done only when another board of the same model is
+detected : with a single board, the upload command is unchanged.
+</p>
+<ul>
+	<li>This needs <b>arduino-cli 1.1.0 or later</b> (first version with the <code>--upload-property</code> option). With an older
+	version, the messages view shows the warning "arduino-cli 1.1.0 or later is needed to give the serial number of the board..." and
+	the upload fails as before : update arduino-cli (its version is given by the command <code>arduino-cli version</code>) or
+	disconnect the other boards during the upload.</li>
+	<li>"The serial number of the board on <i>port</i> is unknown" : arduino-cli does not give the serial number of the board. Check
+	the serial port (Device path) of the DACQ configuration, or disconnect the other boards during the upload.</li>
+	<li>The other board can stay in use by the other software during the upload : only the board of DOCoMETRe is restarted.</li>
+</ul>
+<p>
+The same applies to the upload of the calibration firmware (see <a href="#calibration">below</a>).
+</p>
+
 <h2><a name="calibration">Calibration, monitoring : "The calibration firmware does not answer" or "Upload of the calibration firmware failed".</a></h2>
 <ul>
 	<li>Check the serial port (Device path) and the board (Uno R3, Uno R4 WiFi, Uno R4 Minima or Portenta Machine Control) in the General tab of the DACQ configuration, and
 	that no other program (Arduino IDE serial monitor for example) uses the serial port.</li>
 	<li>Check the upload tool : avrdude (R3) or arduino-cli (all boards, required for the R4 WiFi, the R4 Minima and the Portenta Machine Control) and
 	its path in the General tab, as for the upload of the processes.</li>
+	<li>"More than one DFU capable USB device found!" (R4 Minima, Portenta Machine Control) : another board of the same model is
+	connected, see <a href="#severalboards">above</a>.</li>
 	<li>"The calibration firmware refused the command S0x48..." : the ADS1115 module at this address does not answer on the I2C bus
 	(wiring, address).</li>
 	<li>After a calibration, the acquisition process is uploaded again at the next trial : this is normal, the calibration firmware had
