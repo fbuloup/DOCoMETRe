@@ -49,7 +49,9 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -133,6 +135,23 @@ public class SessionsOrderFileTest {
 		assertTrue(content.startsWith("#"));
 		assertTrue(content.endsWith("Session1\nSession2\nSession10\n"));
 		assertEquals(sessionsNames, SessionsOrderFile.getSessionsNames(content));
+	}
+	
+	@Test
+	public void duplicateSessionsNamesAreGivenWithTheirNumberOfOccurrences() {
+		Map<String, Integer> expected = new LinkedHashMap<>();
+		expected.put("Learning1", 2);
+		assertEquals(expected, SessionsOrderFile.getDuplicateSessionsNames(sampleContent()));
+		String content = "B\r\nA # first\r\n  B\r\n#A\r\nA\r\nb\r\nB # third";
+		expected = new LinkedHashMap<>();
+		expected.put("B", 3);
+		expected.put("A", 2);
+		Map<String, Integer> duplicates = SessionsOrderFile.getDuplicateSessionsNames(content);
+		assertEquals(expected, duplicates);
+		// Order of the first occurrences
+		assertEquals(Arrays.asList("B", "A"), List.copyOf(duplicates.keySet()));
+		assertTrue(SessionsOrderFile.getDuplicateSessionsNames("A\nB\n# A\n").isEmpty());
+		assertTrue(SessionsOrderFile.getDuplicateSessionsNames("").isEmpty());
 	}
 	
 	@Test

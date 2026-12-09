@@ -48,8 +48,10 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -62,7 +64,8 @@ import java.util.Set;
  * follow the name of a session. Comment lines and empty lines are ignored ;</li>
  * <li>each uncommented line holds the name of a session, white spaces before and after the
  * name are ignored. Names are case sensitive ;</li>
- * <li>a session written several times is run only once (its first line is used).</li>
+ * <li>a session written several times is run only once (its first line is used, see
+ * {@link #getDuplicateSessionsNames(String)}).</li>
  * </ul>
  * Methods modifying the content of the file keep its lines separators, its comments and the
  * white spaces around the names of the sessions.
@@ -93,7 +96,7 @@ public final class SessionsOrderFile {
 			"# Each uncommented line holds the name of a session (names are case sensitive) :", //$NON-NLS-1$
 			"# - sessions are run in the order of the lines of this file ;", //$NON-NLS-1$
 			"# - a session which does not exist is skipped (a warning is displayed in the messages view) ;", //$NON-NLS-1$
-			"# - a session written several times is run only once ;", //$NON-NLS-1$
+			"# - a session written several times is run only once (a warning is displayed in the messages view) ;", //$NON-NLS-1$
 			"# - sessions of this subject which are not in this file are not run when this subject is run.", //$NON-NLS-1$
 			"#", //$NON-NLS-1$
 			"# When this file contains no existing session, sessions are run in the order of the Experiments view.", //$NON-NLS-1$
@@ -185,6 +188,21 @@ public final class SessionsOrderFile {
 			if(!sessionName.isEmpty()) sessionsNames.add(sessionName);
 		}
 		return new ArrayList<>(sessionsNames);
+	}
+	
+	/**
+	 * @param content the content of a sessions order file
+	 * @return the names of the sessions written several times in the content, in the order of their first
+	 * line, each one with its number of occurrences. Empty if there is no duplicate.
+	 */
+	public static Map<String, Integer> getDuplicateSessionsNames(String content) {
+		Map<String, Integer> occurrences = new LinkedHashMap<>();
+		for (String line : splitLinesWithSeparators(content)) {
+			String sessionName = getSessionName(line);
+			if(!sessionName.isEmpty()) occurrences.merge(sessionName, 1, Integer::sum);
+		}
+		occurrences.values().removeIf(number -> number < 2);
+		return occurrences;
 	}
 	
 	/**

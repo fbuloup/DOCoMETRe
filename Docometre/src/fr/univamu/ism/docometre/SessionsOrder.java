@@ -46,6 +46,7 @@ import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.function.UnaryOperator;
 
 import org.eclipse.core.resources.IContainer;
@@ -117,20 +118,47 @@ public final class SessionsOrder {
 	/**
 	 * Sessions to run when a subject is run : the sessions of its sessions order file, in the order of
 	 * the file. A session of the file which does not exist is skipped, with a warning in the messages
-	 * view. Without file, or if the file holds no existing session, all the sessions of the subject are
+	 * view. A session written several times in the file is run once, with a warning too. Without file, or if the file holds no existing session, all the sessions of the subject are
 	 * run in the order of the Experiments view.
 	 * @param subject a subject
-	 * @param logWarnings true to log skipped sessions and the use of the order of the Experiments view
-	 * (when the subject is run), false otherwise (when the subject is selected to be run)
+	 * @param logWarnings true to log skipped and duplicate sessions and the use of the order of the
+	 * Experiments view (when the subject is run), false otherwise (when the subject is selected to be run)
 	 * @return the sessions to run, in the order they must be run
 	 */
 	public static List<IFolder> getSessionsToRun(IContainer subject, boolean logWarnings) {
 		if(!exists(subject)) return getSessionsInExperimentsViewOrder(subject);
+		List<IFolder> sessions = getSessionsOfFile(subject, logWarnings);
+		if(sessions.isEmpty()) {
+			if(logWarnings) Activator.logWarningMessage(NLS.bind(DocometreMessages.SessionsOrder_NoValidSession, getFile(subject).getFullPath().toOSString(), subject.getName()));
+			return getSessionsInExperimentsViewOrder(subject);
+		}
+		return sessions;
+	}
+	
+	/**
+	 * @param subject a subject
+	 * @return true if the sessions run when this subject is run are the ones of its sessions order file,
+	 * false if they are all its sessions in the order of the Experiments view (no file, or no existing
+	 * session in the file)
+	 */
+	public static boolean isUsedToRun(IContainer subject) {
+		return exists(subject) && !getSessionsOfFile(subject, false).isEmpty();
+	}
+	
+	/*
+	 * Existing sessions of the sessions order file of a subject, in the order of the file, each one once.
+	 * Empty if the file can't be read or holds no existing session.
+	 */
+	private static List<IFolder> getSessionsOfFile(IContainer subject, boolean logWarnings) {
 		IFile file = getFile(subject);
 		String filePath = file.getFullPath().toOSString();
 		List<IFolder> sessions = new ArrayList<>();
 		try {
 			String content = SessionsOrderFile.readContent(file.getLocation().toFile().toPath());
+			if(logWarnings) {
+				for (Map.Entry<String, Integer> duplicate : SessionsOrderFile.getDuplicateSessionsNames(content).entrySet()) 
+					Activator.logWarningMessage(NLS.bind(DocometreMessages.SessionsOrder_DuplicateSession, new Object[] {duplicate.getKey(), duplicate.getValue(), filePath}));
+			}
 			for (String sessionName : SessionsOrderFile.getSessionsNames(content)) {
 				// A name holding a path separator would designate a resource of a session or of another folder
 				IResource member = null;
@@ -141,10 +169,6 @@ public final class SessionsOrder {
 		} catch (IOException e) {
 			Activator.logErrorMessageWithCause(e);
 			e.printStackTrace();
-		}
-		if(sessions.isEmpty()) {
-			if(logWarnings) Activator.logWarningMessage(NLS.bind(DocometreMessages.SessionsOrder_NoValidSession, filePath, subject.getName()));
-			return getSessionsInExperimentsViewOrder(subject);
 		}
 		return sessions;
 	}
