@@ -120,9 +120,11 @@ public final class SessionsOrder {
 	 * view. Without file, or if the file holds no existing session, all the sessions of the subject are
 	 * run in the order of the Experiments view.
 	 * @param subject a subject
+	 * @param logWarnings true to log skipped sessions and the use of the order of the Experiments view
+	 * (when the subject is run), false otherwise (when the subject is selected to be run)
 	 * @return the sessions to run, in the order they must be run
 	 */
-	public static List<IFolder> getSessionsToRun(IContainer subject) {
+	public static List<IFolder> getSessionsToRun(IContainer subject, boolean logWarnings) {
 		if(!exists(subject)) return getSessionsInExperimentsViewOrder(subject);
 		IFile file = getFile(subject);
 		String filePath = file.getFullPath().toOSString();
@@ -134,14 +136,14 @@ public final class SessionsOrder {
 				IResource member = null;
 				if(!sessionName.contains("/") && !sessionName.contains("\\")) member = subject.findMember(sessionName); //$NON-NLS-1$ //$NON-NLS-2$
 				if(member != null && ResourceType.isSession(member)) sessions.add((IFolder) member);
-				else Activator.logWarningMessage(NLS.bind(DocometreMessages.SessionsOrder_UnknownSession, sessionName, filePath));
+				else if(logWarnings) Activator.logWarningMessage(NLS.bind(DocometreMessages.SessionsOrder_UnknownSession, sessionName, filePath));
 			}
 		} catch (IOException e) {
 			Activator.logErrorMessageWithCause(e);
 			e.printStackTrace();
 		}
 		if(sessions.isEmpty()) {
-			Activator.logWarningMessage(NLS.bind(DocometreMessages.SessionsOrder_NoValidSession, filePath, subject.getName()));
+			if(logWarnings) Activator.logWarningMessage(NLS.bind(DocometreMessages.SessionsOrder_NoValidSession, filePath, subject.getName()));
 			return getSessionsInExperimentsViewOrder(subject);
 		}
 		return sessions;

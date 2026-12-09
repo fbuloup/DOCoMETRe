@@ -41,9 +41,8 @@
  ******************************************************************************/
 package fr.univamu.ism.docometre.dacqsystems;
 
-import java.util.Arrays;
+import java.util.ArrayList;
 import java.util.Collections;
-import java.util.Comparator;
 import java.util.List;
 
 import org.eclipse.core.resources.IContainer;
@@ -69,6 +68,7 @@ import fr.univamu.ism.docometre.DocometreMessages;
 import fr.univamu.ism.docometre.ObjectsController;
 import fr.univamu.ism.docometre.ResourceProperties;
 import fr.univamu.ism.docometre.ResourceType;
+import fr.univamu.ism.docometre.SessionsOrder;
 import fr.univamu.ism.docometre.TrialNames;
 import fr.univamu.ism.docometre.TrialStartMode;
 import fr.univamu.ism.docometre.TrialValidateMode;
@@ -99,6 +99,12 @@ public class ExperimentScheduler {
 	private IResource currentTrial;
 	private  boolean runProcess;
 	private volatile boolean running;
+	
+	// Run of a subject : its sessions to run, in the order they are run (see SessionsOrder.getSessionsToRun()),
+	// and index of the current session in this list
+	private boolean runSubject;
+	private List<IFolder> sessionsToRun = new ArrayList<>();
+	private int currentSessionIndex = -1;
 	
 	/*
 	 * Process of the last trial and its DACQ configuration, kept in memory from a trial to the next one
@@ -291,7 +297,11 @@ public class ExperimentScheduler {
 		}
 		
 		private void runTrials() {
+			// Run of a session or of a subject : first trial to run and check of its session
+			if(!runProcess && running && !prepareTrialsRun()) running = false;
 			while(running) {
+				// Set again by the validation dialog of this trial, if it is shown
+				redoTrial = false;
 				IResource process = selectedResource;
 				if(!runProcess && currentTrial == null) running = false;
 				if(!runProcess && running) process = ResourceProperties.getAssociatedProcess(currentTrial);
@@ -348,7 +358,7 @@ public class ExperimentScheduler {
 								nextTrial = true;
 								boolean autoStartTrial = Activator.getDefault().getPreferenceStore().getBoolean(GeneralPreferenceConstants.AUTO_START_TRIALS);
 								
-								nextTrial();
+								goToNextTrialToRun();
 								if(running) autoStartTrial = autoStartTrial || ResourceProperties.getTrialStartMode(currentTrial).equals(TrialStartMode.AUTO);
 								
 								if(!autoStartTrial && running) {
@@ -363,7 +373,7 @@ public class ExperimentScheduler {
 								}
 								if(!nextTrial) running = false;
 							}
-							else running = true;
+							// Trial redone : the run goes on, unless a stop has been requested meanwhile
 						} else running = false;
 						TrialTimings.step("Trial validation + next trial (dialogs included)");
 					}
@@ -437,6 +447,9 @@ public class ExperimentScheduler {
 		currentTrial = null;
 		currentSession = null;
 		runProcess = false;
+		runSubject = false;
+		sessionsToRun = new ArrayList<>();
+		currentSessionIndex = -1;
 		
 		if(selectedResource == null || !(selectedResource instanceof IResource)) return;
 		if(realTimeChartsView != null) realTimeChartsView.updateValues(selectedResource);
@@ -459,25 +472,143 @@ public class ExperimentScheduler {
 				realTimeChartsView.updateValues(selectedResource.getParent());
 				realTimeChartsView.updateValues(selectedResource.getParent().getParent());
 			}
-			
-			IResource trial = getFirstRunnableUndoneTrial(selectedResource);
-			if(trial != null) {
-				realTimeChartsView.updateValues(trial);
-				realTimeChartsView.updateValues(ResourceProperties.getAssociatedProcess(trial));
-			}
-			currentTrial = trial;			
+			// First trial not done : the session is checked when it is run (an undone trial without process stops the run)
+			currentTrial = getFirstUndoneTrial(selectedResource, false);
 			currentSession = selectedResource;
+			updateRealTimeChartsView(realTimeChartsView);
 		} else if(ResourceType.isSubject(selectedResource)) {
-			realTimeChartsView.updateValues(selectedResource.getParent());
-			IResource trial = getFirstRunnableUndoneTrial(selectedResource);
-			currentTrial = trial;
-			if(trial != null && realTimeChartsView != null) {
-				realTimeChartsView.updateValues(trial);
-				realTimeChartsView.updateValues(trial.getParent());
-				currentSession = trial.getParent();
-				realTimeChartsView.updateValues(ResourceProperties.getAssociatedProcess(trial));
-			}
+			runSubject = true;
+			if(realTimeChartsView != null) realTimeChartsView.updateValues(selectedResource.getParent());
+			// First trial not done of the sessions to run (warnings are displayed when the subject is run)
+			sessionsToRun = SessionsOrder.getSessionsToRun((IContainer) selectedResource, false);
+			goToFirstUndoneTrialOfSessionsToRun(0);
+			updateRealTimeChartsView(realTimeChartsView);
 		} 
+	}
+	
+	/*
+	 * Current session and trial : first trial not done of the sessions to run of the subject, from session of
+	 * index firstSessionIndex. Current trial is null if all these trials are done.
+	 */
+	private void goToFirstUndoneTrialOfSessionsToRun(int firstSessionIndex) {
+		currentTrial = null;
+		currentSession = null;
+		currentSessionIndex = -1;
+		for (int i = firstSessionIndex; i < sessionsToRun.size(); i++) {
+			IFolder session = sessionsToRun.get(i);
+			if(!session.exists()) continue;
+			IResource trial = getFirstUndoneTrial(session, false);
+			if(trial != null) {
+				currentSessionIndex = i;
+				currentSession = session;
+				currentTrial = trial;
+				return;
+			}
+		}
+	}
+	
+	/*
+	 * Beginning of the run of a session or of a subject (called by the scheduler job) : first trial to run,
+	 * sessions to run of a subject, and check of the session of the first trial. The first trial to run is
+	 * the one selected (possibly with the navigation buttons) if it is not done, otherwise the first trial
+	 * not done. A trial explicitly selected is run, even if it is done.
+	 * Return false if the run must not start.
+	 */
+	private boolean prepareTrialsRun() {
+		if(ResourceType.isTrial(selectedResource)) return currentTrial != null;
+		boolean currentTrialToRun = currentTrial != null && currentTrial.exists() && !ResourceProperties.isTrialDone((IFolder) currentTrial);
+		if(runSubject) {
+			// Sessions order file may have been modified since the subject has been selected
+			sessionsToRun = SessionsOrder.getSessionsToRun((IContainer) selectedResource, true);
+			currentSessionIndex = currentSession == null ? -1 : sessionsToRun.indexOf(currentSession);
+			if(currentSessionIndex < 0 || !currentTrialToRun) {
+				goToFirstUndoneTrialOfSessionsToRun(0);
+				if(currentTrial == null) {
+					displayMessage(NLS.bind(DocometreMessages.SessionsOrder_AllSessionsDone, selectedResource.getName()));
+					return false;
+				}
+				updateRealTimeChartsView();
+			}
+		} else {
+			if(currentSession == null || !currentSession.exists()) return false;
+			if(!currentTrialToRun) {
+				currentTrial = getFirstUndoneTrial(currentSession, false);
+				if(currentTrial == null) {
+					displayMessage(DocometreMessages.CantFindNextTrialMessage);
+					return false;
+				}
+				updateRealTimeChartsView();
+			}
+		}
+		return checkSession(currentSession);
+	}
+	
+	/*
+	 * Next trial to run by the scheduler at the end of a trial : next trial not done of the current session,
+	 * then trials not done of this session from its first one (trials not validated), then, when a subject is
+	 * run, first trial not done of the next sessions to run. A session reached is checked (see checkSession()) :
+	 * the run is stopped if it is not valid. The run is also stopped when all the trials have been done.
+	 * If a stop has been requested, the next trial is only selected (the session reached will be checked
+	 * when the run starts again).
+	 */
+	private void goToNextTrialToRun() {
+		if(currentTrial == null) return;
+		boolean stopRequested = !running;
+		IResource nextTrial = getTrial(currentTrial, true);
+		if(nextTrial == null) nextTrial = getFirstUndoneTrial(currentSession, false);
+		if(nextTrial != null) {
+			currentTrial = nextTrial;
+			updateRealTimeChartsView();
+			return;
+		}
+		if(runSubject) {
+			IResource previousSession = currentSession;
+			IResource previousTrial = currentTrial;
+			goToFirstUndoneTrialOfSessionsToRun(currentSessionIndex + 1);
+			if(currentTrial != null) {
+				updateRealTimeChartsView();
+				if(!stopRequested) {
+					Activator.logInfoMessage(NLS.bind(DocometreMessages.SessionsOrder_NextSession, previousSession.getName(), currentSession.getName()), ExperimentScheduler.class);
+					if(!checkSession(currentSession)) running = false;
+				}
+				return;
+			}
+			// All sessions done : last trial run stays the current one
+			currentSession = previousSession;
+			currentTrial = previousTrial;
+			currentSessionIndex = sessionsToRun.indexOf(currentSession);
+			running = false;
+			displayMessage(NLS.bind(DocometreMessages.SessionsOrder_AllSessionsDone, selectedResource.getName()));
+			return;
+		}
+		running = false;
+		displayMessage(DocometreMessages.CantFindNextTrialMessage);
+	}
+	
+	/*
+	 * Check of a session reached by the run of a session or of a subject : its trials must be numbered from 1
+	 * without gap, and its trials not done must have an associated process. Otherwise an error message is
+	 * displayed and written in the messages view, and false is returned (the run must be stopped).
+	 */
+	private boolean checkSession(IResource session) {
+		List<IFolder> trials = getTrials(session);
+		int[] numbers = new int[trials.size()];
+		for (int i = 0; i < numbers.length; i++) numbers[i] = TrialNames.getNumber(trials.get(i));
+		String message = null;
+		int missingNumber = TrialNames.getFirstMissingNumber(numbers);
+		if(missingNumber > 0) message = NLS.bind(DocometreMessages.TrialsNumberingGapMessage, session.getFullPath().toOSString(), TrialNames.getLabel(missingNumber));
+		else {
+			for (IFolder trial : trials) {
+				if(!ResourceProperties.isTrialDone(trial) && ResourceProperties.getAssociatedProcess(trial) == null) {
+					message = NLS.bind(DocometreMessages.UndoneTrialWithoutProcessMessage, TrialNames.getLabel(trial), session.getFullPath().toOSString());
+					break;
+				}
+			}
+		}
+		if(message == null) return true;
+		Activator.logErrorMessage(message);
+		displayError(message);
+		return false;
 	}
 	
 	private IResource getTrial(IResource trial, boolean next) {
@@ -494,7 +625,7 @@ public class ExperimentScheduler {
 	public void nextTrial() {
 		if(currentTrial != null) {
 			IResource nextTrial = getTrial(currentTrial, true);
-			if(nextTrial == null) nextTrial = getFirstRunnableUndoneTrial(currentTrial.getParent());
+			if(nextTrial == null) nextTrial = getFirstUndoneTrial(currentTrial.getParent(), true);
 			if(nextTrial == null) {
 				running = false;
 				displayMessage(DocometreMessages.CantFindNextTrialMessage);
@@ -546,39 +677,32 @@ public class ExperimentScheduler {
 		}
 	}
 	
-	private IResource getFirstRunnableUndoneTrial(IResource parentResource) {
-		if(ResourceType.isSubject(parentResource) || ResourceType.isSession(parentResource)) {
-			try {
-				IResource[] resources = ((IContainer)parentResource).members();
-				List<IResource> resourcesList = Arrays.asList(resources);
-				if (resourcesList.size() > 0) {
-					Collections.sort(resourcesList, new Comparator<IResource>() {
-						@Override
-						public int compare(final IResource resource1, final IResource resource2) {
-							if(resource1.getName().matches("^.*\\d+$") && resource2.getName().matches("^.*\\d+$")) {
-								String prefix = resource1.getName().replaceAll("\\d+$", "");
-								int number1 = Integer.parseInt(resource1.getName().replaceAll(prefix, ""));
-								prefix = resource2.getName().replaceAll("\\d+$", "");
-								int number2 = Integer.parseInt(resource2.getName().replaceAll(prefix, ""));
-								return number1 - number2;
-							}
-							return resource1.getName().compareTo(resource2.getName());
-						}
-					});
-				}
-				for (IResource currentResource : resourcesList) {
-					IResource resource = getFirstRunnableUndoneTrial(currentResource);
-					if(resource != null) return resource;
-				}
-			} catch (CoreException e) {
-				Activator.logErrorMessageWithCause(e);
-				e.printStackTrace();
+	/*
+	 * Trials of a session, sorted by their numbers
+	 */
+	private static List<IFolder> getTrials(IResource session) {
+		List<IFolder> trials = new ArrayList<>();
+		if(!(session instanceof IContainer) || !session.exists()) return trials;
+		try {
+			for (IResource member : ((IContainer)session).members()) {
+				if(ResourceType.isTrial(member)) trials.add((IFolder) member);
 			}
-		} else if(ResourceType.isTrial(parentResource)) {
-			// This is a trial ....
-			boolean trialDone = ResourceProperties.isTrialDone((IFolder) parentResource);
-			IResource process = ResourceProperties.getAssociatedProcess(parentResource);
-			if(!trialDone && process != null) return parentResource;
+		} catch (CoreException e) {
+			Activator.logErrorMessageWithCause(e);
+			e.printStackTrace();
+		}
+		Collections.sort(trials, (trial1, trial2) -> Integer.compare(TrialNames.getNumber(trial1), TrialNames.getNumber(trial2)));
+		return trials;
+	}
+	
+	/*
+	 * First trial not done of a session (with an associated process if withProcessOnly is true), null if none
+	 */
+	private static IResource getFirstUndoneTrial(IResource session, boolean withProcessOnly) {
+		for (IFolder trial : getTrials(session)) {
+			if(ResourceProperties.isTrialDone(trial)) continue;
+			if(withProcessOnly && ResourceProperties.getAssociatedProcess(trial) == null) continue;
+			return trial;
 		}
 		return null;
 	}
@@ -592,17 +716,36 @@ public class ExperimentScheduler {
 		});
 	}
 	
+	private void displayError(String message) {
+		PlatformUI.getWorkbench().getDisplay().syncExec(new Runnable() {
+			@Override
+			public void run() {
+				MessageDialog.openError(PlatformUI.getWorkbench().getActiveWorkbenchWindow().getShell(), DocometreMessages.Error, message);
+			}
+		});
+	}
+	
 	private void updateRealTimeChartsView() {
 		PlatformUI.getWorkbench().getDisplay().syncExec(new Runnable() {
 			@Override
 			public void run() {
 				RealTimeChartsView realTimeChartsView = (RealTimeChartsView)PlatformUI.getWorkbench().getActiveWorkbenchWindow().getActivePage().findView(RealTimeChartsView.ID);
-				if(realTimeChartsView != null) {
-					realTimeChartsView.updateValues(currentTrial);
-					realTimeChartsView.updateValues(ResourceProperties.getAssociatedProcess(currentTrial));
-				}
+				updateRealTimeChartsView(realTimeChartsView);
 			}
 		});
+	}
+	
+	/*
+	 * Session, trial and process displayed by the real time charts view, if it is opened (UI thread).
+	 * Values are not reset when there is no trial or process (updateValues(null) resets all values).
+	 */
+	private void updateRealTimeChartsView(RealTimeChartsView realTimeChartsView) {
+		if(realTimeChartsView == null) return;
+		if(currentSession != null) realTimeChartsView.updateValues(currentSession);
+		if(currentTrial == null) return;
+		realTimeChartsView.updateValues(currentTrial);
+		IResource process = ResourceProperties.getAssociatedProcess(currentTrial);
+		if(process != null) realTimeChartsView.updateValues(process);
 	}
 	
 	public int getCurrentTrialNumber() {
