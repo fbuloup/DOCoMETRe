@@ -19,7 +19,8 @@
 		tree of three levels:</p>
 	<ul>
 		<li>a <b>subject</b> is a participant of the experiment. It is created
-			in an experiment or in a folder and contains sessions;</li>
+			in an experiment or in a folder and contains sessions, and possibly
+			a sessions order file;</li>
 		<li>a <b>session</b> is a set of trials run in sequence (for example a
 			familiarization session followed by a test session). It contains
 			trials and possibly a parameters file;</li>
@@ -36,6 +37,7 @@
 		<li><a href="#run">Running subjects, sessions and trials</a></li>
 		<li><a href="#datafiles">Data files</a></li>
 		<li><a href="#parameters">Parameters files</a></li>
+		<li><a href="#sessionsorder">Sessions order file</a></li>
 		<li><a href="#diaries">Diaries (log files)</a></li>
 	</ul>
 
@@ -192,13 +194,26 @@
 	<ul>
 		<li>a <b>trial</b> runs this trial;</li>
 		<li>a <b>session</b> starts with its first trial not yet done;</li>
-		<li>a <b>subject</b> starts with its first trial not yet done.</li>
+		<li>a <b>subject</b> starts with the first trial not yet done of its
+			first session to run which has trials not yet done.</li>
 	</ul>
 	<p>The run then goes on with the next trials not yet done of the session,
-		according to their start and validate modes, until all the trials of
+		according to their start and validate modes, then with the trials of
+		the session which have not been validated, until all the trials of
 		the session have been done, or until the run is stopped or paused.
 		The percentages displayed in the labels of the session and of the
 		subject are updated as trials are done.</p>
+	<p>When a <b>subject</b> is run, the run goes on automatically with the
+		next session when all the trials of a session have been done, until
+		all the trials of all its sessions to run have been done. The sessions
+		to run and their order are given by the
+		<a href="#sessionsorder">sessions order file</a> of the subject, or
+		are all the sessions of the subject, in the order of the Experiments
+		view, when it has none.</p>
+	<p>When the run of a session or of a subject reaches a session, this
+		session is checked: the run is stopped, with an error message, when
+		its trials are not numbered from 1 without gap, or when one of its
+		trials not yet done has no associated process.</p>
 
 	<h2><a name="datafiles">Data files</a></h2>
 
@@ -329,6 +344,42 @@ target;perturbation
 	<p>As with parameters files, the editor follows the changes made on disk
 		while it is opened: it is reloaded when it has no unsaved
 		modification, otherwise you are asked.</p>
+
+	<h2><a name="sessionsorder">Sessions order file</a></h2>
+
+	<p>The sessions order file (<code>sessions.order</code>) of a subject
+		gives the sessions run when the subject is run, and their order. To
+		create it, select a subject which has none and use File &gt; New &gt;
+		Sessions order file (or the same command of the context menu). The
+		new file is created in the subject with explanations in comments,
+		followed by the names of the sessions of the subject in the order of
+		the Experiments view, and is opened in its editor. It is displayed
+		first in the subject.</p>
+	<p>The file is a text file:</p>
+	<ul>
+		<li>"#" starts a comment, until the end of the line;</li>
+		<li>each uncommented line gives the name of a session (case
+			sensitive): sessions are run in the order of the lines;</li>
+		<li>a session written several times is run only once, a name which is
+			not a session of the subject is skipped (with a warning in the
+			Messages view), and the sessions which are not in the file are not
+			run when the subject is run.</li>
+	</ul>
+<pre>
+# Pre-test first, then learning sessions
+PreTest
+Learning1
+Learning2
+PostTest
+</pre>
+	<p>See <a href="../advancedconcepts/sessionsorderfileformat.html">What is
+		sessions order file format ?</a> for more details. A double click on
+		the file opens it in the sessions order file editor, a text editor
+		(<b>Raw file</b> tab). The file is updated when a session of the
+		subject is renamed (its name is replaced) or deleted (its lines are
+		removed): the editor is then reloaded, or you are asked if it has
+		unsaved modifications. A new session is not added to the file. The
+		sessions order file can't be renamed.</p>
 
 	<h2><a name="diaries">Diaries (log files)</a></h2>
 

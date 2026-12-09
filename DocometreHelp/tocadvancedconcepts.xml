@@ -22,6 +22,8 @@
   </topic>
   <topic href="html/advancedconcepts/imagesfileformat.html" label="What is images file format ?">
   </topic>
+  <topic href="html/advancedconcepts/sessionsorderfileformat.html" label="What is sessions order file format ?">
+  </topic>
   <topic href="html/advancedconcepts/createstimulusfile.html" label="How to create stimulus file with Matlab or Python ?">
   </topic>
  </toc>

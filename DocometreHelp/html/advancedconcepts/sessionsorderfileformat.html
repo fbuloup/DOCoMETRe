@@ -1,0 +1,83 @@
+<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.0 Transitional//EN">
+
+ <html>
+ <head>
+ 	<meta http-equiv="Content-Type" content="text/html; charset=iso-8859-1">
+ 	<title>What is sessions order file format ?</title>
+ 	<style type="text/css">
+ 		pre { margin-left: 2em; }
+ 	</style>
+ </head>
+
+ <body>
+ <h1>What is sessions order file format ?</h1>
+ <p>
+ The sessions order file of a subject gives the order in which its sessions are run when the <b>subject</b> is run in the
+ <a href="../dataacquisition/acquireperspective.html">Acquire perspective</a>. It is a text file named <code>sessions.order</code>,
+ in the folder of the subject. A subject has at most one sessions order file, and this file is optional : without it, the sessions
+ of the subject are run in the order of the Experiments view.
+ </p>
+ <p>The sessions order file is created with File &gt; New &gt; Sessions order file (or the same command of the context menu of the
+ Experiments view) when a subject without sessions order file is selected. The new file contains explanations in comments followed by
+ the names of the sessions of the subject, in the order of the Experiments view : reorder, comment or remove lines to choose the sessions
+ to run and their order. A double click on the file opens it in the
+ <a href="../designperspective/subjectsessiontrial.html#sessionsorder">sessions order file editor</a>. It is a simple text file that can
+ also be written elsewhere :</p>
+ <ul>
+ 	<li>"#" starts a comment, until the end of the line : a line can be a comment, or a comment can follow the name of a session;</li>
+ 	<li>comment lines and empty lines are ignored;</li>
+ 	<li>each uncommented line contains the name of a session of the subject. White spaces before and after the name are ignored, and
+ 	names are <b>case sensitive</b>. A session name can't contain "#";</li>
+ 	<li>sessions are run in the order of the lines of the file;</li>
+ 	<li>a session written several times is run only once (at the place of its first line);</li>
+ 	<li>a name which is not the name of a session of the subject is skipped : a warning is written in the Messages view when the subject
+ 	is run;</li>
+ 	<li>sessions of the subject which are not in the file are <b>not run</b> when the subject is run (they can still be run on their own).</li>
+ </ul>
+ <p>For example, for a subject with the sessions <code>Familiarization</code>, <code>Learning1</code>, <code>Learning2</code>,
+ <code>PreTest</code> and <code>PostTest</code> :</p>
+ <pre>
+# Order of the sessions of this subject
+PreTest
+Familiarization       # short session
+Learning1
+Learning2
+PostTest
+ </pre>
+ <p>When this subject is run, <code>PreTest</code> is run first, then <code>Familiarization</code>, and so on. In the Experiments view,
+ these sessions would have been run in alphabetical order (<code>Familiarization</code>, <code>Learning1</code>, <code>Learning2</code>,
+ <code>PostTest</code> and <code>PreTest</code>).</p>
+ <p>When the file contains no name of an existing session (for example only comments), a warning is written in the Messages view and the
+ sessions of the subject are run in the order of the Experiments view.</p>
+
+ <h2><a name="run">Run of a subject</a></h2>
+ <p>When a subject is run, the run starts with the first trial not yet done of the first session to run which has trials not yet done. In a
+ session, the trials not yet done are run in sequence, then the trials which have not been validated, from the first one of the session.
+ When all the trials of the session are done, the run goes on automatically, without question, with the first trial not yet done of the next
+ session to run : a message is written in the Messages view. As for any trial, the start mode of this trial (and the "Start trials automatically"
+ preference) tells if a dialog asks to start it. Sessions whose trials are all done are skipped. When all the trials of all the sessions to run
+ are done, a message is displayed.</p>
+ <p>When the run reaches a session (when the run starts, and at each change of session), the session is checked. The run is stopped, with an
+ error message displayed and written in the Messages view, when :</p>
+ <ul>
+ 	<li>the trials of the session are not numbered from 1 without gap (for example when <code>Trial_5</code> has been deleted in a session of
+ 	10 trials);</li>
+ 	<li>a trial not yet done of the session has no associated process.</li>
+ </ul>
+ <p>These checks are also made when a session is run on its own.</p>
+ <p>The navigation buttons of the Acquire perspective (previous trial, next trial, go to beginning, go to end) stay in the current session.</p>
+
+ <h2><a name="update">Update of the file</a></h2>
+ <ul>
+ 	<li>When a session of the subject is <b>renamed</b> (or when its renaming is undone), its name is replaced in the sessions order file :
+ 	the comments and the white spaces of the lines are kept.</li>
+ 	<li>When a session of the subject is <b>deleted</b>, its lines are removed from the sessions order file.</li>
+ 	<li>When a session is <b>created</b> or pasted in the subject, it is not added to the file : add its name to run it when the subject is run.</li>
+ </ul>
+ <p>When the file is opened in its editor, the editor is reloaded when the file is changed on disk (or you are asked, if the editor has
+ unsaved modifications).</p>
+ <p>The sessions order file can't be renamed : it would no longer be the sessions order file of the subject. It is copied with its subject,
+ historized, exported and imported with the experiment like the other files. A sessions order file can be pasted only in a subject which has
+ none : otherwise it is not pasted and a warning is written in the Messages view.</p>
+ </body>
+ </html>
