@@ -46,6 +46,7 @@ import org.eclipse.core.resources.IResource;
 import org.eclipse.jface.viewers.Viewer;
 import org.eclipse.jface.viewers.ViewerComparator;
 
+import fr.univamu.ism.docometre.ResourceNamesComparator;
 import fr.univamu.ism.docometre.ResourceType;
 import fr.univamu.ism.docometre.analyse.MathEngineFactory;
 
@@ -88,19 +89,9 @@ public class ExperimentsViewerSorter extends ViewerComparator {
 			if(resource1 instanceof IProject && !((IProject) resource1).isOpen()) return super.compare(viewer, e1, e2);
 			if(resource2 instanceof IProject && !((IProject) resource2).isOpen()) return super.compare(viewer, e1, e2);
 			if(ResourceType.areResourcesSameType(resource1, resource2)) {
-				if(resource1.getName().matches("^.*\\d+$") && resource2.getName().matches("^.*\\d+$")) {
-					String prefix1 = resource1.getName().replaceAll("\\d+$", "");
-					String prefix2 = resource2.getName().replaceAll("\\d+$", "");
-					if(prefix1.equals(prefix2)) {
-						long number1 = Long.parseLong(resource1.getName().replaceAll(prefix1, ""));
-						long number2 = Long.parseLong(resource2.getName().replaceAll(prefix2, ""));
-						return (int) (number1 - number2);
-					}
-//					long number = compare(resource1, resource2);
-//					if(number > Integer.MAX_VALUE) number = Integer.MAX_VALUE;
-//					if(number < Integer.MIN_VALUE) number = Integer.MIN_VALUE;
-//					return (int)number;
-				}
+				// Same prefix names ending with a number are compared by these numbers (shared with the experiment scheduler)
+				Integer result = ResourceNamesComparator.compareNumericalSuffixes(resource1.getName(), resource2.getName());
+				if(result != null) return result;
 			}
 		}
 		return super.compare(viewer, e1, e2);
