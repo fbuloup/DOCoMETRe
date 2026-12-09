@@ -6,7 +6,60 @@
       provider-name="ISM">
 
    <description>
-      -- 2026-12-07 (2)
+      -- 2026-12-09
+ADDED :
+* Sessions order file (sessions.order) of a
+subject : it gives the sessions run when the
+subject is run and their order, one name per
+line, # starts a comment. Created with File &gt;
+New &gt; Sessions order file (or the context menu
+of a subject), opened in its own editor. It is
+updated when a session is renamed or deleted,
+it can&apos;t be renamed and is pasted only in a
+subject which has none. Warnings in the messages
+view for unknown sessions and for sessions
+written several times
+* Run of a subject : all its sessions are now
+run one after the other, without question, in
+the order of the sessions order file, or else in
+the order of the Experiments view. The change of
+session is written in the messages view, and the
+message at the end of the run tells whether the
+sessions of the file or all the sessions have
+been run
+* Run of a subject or of a session : the session
+is checked when the run reaches it. The run is
+stopped, with an error message, when its trials
+are not numbered from 1 without gap or when a
+trial not yet done has no process
+* Parameters, images and sessions order editors :
+the font size of the raw file page can be changed
+with Ctrl + &quot;+&quot; and Ctrl + &quot;-&quot; (keypad keys
+too), as in the code editors, with the font of
+the code editors
+* Help : sessions order file format, running a
+subject (Acquire perspective), several boards of
+the same model when uploading (arduino-cli 1.1.0)
+FIXED :
+* Run of a subject : only the trials of its first
+session were run, the run did not go on with the
+next sessions
+* Run : no more error when the real time charts
+view is closed
+* Run : a trial to redo no longer causes the
+following trials to be redone, and a stop asked
+during a trial is no longer ignored
+* End of run and trials navigation messages are
+now displayed as information instead of warning,
+with a specific message at the end of the run of
+a session
+* Experiments view : names with the same prefix
+are sorted by their numbers also when the prefix
+holds special characters or when the numbers are
+very long
+* French messages : &quot;ont&quot; instead of &quot;on&quot; in
+the message when all the trials have been done
+-- 2026-12-07 (2)
 ADDED : Nothing
 FIXED :
 * Arduino : upload to an Uno R4 Minima or a
