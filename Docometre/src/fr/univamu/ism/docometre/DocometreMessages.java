@@ -1626,6 +1626,9 @@ public final class DocometreMessages extends NLS {
 	public static String ExportWithHistoryToolTip;
 	public static String SnapshotsView_FoldersList;
 	public static String SnapshotsView_ExperimentProperties;
+	public static String SessionsOrderFileChanged_Title;
+	public static String SessionsOrderFileChanged_ReloadMessage;
+	public static String SessionsOrderFileChanged_OverwriteMessage;
 	public static String SessionsOrder_UnknownSession;
 	public static String SessionsOrder_NoValidSession;
 	public static String SessionsOrder_PasteForbidden;

@@ -411,6 +411,13 @@
             name="ImagesEditor">
       </editor>
       <editor
+            class="fr.univamu.ism.docometre.editors.SessionsOrderEditor"
+            default="false"
+            icon="icons/sessionsOrder.png"
+            id="Docometre.SessionsOrderEditor"
+            name="SessionsOrderEditor">
+      </editor>
+      <editor
             class="fr.univamu.ism.docometre.editors.DataEditor"
             contributorClass="fr.univamu.ism.docometre.editors.DataEditorActionBarContributor"
             default="false"
@@ -684,6 +691,21 @@
                      label="%NewImagesCommand.label"
                      style="push"
                      tooltip="%NewImagesCommand.tooltip">
+                     <visibleWhen
+                           checkEnabled="false">
+                           <or>
+	                           <reference
+	                                 definitionId="Docometre.DesignPerspectiveSelected">
+	                           </reference>
+                           </or>
+                     </visibleWhen>
+               </command>
+               <command
+                     commandId="NewSessionsOrderCommand"
+                     icon="icons/sessionsOrder.png"
+                     label="%NewSessionsOrderCommand.label"
+                     style="push"
+                     tooltip="%NewSessionsOrderCommand.tooltip">
                      <visibleWhen
                            checkEnabled="false">
                            <or>
@@ -1831,6 +1853,13 @@
                      label="%NewImagesCommand.label"
                      style="push"
                      tooltip="%NewImagesCommand.tooltip">
+               </command>
+               <command
+                     commandId="NewSessionsOrderCommand"
+                     icon="icons/sessionsOrder.png"
+                     label="%NewSessionsOrderCommand.label"
+                     style="push"
+                     tooltip="%NewSessionsOrderCommand.tooltip">
                </command>
                <command
                      commandId="NewDataProcessingCommand"
@@ -3622,6 +3651,11 @@
             defaultHandler="fr.univamu.ism.docometre.handlers.NewImagesFileHandler"
             id="NewImagesCommand"
             name="NewImagesCommand">
+      </command>
+      <command
+            defaultHandler="fr.univamu.ism.docometre.handlers.NewSessionsOrderFileHandler"
+            id="NewSessionsOrderCommand"
+            name="NewSessionsOrderCommand">
       </command>
       <command
             id="EditSessionAction"
