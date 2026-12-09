@@ -79,6 +79,7 @@ import fr.univamu.ism.docometre.DocometreMessages;
 import fr.univamu.ism.docometre.ResourceNames;
 import fr.univamu.ism.docometre.ResourceProperties;
 import fr.univamu.ism.docometre.ResourceType;
+import fr.univamu.ism.docometre.SessionsOrder;
 import fr.univamu.ism.docometre.TrialNames;
 import fr.univamu.ism.docometre.analyse.views.SubjectsView;
 import fr.univamu.ism.docometre.dialogs.RenameResourceDialog;
@@ -199,7 +200,8 @@ public class RenameResourceAction extends Action implements ISelectionListener, 
 		if (part instanceof ExperimentsView || part instanceof SubjectsView) {
 			if (selection instanceof IStructuredSelection)
 				resource = (IResource) ((IStructuredSelection) selection).getFirstElement();
-			setEnabled(resource != null && !ResourceType.isChannel(resource));
+			// Sessions order file can't be renamed : it would no longer be the sessions order file of its subject
+			setEnabled(resource != null && !ResourceType.isChannel(resource) && !ResourceType.isSessionsOrder(resource) && !SessionsOrder.isSessionsOrderFile(resource));
 			undoContext = null;
 			if(part instanceof ExperimentsView) undoContext = ExperimentsView.experimentsViewUndoContext;
 			if(part instanceof SubjectsView) undoContext = SubjectsView.subjectsViewUndoContext;

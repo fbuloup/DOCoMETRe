@@ -412,7 +412,7 @@ public class Activator extends AbstractUIPlugin {
 	public static void closeEditors(IResource resource) throws CoreException {
 		if(GitResources.isGitMetadata(resource)) return;
 		Object object = ResourceProperties.getObjectSessionProperty(resource);
-		if(ResourceType.isLog(resource) || ResourceType.isParameters(resource) || ResourceType.isImages(resource) || ResourceType.isSamples(resource) || ResourceType.isChannel(resource)) object = resource;
+		if(ResourceType.isLog(resource) || ResourceType.isParameters(resource) || ResourceType.isImages(resource) || ResourceType.isSessionsOrder(resource) || ResourceType.isSamples(resource) || ResourceType.isChannel(resource)) object = resource;
 		if(object != null) {
 			Object editedObject = object;
 			PlatformUI.getWorkbench().getDisplay().syncExec(new Runnable() {

@@ -55,6 +55,7 @@ import org.eclipse.jface.viewers.Viewer;
 import fr.univamu.ism.docometre.Activator;
 import fr.univamu.ism.docometre.ResourceProperties;
 import fr.univamu.ism.docometre.ResourceType;
+import fr.univamu.ism.docometre.SessionsOrder;
 import fr.univamu.ism.docometre.TrialNames;
 
 public class ExperimentsContentProvider implements ITreeContentProvider {
@@ -155,6 +156,10 @@ public class ExperimentsContentProvider implements ITreeContentProvider {
 					}
 					if(ResourceType.isSaveFile(resource)) {
 						ResourceProperties.setTypePersistentProperty(resource, ResourceType.SAVE_DATA_FILE.toString());
+					}
+					// Sessions order file of a subject (copied subject, imported experiment, file created outside DOCoMETRe...)
+					if(SessionsOrder.isSessionsOrderFile(resource)) {
+						ResourceProperties.setTypePersistentProperty(resource, ResourceType.SESSIONS_ORDER.toString());
 					}
 				} else {
 					// Trial folder, or trial folder of previous versions (e.g. "Essai n°N") not yet renamed

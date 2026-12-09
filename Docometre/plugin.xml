@@ -1255,6 +1255,15 @@
                </command>
                <command
                      commandId="SetTypeCommand"
+                     label="%SessionsOrderType.label"
+                     style="radio">
+                  <parameter
+                        name="Docometre.type.parameter"
+                        value="SESSIONS_ORDER">
+                  </parameter>
+               </command>
+               <command
+                     commandId="SetTypeCommand"
                      label="%ADWType.label"
                      style="radio">
                   <parameter
@@ -2191,6 +2200,15 @@
                <parameter
                      name="Docometre.type.parameter"
                      value="IMAGES">
+               </parameter>
+            </command>
+            <command
+                  commandId="SetTypeCommand"
+                  label="%SessionsOrderType.label"
+                  style="radio">
+               <parameter
+                     name="Docometre.type.parameter"
+                     value="SESSIONS_ORDER">
                </parameter>
             </command>
             <command

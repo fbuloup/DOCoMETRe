@@ -67,6 +67,8 @@ public class ExperimentsViewerSorter extends ViewerComparator {
 		if(ResourceType.isProcessTest(resource)) return 7;
 		if(ResourceType.isLog(resource)) return 8;
 		if(ResourceType.isSubject(resource)) return 9;
+		// Sessions order file is only in subjects : before their sessions
+		if(ResourceType.isSessionsOrder(resource)) return 9;
 		if(ResourceType.isSession(resource)) return 10;
 		if(ResourceType.isParameters(resource)) return 11;
 		if(ResourceType.isImages(resource)) return 11;

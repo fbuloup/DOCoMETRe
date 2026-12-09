@@ -73,6 +73,7 @@ import fr.univamu.ism.docometre.DocometreMessages;
 import fr.univamu.ism.docometre.ObjectsController;
 import fr.univamu.ism.docometre.ResourceProperties;
 import fr.univamu.ism.docometre.ResourceType;
+import fr.univamu.ism.docometre.SessionsOrder;
 import fr.univamu.ism.docometre.analyse.MathEngineFactory;
 import fr.univamu.ism.docometre.analyse.datamodel.BatchDataProcessing;
 import fr.univamu.ism.docometre.analyse.datamodel.BatchDataProcessingItem;
@@ -231,6 +232,8 @@ public class RenameResourceOperation extends AbstractOperation {
 						}
 						if(ResourceType.isDataProcessing(newResource)) updateBatchDataProcessingForProcessOrSubject(resource, newResource, true);
 						if(ResourceType.isSubject(newResource)) updateBatchDataProcessingForProcessOrSubject(resource, newResource, false);
+						// Renamed session : its name is updated in the sessions order file of its subject (renaming undone too)
+						if(ResourceType.isSession(newResource)) SessionsOrder.renameSession(parentResource, resource.getName(), newResource.getName());
 						// Get editors (dacq configuration and process) to update part names when necessary
 						monitor.subTask(DocometreMessages.UpdateEditorsSubTaskTitle);
 						updateEditorsPartName(resource, newResource);

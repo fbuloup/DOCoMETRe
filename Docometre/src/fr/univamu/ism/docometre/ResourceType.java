@@ -62,6 +62,7 @@ public enum ResourceType {
 	SAMPLES("SAMPLES"),
 	PARAMETERS("PARAMETERS"),
 	IMAGES("IMAGES"),
+	SESSIONS_ORDER("SESSIONS_ORDER"),
 	PROCESS_TEST("PROCESS_TEST"),
 	ADW_DATA_FILE("ADW_DATA_FILE"),
 	CHANNEL("CHANNEL"),
@@ -101,6 +102,7 @@ public enum ResourceType {
 		if(typeValue.equals(SAMPLES.toString())) return SAMPLES;
 		if(typeValue.equals(PARAMETERS.toString())) return PARAMETERS;
 		if(typeValue.equals(IMAGES.toString())) return IMAGES;
+		if(typeValue.equals(SESSIONS_ORDER.toString())) return SESSIONS_ORDER;
 		if(typeValue.equals(PROCESS_TEST.toString())) return PROCESS_TEST;
 		if(typeValue.equals(ADW_DATA_FILE.toString())) return ADW_DATA_FILE;
 		if(typeValue.equals(CHANNEL.toString())) return CHANNEL;
@@ -160,6 +162,10 @@ public enum ResourceType {
 	
 	public static boolean isImages(IResource resource) {
 		return check(resource, IMAGES);
+	}
+	
+	public static boolean isSessionsOrder(IResource resource) {
+		return check(resource, SESSIONS_ORDER);
 	}
 	
 	public static boolean isProcessTest(IResource resource) {

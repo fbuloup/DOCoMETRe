@@ -74,6 +74,7 @@ import fr.univamu.ism.docometre.DocometreMessages;
 import fr.univamu.ism.docometre.ObjectsController;
 import fr.univamu.ism.docometre.ResourceProperties;
 import fr.univamu.ism.docometre.ResourceType;
+import fr.univamu.ism.docometre.SessionsOrder;
 import fr.univamu.ism.docometre.analyse.MathEngineFactory;
 import fr.univamu.ism.docometre.analyse.SelectedExprimentContributionItem;
 import fr.univamu.ism.docometre.analyse.datamodel.Channel;
@@ -196,7 +197,10 @@ public class DeleteResourcesAction extends Action implements ISelectionListener,
 								}
 								if (!deleteChannel) {
 									IResource parentResource = resource.getParent();
+									boolean isSession = ResourceType.isSession(resource);
 									resource.delete(true, monitor);
+									// Deleted session : its lines are removed from the sessions order file of its subject
+									if(isSession) SessionsOrder.removeSession(parentResource, resource.getName());
 									parentResourcesToRefresh.add(parentResource);
 									deleteResource = true;
 									if(updateEditors) updateEditors();
