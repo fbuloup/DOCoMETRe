@@ -524,7 +524,7 @@ public class ExperimentScheduler {
 			if(currentSessionIndex < 0 || !currentTrialToRun) {
 				goToFirstUndoneTrialOfSessionsToRun(0);
 				if(currentTrial == null) {
-					displayMessage(NLS.bind(DocometreMessages.SessionsOrder_AllSessionsDone, selectedResource.getName()));
+					displayAllSessionsDoneMessage();
 					return false;
 				}
 				updateRealTimeChartsView();
@@ -534,7 +534,7 @@ public class ExperimentScheduler {
 			if(!currentTrialToRun) {
 				currentTrial = getFirstUndoneTrial(currentSession, false);
 				if(currentTrial == null) {
-					displayMessage(DocometreMessages.CantFindNextTrialMessage);
+					displayMessage(NLS.bind(DocometreMessages.SessionAllTrialsDone, currentSession.getName(), currentSession.getParent().getName()));
 					return false;
 				}
 				updateRealTimeChartsView();
@@ -578,11 +578,22 @@ public class ExperimentScheduler {
 			currentTrial = previousTrial;
 			currentSessionIndex = sessionsToRun.indexOf(currentSession);
 			running = false;
-			displayMessage(NLS.bind(DocometreMessages.SessionsOrder_AllSessionsDone, selectedResource.getName()));
+			displayAllSessionsDoneMessage();
 			return;
 		}
 		running = false;
-		displayMessage(DocometreMessages.CantFindNextTrialMessage);
+		if(ResourceType.isSession(selectedResource)) displayMessage(NLS.bind(DocometreMessages.SessionAllTrialsDone, currentSession.getName(), currentSession.getParent().getName()));
+		else displayMessage(DocometreMessages.CantFindNextTrialMessage);
+	}
+	
+	/*
+	 * End of the run of a subject : the message tells whether only the sessions of its sessions order file
+	 * or all its sessions have been run
+	 */
+	private void displayAllSessionsDoneMessage() {
+		IContainer subject = (IContainer) selectedResource;
+		if(SessionsOrder.isUsedToRun(subject)) displayMessage(NLS.bind(DocometreMessages.SessionsOrder_SessionsOfFileDone, subject.getName()));
+		else displayMessage(NLS.bind(DocometreMessages.SessionsOrder_AllSessionsDone, subject.getName()));
 	}
 	
 	/*
