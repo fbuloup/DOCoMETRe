@@ -65,6 +65,7 @@ import org.eclipse.jface.dialogs.ProgressMonitorDialog;
 import org.eclipse.jface.operation.IRunnableWithProgress;
 import org.eclipse.jface.viewers.ISelection;
 import org.eclipse.jface.viewers.IStructuredSelection;
+import org.eclipse.osgi.util.NLS;
 import org.eclipse.swt.dnd.Clipboard;
 import org.eclipse.swt.dnd.FileTransfer;
 import org.eclipse.swt.dnd.TextTransfer;
@@ -81,6 +82,7 @@ import fr.univamu.ism.docometre.Activator;
 import fr.univamu.ism.docometre.DocometreMessages;
 import fr.univamu.ism.docometre.ResourceProperties;
 import fr.univamu.ism.docometre.ResourceType;
+import fr.univamu.ism.docometre.SessionsOrder;
 import fr.univamu.ism.docometre.TrialNames;
 import fr.univamu.ism.docometre.analyse.views.SubjectsView;
 import fr.univamu.ism.docometre.dialogs.CopyLogDataFilesDialog;
@@ -182,6 +184,13 @@ public class PasteResourcesAction extends Action implements ISelectionListener, 
 			if(resource.getFullPath().isPrefixOf(destination.getFullPath())) {
 				Activator.logWarningMessage(DocometreMessages.ImpossibleToCopyResourceInItself);
 				continue;
+			}
+			// A sessions order file can only be pasted in a subject which has none (it would be renamed otherwise)
+			if(ResourceType.isSessionsOrder(resource) || SessionsOrder.isSessionsOrderFile(resource)) {
+				if(!ResourceType.isSubject(destination) || SessionsOrder.exists(destination)) {
+					Activator.logWarningMessage(NLS.bind(DocometreMessages.SessionsOrder_PasteForbidden, resource.getFullPath().toOSString(), destination.getFullPath().toOSString()));
+					continue;
+				}
 			}
 			resources.add(resource);
 		}

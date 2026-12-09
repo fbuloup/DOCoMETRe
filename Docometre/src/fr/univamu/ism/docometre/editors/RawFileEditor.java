@@ -2,7 +2,6 @@ package fr.univamu.ism.docometre.editors;
 
 import java.io.IOException;
 import java.nio.file.FileSystems;
-import java.util.ArrayList;
 import java.util.List;
 
 import org.eclipse.core.resources.IFile;
@@ -22,7 +21,6 @@ import org.eclipse.swt.custom.CaretListener;
 import org.eclipse.swt.custom.StyledText;
 import org.eclipse.swt.events.KeyAdapter;
 import org.eclipse.swt.events.KeyEvent;
-import org.eclipse.swt.graphics.Font;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.ui.IEditorInput;
 import org.eclipse.ui.IEditorSite;
@@ -32,6 +30,7 @@ import org.eclipse.ui.PlatformUI;
 import org.eclipse.ui.part.EditorPart;
 
 import fr.univamu.ism.docometre.Activator;
+import fr.univamu.ism.docometre.DocometreApplication;
 import fr.univamu.ism.docometre.PartListenerAdapter;
 import fr.univamu.ism.docometre.ThemeColors;
 import fr.univamu.ism.docometre.dialogs.FindDialog;
@@ -44,7 +43,8 @@ public class RawFileEditor extends EditorPart implements TextFileEditorPage {
 	
 	private SourceViewer sourceViewer;
 	private PartListenerAdapter partListenerAdapter;
-	private ArrayList<Font> fontsArrayList = new ArrayList<>();
+	private LineNumberRulerColumn lineNumberRulerColumn;
+	private int fontSize;
 	private TextFileEditor textFileEditor;
 	private StringBuffer content;
 	private TextViewerUndoManager textViewerUndoManager;
@@ -87,9 +87,12 @@ public class RawFileEditor extends EditorPart implements TextFileEditorPage {
 			
 			Document document = textFileEditor.getDocument();
 			CompositeRuler lineAnnotationRuler = new CompositeRuler();
-			LineNumberRulerColumn lineNumberRulerColumn = new LineNumberRulerColumn();
+			lineNumberRulerColumn = new LineNumberRulerColumn();
 			lineAnnotationRuler.addDecorator(0, lineNumberRulerColumn);
 			sourceViewer = new SourceViewer(parent, lineAnnotationRuler, null, true, SWT.V_SCROLL | SWT.H_SCROLL);
+			// Same font as the code editors, its size can be changed with Ctrl + "+" and Ctrl + "-"
+			fontSize = Activator.getDefault().getPreferenceStore().getInt(GeneralPreferenceConstants.EDITORS_FONT_SIZE);
+			setFontSize(fontSize);
 			ThemeColors.useTextColors(lineNumberRulerColumn, sourceViewer.getTextWidget());
 			sourceViewer.setDocument(document);
 			document.set(content.toString());
@@ -117,18 +120,12 @@ public class RawFileEditor extends EditorPart implements TextFileEditorPage {
 					} else if(isUndoKeyPress(event)) {
 						sourceViewer.doOperation(ITextOperationTarget.UNDO);
 					}
-					if(((event.stateMask & SWT.MOD1) == SWT.MOD1) && event.keyCode == '=') {
-						 Font font = sourceViewer.getTextWidget().getFont();
-						 Font newFont = new Font(font.getDevice(), font.getFontData()[0].getName(), font.getFontData()[0].getHeight() + 1, font.getFontData()[0].getStyle());
-						 sourceViewer.getTextWidget().setFont(newFont);
-						 fontsArrayList.add(newFont);
-					 }
-					 if(((event.stateMask & SWT.MOD1) == SWT.MOD1) && event.keyCode == '-') {
-						 Font font = sourceViewer.getTextWidget().getFont();
-						 Font newFont = new Font(font.getDevice(), font.getFontData()[0].getName(), font.getFontData()[0].getHeight() - 1, font.getFontData()[0].getStyle());
-						 sourceViewer.getTextWidget().setFont(newFont);
-						 fontsArrayList.add(newFont);
-					 }
+					// Font size : "=" (or "+" with shift) and "-" keys, or "+" and "-" keys of the keypad, as in the code editors
+					if(((event.stateMask & SWT.MOD1) == SWT.MOD1) && (event.keyCode == '=' || event.keyCode == '+' || event.keyCode == SWT.KEYPAD_ADD)) {
+						setFontSize(fontSize + 1);
+					} else if(((event.stateMask & SWT.MOD1) == SWT.MOD1) && (event.keyCode == '-' || event.keyCode == SWT.KEYPAD_SUBTRACT)) {
+						setFontSize(fontSize > 2 ? fontSize - 1 : 1);
+					}
 				}
 				
 				private boolean isRedoKeyPress(KeyEvent e) {
@@ -186,10 +183,14 @@ public class RawFileEditor extends EditorPart implements TextFileEditorPage {
 
 	}
 	
-	@Override
-	public void dispose() {
-		for (Font font : fontsArrayList) font.dispose();
-		super.dispose();
+	/*
+	 * Font of the text and of the lines numbers (fonts are cached and disposed by the application)
+	 */
+	private void setFontSize(int newFontSize) {
+		fontSize = newFontSize;
+		sourceViewer.getTextWidget().setFont(DocometreApplication.getFont(DocometreApplication.COURIER_NEW_BOLD, fontSize));
+		lineNumberRulerColumn.setFont(DocometreApplication.getFont(DocometreApplication.COURIER_NEW_BOLD, fontSize));
+		((Composite) sourceViewer.getControl()).layout(true);
 	}
 
 	@Override

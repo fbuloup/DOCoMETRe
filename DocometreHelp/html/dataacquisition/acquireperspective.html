@@ -31,7 +31,8 @@
 	</ul>
 	<p>All the actions needed during acquisition can also be done from the
 		keyboard: see <a href="#shortcuts">keyboard shortcuts</a> and
-		<a href="#fullscreen">full screen mode</a>.</p>
+		<a href="#fullscreen">full screen mode</a>. See also
+		<a href="#subjectrun">running a subject</a>.</p>
 
 	<h2><a name="toolbar">Tool bar</a></h2>
 
@@ -60,7 +61,9 @@
 		<tr>
 			<td>Next trial</td>
 			<td>Moves to the next trial. When there is no next trial, the
-				first runnable trial not yet done is chosen.</td>
+				first runnable trial not yet done is chosen. The navigation
+				buttons stay in the current session, also when a subject is
+				run.</td>
 		</tr>
 		<tr>
 			<td>Go to end</td>
@@ -76,6 +79,17 @@
 		(it is displayed in the state zone). The Run / Stop button is
 		disabled when the selected item cannot be run (for example a trial with
 		no associated process).</p>
+
+	<h2><a name="subjectrun">Running a subject</a></h2>
+
+	<p>When a subject is run, all its sessions are run one after the other,
+		without confirmation: in the order given by the optional
+		<i>sessions.order</i> file of the subject, or else in the order of the
+		Experiments view. Before running a session, DOCoMETRe checks that its
+		trials are numbered without gap and that the trials not yet done have
+		a process; otherwise the run stops with an error message. See
+		<a href="../advancedconcepts/sessionsorderfileformat.html">What is
+		sessions order file format ?</a></p>
 
 	<h2><a name="statezone">State zone</a></h2>
 

@@ -143,6 +143,20 @@ public final class TrialNames {
 	}
 	
 	/*
+	 * First missing number in trials numbers : trials of a session must be numbered from 1 to N without
+	 * gap. Numbers lower than 1 (names which are not trials names) are ignored. Return -1 if no number
+	 * is missing (no trial included).
+	 */
+	public static int getFirstMissingNumber(int[] numbers) {
+		int maxNumber = 0;
+		for (int number : numbers) if(number > maxNumber) maxNumber = number;
+		boolean[] found = new boolean[maxNumber + 1];
+		for (int number : numbers) if(number > 0) found[number] = true;
+		for (int number = 1; number <= maxNumber; number++) if(!found[number]) return number;
+		return -1;
+	}
+
+	/*
 	 * Translated label of trial number, e.g. "Essai n°N" in french
 	 */
 	public static String getLabel(int number) {
