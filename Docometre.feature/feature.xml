@@ -6,7 +6,20 @@
       provider-name="ISM">
 
    <description>
-      -- 2026-12-10
+      -- 2026-12-10 (2)
+ADDED :
+* Startup diagnosis : the duration of each step
+of the startup (workbench and window advisors,
+views and editors opened) is logged in a single
+message at the end of the startup. If the
+startup is not finished after 20 s, a warning
+is logged every 20 s with the last step reached,
+the CPU loads (process and system) and the
+stacks of the user interface thread, of the
+OpenGL v2 charts library loading thread and, in
+the first warning, of all the threads
+FIXED : Nothing
+-- 2026-12-10
 ADDED : Nothing
 FIXED :
 * Subjects view : data processings, batch data
