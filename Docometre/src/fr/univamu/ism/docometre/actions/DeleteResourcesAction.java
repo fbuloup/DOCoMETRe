@@ -148,7 +148,9 @@ public class DeleteResourcesAction extends Action implements ISelectionListener,
 									updateEditors = true;
 								}
 								Activator.closeEditors(resource);
-								if(ResourceType.isChannel(resource)) {
+								// A channel is not a workspace file : it is deleted by the math engine only
+								boolean isChannel = ResourceType.isChannel(resource);
+								if(isChannel) {
 									IContainer subject = resource.getParent();
 									try {
 										if(subject.getSessionProperty(ResourceProperties.CHANNELS_LIST_QN) != null && subject.getSessionProperty(ResourceProperties.CHANNELS_LIST_QN) instanceof ChannelsContainer) {
@@ -202,7 +204,7 @@ public class DeleteResourcesAction extends Action implements ISelectionListener,
 									((Process)object).cleanBuild();
 									if(removeProcessHandle) ObjectsController.removeHandle(object);
 								}
-								if (!deleteChannel) {
+								if (!isChannel) {
 									IResource parentResource = resource.getParent();
 									boolean isSession = ResourceType.isSession(resource);
 									resource.delete(true, monitor);
