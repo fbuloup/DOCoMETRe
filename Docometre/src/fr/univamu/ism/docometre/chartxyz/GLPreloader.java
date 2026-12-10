@@ -58,7 +58,7 @@ public final class GLPreloader {
         try {
             GLProfile.initSingleton();
             GLProfile.get(GLProfile.GL2);
-            Activator.logInfoMessage("OpenGL v2 charts library loaded in " + (System.currentTimeMillis() - start) + " ms", GLPreloader.class);
+            Activator.logInfoMessageInLogFileOnly("OpenGL v2 charts library loaded in " + (System.currentTimeMillis() - start) + " ms", GLPreloader.class);
         } catch (Throwable throwable) {
             Activator.logErrorMessage("OpenGL v2 charts library could not be loaded at startup : " + throwable);
         }

@@ -51,7 +51,8 @@ import java.lang.management.ThreadMXBean;
 import java.lang.reflect.Method;
 
 /*
- * Diagnosis of slow startups.
+ * Diagnosis of slow startups. Messages are written in the log file (.metadata/.log) only, not in the
+ * messages view nor in the console (see Activator.isLogFileOnly).
  * <ul>
  * <li>Timings : the steps of the startup (application start, workbench advisor and window advisor
  * methods, parts opened...) are recorded with {@link #mark(String)} and logged in a single message
@@ -157,7 +158,7 @@ public final class StartupWatchdog {
 			if(workbenchCreationTime > 0) builder.append("Startup duration from workbench creation : " + (previousMarkTime - workbenchCreationTime) + " ms"); //$NON-NLS-1$ //$NON-NLS-2$
 			message = builder.toString();
 		}
-		Activator.logInfoMessage(message, StartupWatchdog.class);
+		Activator.logInfoMessageInLogFileOnly(message, StartupWatchdog.class);
 	}
 	
 	private static void watch() {
@@ -178,7 +179,7 @@ public final class StartupWatchdog {
 		} catch (InterruptedException e) {
 			// Startup ended
 		} catch (Throwable throwable) {
-			Activator.logErrorMessage("Startup watchdog error : " + throwable); //$NON-NLS-1$
+			Activator.logWarningMessageInLogFileOnly("Startup watchdog error : " + throwable, StartupWatchdog.class); //$NON-NLS-1$
 		}
 	}
 	
@@ -257,7 +258,7 @@ public final class StartupWatchdog {
 			}
 		}
 		previousReportTime = now;
-		Activator.logWarningMessage(report.toString());
+		Activator.logWarningMessageInLogFileOnly(report.toString(), StartupWatchdog.class);
 	}
 	
 	private static ThreadInfo getThreadInfo(ThreadMXBean threadMXBean, long threadId) {

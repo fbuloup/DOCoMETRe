@@ -159,6 +159,7 @@ public class MessagesView extends ViewPart implements ILogListener, IDocumentLis
 
 	@Override
 	public void logging(IStatus status, String plugin) {
+		if(Activator.isLogFileOnly(status)) return;
 		PlatformUI.getWorkbench().getDisplay().syncExec(new Runnable() {
 			@Override
 			public void run() {

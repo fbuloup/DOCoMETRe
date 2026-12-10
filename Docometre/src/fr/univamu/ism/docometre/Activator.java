@@ -359,6 +359,38 @@ public class Activator extends AbstractUIPlugin {
 		getDefault().getLog().log(status);
 	}
 	
+	/*
+	 * Status code of the messages written in the log file (.metadata/.log) only : they are not shown
+	 * in the messages view nor in the console (see isLogFileOnly). Listeners of these views may also
+	 * wait for the user interface thread : messages logged from another thread while the user interface
+	 * thread is blocked (see StartupWatchdog) must not reach them.
+	 */
+	public static final int LOG_FILE_ONLY = 1001;
+	
+	/*
+	 * Log messages (info or warning) in the log file only
+	 */
+	public static void logInfoMessageInLogFileOnly(String message, @SuppressWarnings("rawtypes") Class ID) {
+		logInLogFileOnly(IStatus.INFO, message, ID);
+	}
+	
+	public static void logWarningMessageInLogFileOnly(String message, @SuppressWarnings("rawtypes") Class ID) {
+		logInLogFileOnly(IStatus.WARNING, message, ID);
+	}
+	
+	private static void logInLogFileOnly(int severity, String message, @SuppressWarnings("rawtypes") Class ID) {
+		SimpleDateFormat now = new SimpleDateFormat("HH:mm:ss.SSS", Locale.getDefault());
+		IStatus status = new Status(severity, ID.getSimpleName() + " - " + now.format(new Date()), LOG_FILE_ONLY, message, null);
+		getDefault().getLog().log(status);
+	}
+	
+	/*
+	 * True if the message must be written in the log file only (ignored by log listeners)
+	 */
+	public static boolean isLogFileOnly(IStatus status) {
+		return status != null && status.getCode() == LOG_FILE_ONLY;
+	}
+	
 	//////////////////////////////////////////////////////
 	// Editors functions
 	/*

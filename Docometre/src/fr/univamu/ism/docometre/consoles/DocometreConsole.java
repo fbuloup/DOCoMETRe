@@ -50,6 +50,7 @@ public class DocometreConsole extends MessageConsole implements ILogListener {
 
 	@Override
 	public void logging(IStatus status, String plugin) {
+		if(Activator.isLogFileOnly(status)) return;
 
 		String message = status.getPlugin() + " : " + status.getMessage();
 		

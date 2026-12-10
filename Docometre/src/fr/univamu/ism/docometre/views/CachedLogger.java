@@ -5,6 +5,8 @@ import java.util.ArrayList;
 import org.eclipse.core.runtime.ILogListener;
 import org.eclipse.core.runtime.IStatus;
 
+import fr.univamu.ism.docometre.Activator;
+
 public class CachedLogger implements ILogListener {
 	
 	private ArrayList<IStatus> cachedLog = new ArrayList<>();
@@ -21,6 +23,7 @@ public class CachedLogger implements ILogListener {
 
 	@Override
 	public synchronized void logging(IStatus status, String plugin) { // may be called from any thread (e.g. Python output)
+		if(Activator.isLogFileOnly(status)) return;
 		cachedLog.add(status);
 	}
 	
