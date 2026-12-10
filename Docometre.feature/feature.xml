@@ -6,7 +6,36 @@
       provider-name="ISM">
 
    <description>
-      -- 2026-12-09
+      -- 2026-12-10
+ADDED : Nothing
+FIXED :
+* Subjects view : data processings, batch data
+processings, folders, functions and XY/XYZ
+charts are no longer created inside a subject
+when a subject or one of its channels is
+selected : they are created in the parent folder
+of the subject. They are created inside a
+selected folder, and beside a selected file (at
+the root of the experiment for a file at its
+root). When the experiment itself is selected
+(e.g. just after it has been loaded), they are
+created in it and no longer outside of it
+* Delete : no more error (resource does not
+exist) when a folder and some of its children
+are selected together : the children are deleted
+with their folder and their editors are closed
+* Delete : resources selected after a channel in
+the Subjects view (data processings, folders...)
+are now really deleted, not only their editors
+closed
+* Chart cursors : the abscissa of the 1D cursor
+gets two more decimals when the sampling period
+is not round (FFT with a step of 0.19996 Hz :
+49.990 instead of 50.0). Cursor values (x, y,
+static cursor, delta x / delta y) have at least
+the precision of the axis tick labels, whatever
+the zoom
+-- 2026-12-09
 ADDED :
 * Sessions order file (sessions.order) of a
 subject : it gives the sessions run when the
