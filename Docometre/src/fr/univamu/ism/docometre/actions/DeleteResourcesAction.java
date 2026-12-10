@@ -113,8 +113,10 @@ public class DeleteResourcesAction extends Action implements ISelectionListener,
 		boolean doRun = true;
 		if(askConfirmation) doRun = MessageDialog.openQuestion(shell, title, message);
 		if(doRun) {
+			// Resources deleted with one of their ancestors are not processed twice
+			IResource[] resourcesToDelete = removeNestedResources(resources);
+			if(resourcesToDelete.length == 0) return;
 			// Experiments history : save experiments content before deletion
-			IResource[] resourcesToDelete = resources;
 			BusyIndicator.showWhile(shell.getDisplay(), () -> HistoryOperations.createAutomaticSnapshots(resourcesToDelete, DocometreMessages.History_AutoSnapshotBeforeDelete));
 			
 			try {
@@ -123,11 +125,16 @@ public class DeleteResourcesAction extends Action implements ISelectionListener,
 					@Override
 					public void run(IProgressMonitor monitor) throws InvocationTargetException, InterruptedException {
 						try {
-							monitor.beginTask("Deleting " + resources.length + " resource(s)", resources.length + 3);
+							monitor.beginTask("Deleting " + resourcesToDelete.length + " resource(s)", resourcesToDelete.length + 3);
 							boolean deleteChannel = false;
 							boolean deleteResource = false;
 							Set<IResource> parentResourcesToRefresh = new HashSet<IResource>();
-							for (IResource resource : resources) {
+							for (IResource resource : resourcesToDelete) {
+								// Already deleted, e.g. by the clean build of a process
+								if(!resource.exists()) {
+									monitor.worked(1);
+									continue;
+								}
 								boolean updateEditors = false;
 								monitor.subTask("Deleting " + resource.getFullPath().toOSString());
 								if(resource instanceof IProject) {
@@ -235,6 +242,29 @@ public class DeleteResourcesAction extends Action implements ISelectionListener,
 			}
 			
 		}
+	}
+	
+	/*
+	 * Returns the resources to delete without those that no longer exist and without those
+	 * having an ancestor which is also deleted (e.g. a folder and its children selected together
+	 * in the tree) : they are deleted with this ancestor and must not be processed afterwards.
+	 */
+	private static IResource[] removeNestedResources(IResource[] resources) {
+		ArrayList<IResource> resourcesToDelete = new ArrayList<>();
+		if(resources == null) return new IResource[0];
+		for (IResource resource : resources) {
+			if(resource == null || !resource.exists() || resourcesToDelete.contains(resource)) continue;
+			boolean ancestorDeleted = false;
+			for (IResource otherResource : resources) {
+				if(otherResource == null || otherResource.getFullPath().equals(resource.getFullPath())) continue;
+				if(otherResource.getFullPath().isPrefixOf(resource.getFullPath())) {
+					ancestorDeleted = true;
+					break;
+				}
+			}
+			if(!ancestorDeleted) resourcesToDelete.add(resource);
+		}
+		return resourcesToDelete.toArray(new IResource[resourcesToDelete.size()]);
 	}
 	
 	private void updateEditors() {

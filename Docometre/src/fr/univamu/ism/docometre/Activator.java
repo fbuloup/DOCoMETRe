@@ -411,6 +411,8 @@ public class Activator extends AbstractUIPlugin {
 	 */
 	public static void closeEditors(IResource resource) throws CoreException {
 		if(GitResources.isGitMetadata(resource)) return;
+		// Nothing to close for a resource that no longer exists (already deleted with its parent)
+		if(!resource.exists()) return;
 		Object object = ResourceProperties.getObjectSessionProperty(resource);
 		if(ResourceType.isLog(resource) || ResourceType.isParameters(resource) || ResourceType.isImages(resource) || ResourceType.isSessionsOrder(resource) || ResourceType.isSamples(resource) || ResourceType.isChannel(resource)) object = resource;
 		if(object != null) {
