@@ -50,6 +50,7 @@ import org.eclipse.core.resources.IResource;
 import org.eclipse.core.resources.IResourceChangeEvent;
 import org.eclipse.core.resources.IResourceChangeListener;
 import org.eclipse.core.resources.IResourceDelta;
+import org.eclipse.core.resources.IWorkspaceRoot;
 import org.eclipse.core.resources.ResourcesPlugin;
 import org.eclipse.jface.action.MenuManager;
 import org.eclipse.jface.util.IPropertyChangeListener;
@@ -92,6 +93,7 @@ import fr.univamu.ism.docometre.AnalysePerspective;
 import fr.univamu.ism.docometre.ApplicationActionBarAdvisor;
 import fr.univamu.ism.docometre.DocometreMessages;
 import fr.univamu.ism.docometre.IImageKeys;
+import fr.univamu.ism.docometre.ResourceType;
 import fr.univamu.ism.docometre.analyse.SelectedExprimentContributionItem;
 import fr.univamu.ism.docometre.analyse.datamodel.Channel;
 import fr.univamu.ism.docometre.dacqsystems.ExperimentScheduler;
@@ -372,6 +374,37 @@ public class SubjectsView extends ViewPart implements IResourceChangeListener, I
 
 	public ISelection getSelection() {
 		return subjectsTreeViewer.getSelection();
+	}
+	
+	/*
+	 * Returns the container in which a new resource (data processing, batch data processing,
+	 * folder, chart, function...) must be created when the given selection comes from this view :
+	 * - empty selection : the selected experiment,
+	 * - experiment or folder : the selected container itself,
+	 * - subject or channel (signal, category...) : the parent container of the subject,
+	 * - any other file : the parent container of this file.
+	 * A new resource is never created inside a subject.
+	 */
+	public static IContainer getParentContainerForNewResource(ISelection selection) {
+		if(!(selection instanceof IStructuredSelection)) return null;
+		IStructuredSelection structuredSelection = (IStructuredSelection) selection;
+		if(structuredSelection.isEmpty()) {
+			IResource selectedExperiment = SelectedExprimentContributionItem.selectedExperiment;
+			return selectedExperiment instanceof IContainer ? (IContainer) selectedExperiment : null;
+		}
+		Object selectedObject = structuredSelection.getFirstElement();
+		IResource resource = null;
+		// A channel is not a workspace resource : use its subject
+		if(selectedObject instanceof Channel) resource = ((Channel) selectedObject).getSubject();
+		else if(selectedObject instanceof IResource) resource = (IResource) selectedObject;
+		if(resource == null) return null;
+		IContainer container = null;
+		if(resource instanceof IContainer && (ResourceType.isExperiment(resource) || ResourceType.isFolder(resource))) container = (IContainer) resource;
+		else container = resource.getParent();
+		// Never create a resource inside a subject : use the subject's parent container
+		while(container != null && ResourceType.isSubject(container)) container = container.getParent();
+		if(container instanceof IWorkspaceRoot) return null;
+		return container;
 	}
 	
 	public IContainer getInput() {

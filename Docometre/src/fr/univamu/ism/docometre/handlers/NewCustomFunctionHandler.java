@@ -13,7 +13,6 @@ import org.eclipse.core.commands.IHandler;
 import org.eclipse.core.commands.IHandlerListener;
 import org.eclipse.core.resources.IContainer;
 import org.eclipse.core.resources.IFile;
-import org.eclipse.core.resources.IFolder;
 import org.eclipse.core.resources.IResource;
 import org.eclipse.core.resources.ResourcesPlugin;
 import org.eclipse.core.runtime.CoreException;
@@ -31,7 +30,6 @@ import org.eclipse.ui.PlatformUI;
 import fr.univamu.ism.docometre.Activator;
 import fr.univamu.ism.docometre.ResourceProperties;
 import fr.univamu.ism.docometre.ResourceType;
-import fr.univamu.ism.docometre.analyse.SelectedExprimentContributionItem;
 import fr.univamu.ism.docometre.analyse.views.FunctionsView;
 import fr.univamu.ism.docometre.analyse.views.SubjectsView;
 import fr.univamu.ism.docometre.views.ExperimentsView;
@@ -142,16 +140,7 @@ public class NewCustomFunctionHandler implements IHandler, ISelectionListener {
 			}
 		}
 		if(part instanceof SubjectsView) {
-			if(selection instanceof IStructuredSelection) {
-				 if(((IStructuredSelection) selection).isEmpty()) parentResource = (IContainer) SelectedExprimentContributionItem.selectedExperiment;
-				 else {
-					 Object selectedObject = ((IStructuredSelection) selection).getFirstElement();
-					 boolean isSubject =  ResourceType.isSubject((IResource) selectedObject);
-					 if(((IResource) selectedObject) instanceof IFolder && !isSubject ) parentResource = (IContainer) selectedObject;
-					 else parentResource = ((IResource) selectedObject).getParent();
-					 
-				 }
-			}
+			parentResource = SubjectsView.getParentContainerForNewResource(selection);
 		}
 		if(part instanceof FunctionsView) {
 			if(selection instanceof IStructuredSelection) {

@@ -63,7 +63,6 @@ import fr.univamu.ism.docometre.DocometreMessages;
 import fr.univamu.ism.docometre.IImageKeys;
 import fr.univamu.ism.docometre.ResourceProperties;
 import fr.univamu.ism.docometre.ResourceType;
-import fr.univamu.ism.docometre.analyse.SelectedExprimentContributionItem;
 import fr.univamu.ism.docometre.analyse.views.SubjectsView;
 import fr.univamu.ism.docometre.views.ExperimentsView;
 import fr.univamu.ism.docometre.wizards.NewResourceWizard;
@@ -98,6 +97,7 @@ public class NewFolderAction extends Action implements ISelectionListener, IWork
 				ResourceProperties.setDescriptionPersistentProperty(folder, newResourceWizard.getResourceDescription());
 				ResourceProperties.setTypePersistentProperty(folder, ResourceType.FOLDER.toString());
 				ExperimentsView.refresh(folder.getParent(), new IResource[]{folder});
+				SubjectsView.refresh(folder.getParent(), new IResource[]{folder});
 			} catch (CoreException e) {
 				e.printStackTrace();
 				Activator.logErrorMessageWithCause(e);
@@ -111,21 +111,18 @@ public class NewFolderAction extends Action implements ISelectionListener, IWork
 
 	public void selectionChanged(IWorkbenchPart part, ISelection selection) {
 		setEnabled(false);
-		if(part instanceof ExperimentsView || part instanceof SubjectsView) {
+		if(part instanceof ExperimentsView) {
 			resource = null;
 			if (selection instanceof IStructuredSelection) {
 				Object object = ((IStructuredSelection) selection).getFirstElement();
-				if(((IStructuredSelection) selection).isEmpty() && part instanceof SubjectsView) resource = (IContainer) SelectedExprimentContributionItem.selectedExperiment;
-				else {
-					if(object instanceof IResource) {
-						if(ResourceType.isFolder((IResource) object) || ResourceType.isExperiment((IResource) object)) resource = (IContainer) object;
-						else if(part instanceof SubjectsView) {
-							resource = ((IResource) object).getParent();
-						}
-						
-					}
+				if(object instanceof IResource) {
+					if(ResourceType.isFolder((IResource) object) || ResourceType.isExperiment((IResource) object)) resource = (IContainer) object;
 				}
 			}
+			setEnabled(resource != null);
+		}
+		if(part instanceof SubjectsView) {
+			resource = SubjectsView.getParentContainerForNewResource(selection);
 			setEnabled(resource != null);
 		}
 	}

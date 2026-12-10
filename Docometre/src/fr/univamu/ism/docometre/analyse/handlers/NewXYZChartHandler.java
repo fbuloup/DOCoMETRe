@@ -47,7 +47,6 @@ import org.eclipse.core.commands.IHandler;
 import org.eclipse.core.commands.IHandlerListener;
 import org.eclipse.core.resources.IContainer;
 import org.eclipse.core.resources.IFile;
-import org.eclipse.core.resources.IFolder;
 import org.eclipse.core.resources.IResource;
 import org.eclipse.core.runtime.CoreException;
 import org.eclipse.core.runtime.Path;
@@ -65,7 +64,6 @@ import fr.univamu.ism.docometre.Activator;
 import fr.univamu.ism.docometre.ObjectsController;
 import fr.univamu.ism.docometre.ResourceProperties;
 import fr.univamu.ism.docometre.ResourceType;
-import fr.univamu.ism.docometre.analyse.SelectedExprimentContributionItem;
 import fr.univamu.ism.docometre.analyse.views.SubjectsView;
 import fr.univamu.ism.docometre.views.ExperimentsView;
 import fr.univamu.ism.docometre.wizards.NewResourceWizard;
@@ -142,15 +140,7 @@ public class NewXYZChartHandler implements IHandler, ISelectionListener {
 			}
 		}
 		if(part instanceof SubjectsView) {
-			if(selection instanceof IStructuredSelection) {
-				 if(((IStructuredSelection) selection).isEmpty()) parentResource = (IContainer) SelectedExprimentContributionItem.selectedExperiment;
-				 else {
-					 Object selectedObject = ((IStructuredSelection) selection).getFirstElement();
-					 boolean isSubject =  ResourceType.isSubject((IResource) selectedObject);
-					 if(((IResource) selectedObject) instanceof IFolder && !isSubject ) parentResource = (IContainer) selectedObject;
-					 else parentResource = ((IResource) selectedObject).getParent();
-				 }
-			}
+			parentResource = SubjectsView.getParentContainerForNewResource(selection);
 		}
 		enabled = parentResource != null;
 		
