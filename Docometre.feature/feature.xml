@@ -6,7 +6,12 @@
       provider-name="ISM">
 
    <description>
-      -- 2026-12-10 (3)
+      -- 2026-12-10 (4)
+ADDED : 
+* -Ddocometre.glpreload=false/true cmd line option
+FIXED :
+* OpenGL v2 preloading after startup
+-- 2026-12-10 (3)
 ADDED : Nothing
 FIXED :
 * Log startup timings (Watch dog times and OpenGL 
