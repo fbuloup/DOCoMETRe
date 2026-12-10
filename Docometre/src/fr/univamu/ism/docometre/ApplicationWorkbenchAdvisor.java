@@ -124,10 +124,11 @@ public class ApplicationWorkbenchAdvisor extends WorkbenchAdvisor {
 		// of their files are restored
 		migrateTrialsFolders();
 		StartupWatchdog.mark("preStartup : trials folders migration checked"); //$NON-NLS-1$
-		// Loading of the "SWT + OpenGL v2" charts library (a few seconds) now rather than when the first chart is shown :
-		// in background on Windows and Linux, in the user interface thread on macOS (splash screen still displayed)
-		if(Activator.useOpenGLV2()) GLPreloader.start();
-		StartupWatchdog.mark("preStartup end (OpenGL v2 charts library loading started if used)"); //$NON-NLS-1$
+		// Loading of the "SWT + OpenGL v2" charts library (a few seconds) at startup rather than when the first chart is shown :
+		// macOS : now, in the user interface thread (splash screen still displayed). Windows and Linux : in background,
+		// after the end of startup (see postStartup and GLPreloader)
+		if(Activator.useOpenGLV2() && GLPreloader.isInUserInterfaceThread()) GLPreloader.start();
+		StartupWatchdog.mark("preStartup end"); //$NON-NLS-1$
 	}
 	
 	/*
@@ -217,6 +218,9 @@ public class ApplicationWorkbenchAdvisor extends WorkbenchAdvisor {
 		}
 		// End of startup : timings logged, watchdog stopped
 		StartupWatchdog.stop();
+		// Windows and Linux : loading of the "SWT + OpenGL v2" charts library in background, a few seconds after
+		// the end of startup, so that it does not slow down the creation of the workbench window (see GLPreloader)
+		if(Activator.useOpenGLV2() && !GLPreloader.isInUserInterfaceThread()) GLPreloader.startAfterStartup(PlatformUI.getWorkbench().getDisplay());
 	}
 	
 	@Override
