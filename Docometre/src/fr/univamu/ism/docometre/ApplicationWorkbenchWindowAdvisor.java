@@ -55,7 +55,11 @@ import org.eclipse.e4.ui.model.application.ui.basic.MTrimmedWindow;
 import org.eclipse.e4.ui.model.application.ui.basic.MWindow;
 import org.eclipse.swt.graphics.Point;
 import org.eclipse.swt.widgets.Shell;
+import org.eclipse.ui.IPartListener2;
+import org.eclipse.ui.IPartService;
+import org.eclipse.ui.IWorkbenchPartReference;
 import org.eclipse.ui.PlatformUI;
+import org.eclipse.ui.WorkbenchException;
 import org.eclipse.ui.application.ActionBarAdvisor;
 import org.eclipse.ui.application.IActionBarConfigurer;
 import org.eclipse.ui.application.IWorkbenchWindowConfigurer;
@@ -66,16 +70,29 @@ import fr.univamu.ism.docometre.preferences.GeneralPreferenceConstants;
 
 public class ApplicationWorkbenchWindowAdvisor extends WorkbenchWindowAdvisor {
 
+	// Startup timings : parts (views, editors) opened during startup, see StartupWatchdog
+	private IPartService startupPartService;
+	private IPartListener2 startupPartListener = new IPartListener2() {
+		@Override
+		public void partOpened(IWorkbenchPartReference partRef) {
+			if(StartupWatchdog.isRunning()) StartupWatchdog.mark("Part opened : " + partRef.getId()); //$NON-NLS-1$
+			else removeStartupPartListener();
+		}
+	};
+
     public ApplicationWorkbenchWindowAdvisor(IWorkbenchWindowConfigurer configurer) {
         super(configurer);
         configurer.setTitle("DOCoMETRe " + Activator.getDefault().getVersion() + " - " + ChooseWorkspaceData.getInstance().getSelection()); //$NON-NLS-1$
     }
 
     public ActionBarAdvisor createActionBarAdvisor(IActionBarConfigurer configurer) {
+    	StartupWatchdog.mark("createActionBarAdvisor"); //$NON-NLS-1$
         return new ApplicationActionBarAdvisor(configurer);
     }
     
     public void preWindowOpen() {
+    	StartupWatchdog.mark("preWindowOpen"); //$NON-NLS-1$
+    	addStartupPartListener();
         IWorkbenchWindowConfigurer configurer = getWindowConfigurer();
         configurer.setInitialSize(new Point(400, 300));
         configurer.setShowCoolBar(true);
@@ -90,6 +107,7 @@ public class ApplicationWorkbenchWindowAdvisor extends WorkbenchWindowAdvisor {
 		Activator.logInfoMessage(DocometreMessages.RuntimeFolder + System.getProperty("user.dir"), getClass());
 		// Plug-ins loaded in several versions (remains of old updates) : warning in messages view
 		DuplicateBundlesChecker.logWarning();
+		StartupWatchdog.mark("preWindowOpen : duplicate plug-ins checked"); //$NON-NLS-1$
         try {
 			if(Activator.getDefault().getPreferenceStore().getBoolean(GeneralPreferenceConstants.REDIRECT_STD_ERR_OUT_TO_FILE)) {
 				String filePath = Activator.getDefault().getPreferenceStore().getString(GeneralPreferenceConstants.STD_ERR_OUT_FILE);
@@ -108,10 +126,58 @@ public class ApplicationWorkbenchWindowAdvisor extends WorkbenchWindowAdvisor {
 			Activator.logErrorMessageWithCause(e);
 			e.printStackTrace();
 		}  
+        StartupWatchdog.mark("preWindowOpen end"); //$NON-NLS-1$
+    }
+    
+    /*
+     * Startup timings : listener of the parts opened during startup
+     */
+    private void addStartupPartListener() {
+    	if(startupPartService != null || !StartupWatchdog.isRunning()) return;
+    	try {
+    		IPartService partService = getWindowConfigurer().getWindow().getPartService();
+    		if(partService == null) return;
+    		partService.addPartListener(startupPartListener);
+    		startupPartService = partService;
+    	} catch (Throwable throwable) {
+    		// Part service not available yet : added in postWindowCreate
+    	}
+    }
+    
+    private void removeStartupPartListener() {
+    	if(startupPartService == null) return;
+    	IPartService partService = startupPartService;
+    	startupPartService = null;
+    	try {
+    		partService.removePartListener(startupPartListener);
+    	} catch (Throwable throwable) {
+    		// Window closed
+    	}
+    }
+    
+    @Override
+    public void postWindowCreate() {
+    	StartupWatchdog.mark("postWindowCreate"); //$NON-NLS-1$
+    	addStartupPartListener();
+    	super.postWindowCreate();
+    }
+    
+    @Override
+    public void postWindowRestore() throws WorkbenchException {
+    	StartupWatchdog.mark("postWindowRestore"); //$NON-NLS-1$
+    	super.postWindowRestore();
+    }
+    
+    @Override
+    public void openIntro() {
+    	StartupWatchdog.mark("openIntro"); //$NON-NLS-1$
+    	super.openIntro();
+    	StartupWatchdog.mark("openIntro end"); //$NON-NLS-1$
     }
 
 	@Override
     public void postWindowOpen() {
+		StartupWatchdog.mark("postWindowOpen"); //$NON-NLS-1$
 		
 		// The workbench model (workbench.xmi) is persisted with the trim bars visibility :
 		// if the application was closed while in full screen mode (see RealTimeChartsView),
@@ -135,6 +201,7 @@ public class ApplicationWorkbenchWindowAdvisor extends WorkbenchWindowAdvisor {
 				if(!shell.isDisposed()) DuplicateBundlesChecker.openDialog(shell);
 			});
 		}
+		StartupWatchdog.mark("postWindowOpen end"); //$NON-NLS-1$
     }
 	
 	

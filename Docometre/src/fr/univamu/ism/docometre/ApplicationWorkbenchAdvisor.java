@@ -95,6 +95,7 @@ public class ApplicationWorkbenchAdvisor extends WorkbenchAdvisor {
 	private int jobState;
 
 	public WorkbenchWindowAdvisor createWorkbenchWindowAdvisor(IWorkbenchWindowConfigurer configurer) {
+		StartupWatchdog.mark("createWorkbenchWindowAdvisor"); //$NON-NLS-1$
         return new ApplicationWorkbenchWindowAdvisor(configurer);
     }
 
@@ -105,6 +106,7 @@ public class ApplicationWorkbenchAdvisor extends WorkbenchAdvisor {
 	@SuppressWarnings("deprecation")
 	@Override
 	public void initialize(IWorkbenchConfigurer configurer) {
+		StartupWatchdog.mark("WorkbenchAdvisor.initialize"); //$NON-NLS-1$
 		super.initialize(configurer);
 		boolean showTraditionalTabs = Activator.getDefault().getPreferenceStore().getBoolean(GeneralPreferenceConstants.SHOW_TRADITIONAL_STYLE_TABS);
 		PlatformUI.getPreferenceStore().setValue(IWorkbenchPreferenceConstants.SHOW_TRADITIONAL_STYLE_TABS, showTraditionalTabs);
@@ -113,15 +115,19 @@ public class ApplicationWorkbenchAdvisor extends WorkbenchAdvisor {
 	
 	@Override
 	public void preStartup() {
+		StartupWatchdog.mark("preStartup"); //$NON-NLS-1$
 		super.preStartup();
 		// Menus and toolbars contributed in plugin.xml are in application model now, not yet rendered
 		updateIconsForTheme();
+		StartupWatchdog.mark("preStartup : icons updated for theme"); //$NON-NLS-1$
 		// Trials folders of previous versions (e.g. "Essai n°N") are renamed "Trial_N", before editors
 		// of their files are restored
 		migrateTrialsFolders();
+		StartupWatchdog.mark("preStartup : trials folders migration checked"); //$NON-NLS-1$
 		// Loading of the "SWT + OpenGL v2" charts library (a few seconds) now rather than when the first chart is shown :
 		// in background on Windows and Linux, in the user interface thread on macOS (splash screen still displayed)
 		if(Activator.useOpenGLV2()) GLPreloader.start();
+		StartupWatchdog.mark("preStartup end (OpenGL v2 charts library loading started if used)"); //$NON-NLS-1$
 	}
 	
 	/*
@@ -181,14 +187,17 @@ public class ApplicationWorkbenchAdvisor extends WorkbenchAdvisor {
 	
 	@Override
 	public void postStartup() {
+		StartupWatchdog.mark("postStartup"); //$NON-NLS-1$
 		// Model elements restored from previous session and already rendered
 		updateIconsForTheme();
+		StartupWatchdog.mark("postStartup : icons updated for theme"); //$NON-NLS-1$
 		PreferenceManager preferenceManager = PlatformUI.getWorkbench().getPreferenceManager( );
 		preferenceManager.remove( "org.eclipse.equinox.security.ui.category" ); //$NON-NLS-1$
 		preferenceManager.remove( "org.eclipse.equinox.security.ui.storage" ); //$NON-NLS-1$
 		preferenceManager.remove( "org.eclipse.help.ui.browsersPreferencePage" ); //$NON-NLS-1$
 		preferenceManager.remove( "org.eclipse.ui.internal.console.ansi.preferences.AnsiConsolePreferencePage" ); //$NON-NLS-1$
 		preferenceManager.remove("org.eclipse.equinox.internal.p2.ui.sdk.ProvisioningPreferencePage/org.eclipse.equinox.internal.p2.ui.sdk.TrustPreferencePage"); //$NON-NLS-1$
+		StartupWatchdog.mark("postStartup : preference pages read"); //$NON-NLS-1$
 		if(!Boolean.getBoolean("DEV")) {
 			// We are not in dev mode
 			// Get first launch flag
@@ -206,7 +215,8 @@ public class ApplicationWorkbenchAdvisor extends WorkbenchAdvisor {
 				getWorkbenchConfigurer().getWorkbench().getActiveWorkbenchWindow().getShell().setMaximized(true);
 			}
 		}
-		
+		// End of startup : timings logged, watchdog stopped
+		StartupWatchdog.stop();
 	}
 	
 	@Override

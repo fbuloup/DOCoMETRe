@@ -123,6 +123,7 @@ public class DocometreApplication implements IApplication {
 	 * IApplicationContext)
 	 */
 	public Object start(IApplicationContext context) throws Exception {
+		StartupWatchdog.mark("Application start"); //$NON-NLS-1$
 		// Linux, Wayland session : DOCoMETRe is relaunched with GDK_BACKEND=x11, as OpenGL charts
 		// only support the X11 backend of GTK (see LinuxDisplayBackend)
 		if(LinuxDisplayBackend.relaunchWithX11Backend()) return IApplication.EXIT_OK;
@@ -221,6 +222,8 @@ public class DocometreApplication implements IApplication {
 		ThemeColors.setWindowsNativeTheme(ThemeColors.isDarkTheme());
 		ThemeColors.setHelpTheme();
 		ThemeColors.setConsoleTextColor(ThemeColors.isDarkTheme());
+		// Startup timings and watchdog (stopped at the end of postStartup, see ApplicationWorkbenchAdvisor)
+		StartupWatchdog.start();
 		try {
 			int returnCode = PlatformUI.createAndRunWorkbench(display, new ApplicationWorkbenchAdvisor());
 			Activator.logInfoMessage("createAndRunWorkbench return code : " + returnCode, getClass());
@@ -239,6 +242,8 @@ public class DocometreApplication implements IApplication {
 			} else
 				return IApplication.EXIT_OK;
 		} finally {
+			// Startup failed or interrupted (no effect if startup has ended normally)
+			StartupWatchdog.stop("Workbench closed before the end of startup"); //$NON-NLS-1$
 			display.dispose();
 		}
 

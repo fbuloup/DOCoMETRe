@@ -25,6 +25,8 @@ import fr.univamu.ism.docometre.Activator;
  */
 public final class GLPreloader {
 
+    public static final String THREAD_NAME = "OpenGL v2 charts library loading";
+
     private static boolean started;
 
     private GLPreloader() {
@@ -41,7 +43,7 @@ public final class GLPreloader {
             initialize();
             return;
         }
-        Thread thread = new Thread(GLPreloader::initialize, "OpenGL v2 charts library loading");
+        Thread thread = new Thread(GLPreloader::initialize, THREAD_NAME);
         thread.setDaemon(true);
         thread.setPriority(Thread.MIN_PRIORITY);
         thread.start();
