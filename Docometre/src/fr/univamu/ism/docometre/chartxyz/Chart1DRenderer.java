@@ -263,11 +263,32 @@ public class Chart1DRenderer extends PlotRenderer<Curve1DData> {
         return true;
     }
 
-    /** Cursor time with as many decimals as the sampling period requires (0.002 s at 500 Hz). */
+    /**
+     * Cursor abscissa with as many decimals as the sampling period requires
+     * (see {@link #cursorDecimals}), and at least as many as the abscissa tick
+     * labels when the time axis is zoomed in.
+     */
     @Override
-    protected String formatCursorX(Curve1DData curve, double x) {
-        int decimals = (int) Math.max(0, Math.min(6, Math.ceil(Math.log10(curve.getSampleFrequency()) - 1e-9)));
+    protected String formatCursorX(Curve1DData curve, double x, double step) {
+        int decimals = cursorDecimals(curve.getSampleFrequency());
+        if (AxisTicks.hasFixedDecimals(step)) decimals = Math.max(decimals, Math.min(8, AxisTicks.decimals(step)));
+        if (Math.abs(x) < 0.5 * Math.pow(10, -decimals)) x = 0; // no "-0.000"
         return String.format(Locale.US, "%." + decimals + "f", x);
+    }
+
+    /**
+     * Decimals of the cursor abscissa for a sampling frequency sf: those of
+     * the period 1 / sf when it is a round decimal number (0.002 s at 500 Hz:
+     * 3), otherwise two more, so that the rounding stays below 1 % of the
+     * period. Example: FFT of 5001 samples at 1000 Hz, step 0.19996 Hz
+     * (sf = 5.001): 3 decimals, the bin 250 is shown "49.990" and not
+     * "50.0". Between 0 and 8 decimals.
+     */
+    static int cursorDecimals(double sf) {
+        int decimals = (int) Math.max(0, Math.min(6, Math.ceil(Math.log10(sf) - 1e-9)));
+        double scaled = Math.pow(10, decimals) / sf; // period in units of the last decimal
+        if (Math.abs(scaled - Math.rint(scaled)) <= 1e-6 * Math.max(1, scaled)) return decimals;
+        return Math.min(8, decimals + 2);
     }
 
     /**

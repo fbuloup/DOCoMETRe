@@ -151,21 +151,24 @@ public abstract class PlotRenderer<C extends CurveData<C>> extends CurveChartRen
     private float[] cursorColor;
     private String cursorLabelX, cursorLabelY;
     private C cursorCurve; // curve followed in the current frame (formatting of the deltas)
+    // Tick steps of the current frame: precision of the cursor badges, which follows the zoom
+    private double cursorStepX = 1, cursorStepY = 1;
 
-    /** Static cursor: point frozen by a double click, in axis units, with its color and badge texts. */
+    /**
+     * Static cursor: point frozen by a double click, in axis units, with its
+     * color (its badge texts are formatted at each frame, with the precision
+     * of the current ticks).
+     */
     private static final class StaticCursor {
         final Object curve; // curve of the point (removed with it)
         final double x, y;
         final float[] color;
-        final String labelX, labelY;
 
-        StaticCursor(Object curve, double x, double y, float[] color, String labelX, String labelY) {
+        StaticCursor(Object curve, double x, double y, float[] color) {
             this.curve = curve;
             this.x = x;
             this.y = y;
             this.color = color;
-            this.labelX = labelX;
-            this.labelY = labelY;
         }
     }
 
@@ -276,8 +279,8 @@ public abstract class PlotRenderer<C extends CurveData<C>> extends CurveChartRen
         notifyView();
         updateCursor();
 
-        double stepX = AxisTicks.niceStep((viewMaxX - viewMinX) / TARGET_TICK_COUNT);
-        double stepY = AxisTicks.niceStep((viewMaxY - viewMinY) / TARGET_TICK_COUNT);
+        double stepX = tickStep(viewMinX, viewMaxX);
+        double stepY = tickStep(viewMinY, viewMaxY);
         double origin = xOrigin();
 
         // --- Plot area: x relative to origin, y in data units ---
@@ -392,8 +395,29 @@ public abstract class PlotRenderer<C extends CurveData<C>> extends CurveChartRen
     /** Is the static cursor (double click in cursor mode) available on this chart (no by default)? */
     protected boolean supportsStaticCursor() { return false; }
 
-    /** Text of the cursor abscissa (4 significant digits by default). */
-    protected String formatCursorX(C curve, double x) { return CurrentValues.format(x); }
+    /**
+     * Text of the cursor abscissa (also of the difference Δx with the static
+     * cursor): by default one more decimal than the abscissa tick labels (see
+     * {@link AxisTicks#formatCursor}).
+     *
+     * @param step step of the abscissa ticks in the current frame
+     */
+    protected String formatCursorX(C curve, double x, double step) { return AxisTicks.formatCursor(x, step); }
+
+    /** Text of the cursor ordinate (and of Δy): one more decimal than the ordinate tick labels. */
+    private static String formatCursorY(double y, double step) { return AxisTicks.formatCursor(y, step); }
+
+    /** Step of the ticks of an axis showing [min, max]. */
+    private static double tickStep(double min, double max) {
+        return AxisTicks.niceStep((max - min) / TARGET_TICK_COUNT);
+    }
+
+    /** Abscissa text of the static cursor, with the precision of the current frame. */
+    @SuppressWarnings("unchecked")
+    private String staticLabelX(StaticCursor fixed) { return formatCursorX((C) fixed.curve, fixed.x, cursorStepX); }
+
+    /** Ordinate text of the static cursor, with the precision of the current frame. */
+    private String staticLabelY(StaticCursor fixed) { return formatCursorY(fixed.y, cursorStepY); }
 
     /** Draws the curves (and their points if they are displayed), abscissas relative to origin. */
     protected abstract void drawCurves(GL2 gl, double origin);
@@ -589,10 +613,11 @@ public abstract class PlotRenderer<C extends CurveData<C>> extends CurveChartRen
         float[] movingY = cursorFound ? yBadge(cursorLabelY, cursorPixelY, font, h) : null;
         if (fixedPixel != null) {
             float[] fixedX = fixedXBadge(fixed, fixedPixel, movingX, font, h);
-            float[] fixedY = yBadge(fixed.labelY, fixedPixel[1], font, h);
+            String fixedLabelY = staticLabelY(fixed);
+            float[] fixedY = yBadge(fixedLabelY, fixedPixel[1], font, h);
             if (movingY != null) separate(fixedY, movingY, 1, height); // vertical shift on the ordinate axis
-            drawBadge(gl, fixed.labelX, font, fixed.color, fixedX[0], fixedX[1], fixedX[2], fixedX[3]);
-            drawBadge(gl, fixed.labelY, font, fixed.color, fixedY[0], fixedY[1], fixedY[2], fixedY[3]);
+            drawBadge(gl, staticLabelX(fixed), font, fixed.color, fixedX[0], fixedX[1], fixedX[2], fixedX[3]);
+            drawBadge(gl, fixedLabelY, font, fixed.color, fixedY[0], fixedY[1], fixedY[2], fixedY[3]);
         }
         if (cursorFound) {
             drawBadge(gl, cursorLabelX, font, cursorColor, movingX[0], movingX[1], movingX[2], movingX[3]);
@@ -611,7 +636,7 @@ public abstract class PlotRenderer<C extends CurveData<C>> extends CurveChartRen
     /** Badge {x, y, w, h} of an abscissa, centered under px, below the plot area. */
     /** Abscissa badge of the static cursor, shifted horizontally if it overlaps the one of the moving cursor (movingX, or null). */
     private float[] fixedXBadge(StaticCursor fixed, float[] fixedPixel, float[] movingX, ChartFont font, float h) {
-        float[] fixedX = xBadge(fixed.labelX, fixedPixel[0], font, h);
+        float[] fixedX = xBadge(staticLabelX(fixed), fixedPixel[0], font, h);
         if (movingX != null) separate(fixedX, movingX, 0, width);
         return fixedX;
     }
@@ -702,8 +727,8 @@ public abstract class PlotRenderer<C extends CurveData<C>> extends CurveChartRen
     private void drawDelta(GL2 gl, StaticCursor fixed) {
         float[] moving = cursorPosition;
         if (moving == null || cursorCurve == null) return;
-        String label = "\u0394x = " + formatCursorX(cursorCurve, moving[0] - fixed.x)
-                + "   \u0394y = " + CurrentValues.format(moving[1] - fixed.y);
+        String label = "\u0394x = " + formatCursorX(cursorCurve, moving[0] - fixed.x, cursorStepX)
+                + "   \u0394y = " + formatCursorY(moving[1] - fixed.y, cursorStepY);
         ChartFont font = scaleFont;
         float w = text.width(label, font) + 8, h = text.lineHeight(font) + 4;
         // Above and to the right of the marker, kept inside the plot area
@@ -1167,6 +1192,8 @@ public abstract class PlotRenderer<C extends CurveData<C>> extends CurveChartRen
     private void updateCursor() {
         cursorFound = false;
         cursorCurve = null;
+        cursorStepX = tickStep(viewMinX, viewMaxX); // same steps as the ticks of this frame
+        cursorStepY = tickStep(viewMinY, viewMaxY);
         float[] found = null;
         List<C> curves = frameCurves;
         if (cursorEnabled && mouseInPlotArea() && !curves.isEmpty()) { // hidden when the mouse leaves the plot area
@@ -1193,12 +1220,12 @@ public abstract class PlotRenderer<C extends CurveData<C>> extends CurveChartRen
                 cursorPixelX = (float) (marginLeft + (bestX - viewMinX) * scaleX);
                 cursorPixelY = (float) (marginBottom + (bestY - viewMinY) * scaleY);
                 cursorColor = CurveStyles.colorOf(curve);
-                cursorLabelX = formatCursorX(curve, bestX);
-                cursorLabelY = CurrentValues.format(bestY);
+                cursorLabelX = formatCursorX(curve, bestX, cursorStepX);
+                cursorLabelY = formatCursorY(bestY, cursorStepY);
                 found = new float[]{(float) bestX, (float) bestY};
                 cursorCurve = curve;
                 if (staticCursorRequested) { // double click: the static cursor is placed on this point
-                    staticCursor = new StaticCursor(curve, bestX, bestY, cursorColor, cursorLabelX, cursorLabelY);
+                    staticCursor = new StaticCursor(curve, bestX, bestY, cursorColor);
                 }
                 if (markerRequested) { // Ctrl + double click: marker with the current label on this point
                     // not strict: the curve may have left the chart since the beginning of the frame

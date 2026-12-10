@@ -100,7 +100,22 @@ public class CursorLogicTest {
         frame(r1);
         p = r1.getCursorPosition();
         check("1D scroll: designated point at t = 7.50 s", p != null && near(p[0], 7.5) && near(p[1], v));
-        check("1D abscissa displayed with the 100 Hz resolution: \"7.50\"", "7.50".equals(r1.formatCursorX(signal, p[0])));
+        check("1D abscissa displayed with the 100 Hz resolution: \"7.50\"", "7.50".equals(r1.formatCursorX(signal, p[0], 1)));
+        check("1D abscissa zoomed in (ticks every 0.001 s): as many decimals as the ticks, \"7.500\"",
+                "7.500".equals(r1.formatCursorX(signal, p[0], 0.001)));
+        check("1D abscissa: no \"-0.00\"", "0.00".equals(r1.formatCursorX(signal, -1e-9, 1)));
+        check("cursor value: one more decimal than the ticks, \"100.013\" with ticks every 0.01",
+                "100.013".equals(AxisTicks.formatCursor(100.0131, 0.01)));
+        check("cursor value: \"49.99\" with ticks every 0.2, \"12345.6\" with ticks every 1000",
+                "49.99".equals(AxisTicks.formatCursor(49.990002, 0.2)) && "12345.6".equals(AxisTicks.formatCursor(12345.6, 1000)));
+        check("cursor value: 4 significant digits for very small steps, no \"-0.000\"",
+                "1.235e-05".equals(AxisTicks.formatCursor(1.2345e-5, 1e-5)) && "0.000".equals(AxisTicks.formatCursor(-1e-9, 0.01)));
+        check("cursor decimals: 3 at 500 Hz, 3 at 1000 Hz, 2 at 100 Hz, 0 at 1 Hz",
+                Chart1DRenderer.cursorDecimals(500) == 3 && Chart1DRenderer.cursorDecimals(1000) == 3
+                && Chart1DRenderer.cursorDecimals(100) == 2 && Chart1DRenderer.cursorDecimals(1) == 0);
+        check("cursor decimals: period not round (FFT step 1000 / 5001 Hz): 3 decimals",
+                Chart1DRenderer.cursorDecimals(5001 / 1000.0) == 3
+                && "49.990".equals(String.format(java.util.Locale.US, "%." + Chart1DRenderer.cursorDecimals(5001 / 1000.0) + "f", 250 * 1000.0 / 5001)));
         check("1D single curve: Tab left to SWT", !r1.usesTabKey());
         mouse(r1, 6.2, r1.viewMaxY); // at the very top of the plot area, far from the curve
         frame(r1);
