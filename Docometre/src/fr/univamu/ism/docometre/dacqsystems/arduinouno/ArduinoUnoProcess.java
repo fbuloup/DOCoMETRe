@@ -1665,11 +1665,15 @@ public class ArduinoUnoProcess extends Process {
 			if(isAnalogInputsReadTwice()) {
 				// Memory effect of the sample-and-hold : the first conversion keeps part of the voltage of the input converted
 				// before (see ArduinoUnoAnInModuleProperties.REDUCE_MEMORY_EFFECT)
+				code = code + "\t\t// Reduce sample-and-hold memory effect : the first conversion keeps part\n";
+				code = code + "\t\t// of the voltage of the previous converted input => convert twice \n";
 				code = code + "\t\t" + analogRead + ";\n";
 			}
 			if(ArduinoUnoAnInModuleProperties.isR4(getDACQConfiguration())) {
 				// Uno R4 : value converted by the scan of the ADC of the period (see ArduinoUnoAnInModule), in the data register
 				// of the channel of the ADC of the input (A0 : AN009, A1 to A3 : AN000 to AN002, A4 : AN021, A5 : AN022)
+				code = code + "\t\t// A0 : AN009, A1 to A3 : AN000 to AN002, A4 : AN021, A5 : AN022\n";
+				code = code + "\t\t// R_ADC0->ADDR[n] : data (ADC result) register of channel n\n";
 				code = code + "\t\tstatic const byte ADC_CHANNELS[6] = {9, 0, 1, 2, 21, 22};\n";
 				code = code + "\t\tint value = R_ADC0->ADDR[ADC_CHANNELS[inputNumber]];\n";
 			} else code = code + "\t\tint value = " + analogRead + ";\n";

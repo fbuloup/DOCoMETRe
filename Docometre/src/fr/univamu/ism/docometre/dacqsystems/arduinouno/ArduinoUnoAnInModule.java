@@ -105,7 +105,8 @@ public class ArduinoUnoAnInModule extends Module {
 					// Sampling time of the ADC lengthened against the memory effect of its sample-and-hold, written after the
 					// opening of the ADC (analogRead() keeps it afterwards)
 					int states = ArduinoUnoAnInModuleProperties.R4_SAMPLING_STATES;
-					code = code + "\t\t// Memory effect of the sample-and-hold reduced : sampling time of " + states + " states instead of 13\n";
+					code = code + "\t\t// Memory effect of the sample-and-hold reduced : sampling time of " + states + " clock cycles instead of 13\n";
+					code = code + "\t\t// Default is 13 clock cycles (0.271us at 48MHz). If 160 clock cycles, will takes around 3.33us\n";
 					code = code + "\t\tfor(int i = 0; i < 16; i++) R_ADC0->ADSSTR[i] = " + states + ";\n";
 					code = code + "\t\tR_ADC0->ADSSTRL = " + states + ";\n";
 				}
