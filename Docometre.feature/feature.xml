@@ -6,7 +6,16 @@
       provider-name="ISM">
 
    <description>
-      -- 2026-12-12
+      -- 2026-12-12 (2)
+ADDED :
+* macOS Apple Silicon (aarch64) product
+(DOCoMETRe-AppleSilicon.dmg and 
+DocometreMacOS-AppleSilicon.zip)
+FIXED :
+* Serial port library JSSC updated to 2.10.4
+(native libraries for macOS arm64, Windows arm64,
+Linux arm/riscv)
+-- 2026-12-12
 ADDED :
 * Calibration, monitoring dialog (Arduino Uno R3/R4
 and Portenta Machine Control) : the &quot;Reduce the
