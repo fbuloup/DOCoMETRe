@@ -53,6 +53,10 @@
  *   C                          clear : stop, outputs reset, inputs and outputs removed -> "K"
  *   F<reference>               analog reference (DEFAULT, INTERNAL, EXTERNAL on R3 ; AR_DEFAULT, AR_INTERNAL, AR_EXTERNAL on R4) ;
  *                              Portenta Machine Control : sensor type of its analog inputs (V_0_10, MA_4_20, NTC) -> "K"
+ *   R<reduce>                  memory effect of the sample-and-hold of the analog inputs reduced (1) or not (0, default),
+ *                              as the option of the analog inputs module in acquisition (see ArduinoUnoAnInModuleProperties.
+ *                              REDUCE_MEMORY_EFFECT) : R3 and Portenta Machine Control, each input read twice, the first value
+ *                              discarded ; R4, sampling time of the ADC lengthened -> "K"
  *   T<period>                  period of the measures in ms (5 to 1000, default 20) -> "K"
  *   A<pin>                     adds an analog input -> "K"
  *   B<address>:<data rate>     starts an ADS1115 module (address 0x48 to 0x4B) -> "K"
@@ -82,8 +86,10 @@
 // Version of the firmware, in its identification : DOCoMETRe uploads the firmware when the board runs another
 // version. Increase it with each modification of the firmware (and ArduinoUnoCalibrationProtocol.VERSION)
 // 1 : first version ; 2 : DAC of R4 WiFi in 12 bits, references of each board ; 3 : Portenta Machine Control (outputs
-// numbered by type : the analog and digital outputs of the same number are different outputs)
-#define CAL_PROTOCOL_VERSION 3
+// numbered by type : the analog and digital outputs of the same number are different outputs) ; 4 : memory effect of
+// the sample-and-hold reduced according to the option of the analog inputs module (command R, the Portenta Machine
+// Control read its inputs twice before, whatever the option)
+#define CAL_PROTOCOL_VERSION 4
 #define CAL_MAX_INPUTS 24
 #define CAL_MAX_OUTPUTS 24
 #define CAL_ADS_FIRST_ADDRESS 0x48
@@ -95,7 +101,9 @@
 // Hardware functions, implemented by the sketch (or by the test harness)
 const char* calBoardName();
 bool calAnalogReference(const char* name);
-long calAnalogRead(uint8_t pin);
+// Raw value of an analog input. reduceMemoryEffect : memory effect of the sample-and-hold of the converter reduced (as in
+// the acquisition processes, see the command R)
+long calAnalogRead(uint8_t pin, bool reduceMemoryEffect);
 bool calADSBegin(uint8_t index, uint8_t address, uint8_t dataRate);
 long calADSRead(uint8_t index, uint8_t channel, uint8_t gain);
 int calDigitalRead(uint8_t pin);
@@ -134,6 +142,8 @@ static bool calADSStarted[CAL_MAX_ADS];
 static uint32_t calAnalogOutputModeSet = 0;
 static bool calRunning = false;
 static unsigned long calPeriod = CAL_DEFAULT_PERIOD;
+// Memory effect of the sample-and-hold of the analog inputs reduced (command R)
+static bool calReduceMemoryEffect = false;
 static unsigned long calLastMeasuresTime = 0;
 static char calLine[CAL_LINE_SIZE];
 static uint8_t calLineLength = 0;
@@ -181,6 +191,7 @@ static void calClear() {
 	calInputsNumber = 0;
 	calOutputsNumber = 0;
 	calPeriod = CAL_DEFAULT_PERIOD;
+	calReduceMemoryEffect = false;
 }
 
 static bool calAddInput(uint8_t type, uint8_t pin, uint8_t ads, uint8_t gain) {
@@ -231,6 +242,10 @@ static bool calExecute(const char* line) {
 		break;
 	case 'F':
 		if(!calAnalogReference(arguments)) return false;
+		break;
+	case 'R':
+		if(!calParseNumber(&arguments, 0, 1, &a) || *arguments != '\0') return false;
+		calReduceMemoryEffect = a == 1;
 		break;
 	case 'T':
 		if(!calParseNumber(&arguments, 5, 1000, &a) || *arguments != '\0') return false;
@@ -332,7 +347,7 @@ static void calUpdate() {
 	frame[length++] = ':';
 	for (uint8_t i = 0; i < calInputsNumber; i++) {
 		long value = 0;
-		if(calInputs[i].type == CAL_ANALOG) value = calAnalogRead(calInputs[i].pin);
+		if(calInputs[i].type == CAL_ANALOG) value = calAnalogRead(calInputs[i].pin, calReduceMemoryEffect);
 		else if(calInputs[i].type == CAL_ADS) value = calADSRead(calInputs[i].ads, calInputs[i].pin, calInputs[i].gain);
 		else value = calDigitalRead(calInputs[i].pin);
 		int written = snprintf(frame + length, CAL_FRAME_SIZE - length, i == 0 ? "%ld" : ";%ld", value);

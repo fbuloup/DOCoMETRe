@@ -58,7 +58,7 @@ public final class ArduinoUnoCalibrationProtocol {
 	 * Version of the firmware expected in its identification (CAL_PROTOCOL_VERSION of CalibrationProtocol.h) : the
 	 * firmware is uploaded when the board runs another version
 	 */
-	public static final int VERSION = 3;
+	public static final int VERSION = 4;
 	
 	/**
 	 * Baud rate of the firmware (precompiled)
@@ -229,22 +229,36 @@ public final class ArduinoUnoCalibrationProtocol {
 	/**
 	 * @param reference the analog reference, as in the analog inputs module, or the sensor type of the analog inputs of the
 	 * Portenta Machine Control (see {@link #isReferenceOfBoard(String, String)}), null when there is no analog input (not sent)
+	 * @param reduceMemoryEffect true if the memory effect of the sample-and-hold of the analog inputs is reduced, as in the
+	 * acquisition processes (ArduinoUnoAnInModuleProperties.REDUCE_MEMORY_EFFECT), sent with the reference only
 	 * @param ads1115Modules addresses and data rates of the ADS1115 modules used by inputs ({address, data rate} pairs)
 	 * @param inputs the inputs, in the order of the measures
 	 * @param digitalOutputs pins of the digital outputs
 	 * @param analogOutputs pins of the analog outputs
 	 * @return the commands which configure the firmware, each one answered by ACKNOWLEDGE
 	 */
-	public static List<String> getConfigurationCommands(String reference, List<int[]> ads1115Modules, List<Input> inputs, List<Integer> digitalOutputs, List<Integer> analogOutputs) {
+	public static List<String> getConfigurationCommands(String reference, boolean reduceMemoryEffect, List<int[]> ads1115Modules, List<Input> inputs, List<Integer> digitalOutputs, List<Integer> analogOutputs) {
 		List<String> commands = new ArrayList<>();
 		commands.add(CLEAR);
-		if(reference != null) commands.add("F" + reference.trim());
+		if(reference != null) {
+			commands.add("F" + reference.trim());
+			commands.add(getMemoryEffectCommand(reduceMemoryEffect));
+		}
 		commands.add("T" + MEASURES_PERIOD);
 		for (int[] module : ads1115Modules) commands.add("B" + getAddressText(module[0]) + ":" + module[1]);
 		for (Input input : inputs) commands.add(input.getCommand());
 		for (Integer pin : digitalOutputs) commands.add("P" + pin);
 		for (Integer pin : analogOutputs) commands.add("Q" + pin);
 		return commands;
+	}
+	
+	/**
+	 * @return the command which reduces (R1) or not (R0) the memory effect of the sample-and-hold of the analog inputs :
+	 * R3 and Portenta Machine Control, each input read twice, the first value discarded ; R4, sampling time of the ADC
+	 * lengthened (see ArduinoUnoAnInModuleProperties.REDUCE_MEMORY_EFFECT)
+	 */
+	public static String getMemoryEffectCommand(boolean reduceMemoryEffect) {
+		return reduceMemoryEffect ? "R1" : "R0";
 	}
 	
 	public static String getDigitalOutputCommand(int pin, boolean high) {

@@ -23,7 +23,9 @@ bool calAnalogReference(const char* name) {
 	reference = name;
 	return true;
 }
-long calAnalogRead(uint8_t pin) { return analogValues[pin]; }
+// Memory effect reduced at the last read of an analog input (command R) : -1 before the first read
+static int lastReduceMemoryEffect = -1;
+long calAnalogRead(uint8_t pin, bool reduceMemoryEffect) { lastReduceMemoryEffect = reduceMemoryEffect ? 1 : 0; return analogValues[pin]; }
 bool calADSBegin(uint8_t index, uint8_t address, uint8_t dataRate) { adsIndex = index; adsDataRate = dataRate; (void)address; return adsConnected; }
 long calADSRead(uint8_t index, uint8_t channel, uint8_t gain) { adsIndex = index; adsChannel = channel; adsGain = gain; return adsValue; }
 int calDigitalRead(uint8_t pin) { return digitalValues[pin]; }
@@ -85,6 +87,15 @@ int main(int argc, char** argv) {
 	CHECK(adsChannel == 0 && adsGain == 0);
 	CHECK(update(20) == "");
 	CHECK(update(30) == "M:1023;512;1;0;-1234;-1234\n");
+	// Memory effect of the sample-and-hold not reduced by default, reduced with R1 (given to the reads of the analog inputs)
+	CHECK(lastReduceMemoryEffect == 0);
+	CHECK(send("R1\n") == "K\n");
+	CHECK(update(50) == "M:1023;512;1;0;-1234;-1234\n");
+	CHECK(lastReduceMemoryEffect == 1);
+	CHECK(send("R0\n") == "K\n");
+	CHECK(update(50) == "M:1023;512;1;0;-1234;-1234\n");
+	CHECK(lastReduceMemoryEffect == 0);
+	CHECK(send("R1\n") == "K\n");
 	// Outputs : no answer, written immediately
 	CHECK(send("W13:1\nO9:200\n") == "");
 	CHECK(digitalWrites[13] == 1 && analogWrites[9] == 200);
@@ -99,6 +110,12 @@ int main(int argc, char** argv) {
 	// Clear : digital outputs released (high impedance), inputs removed
 	CHECK(send("W13:1\nC\n") == "K\n");
 	CHECK(digitalWrites[13] == 0 && pinModes[13] == "INPUT");
+	// Clear : memory effect not reduced again
+	CHECK(send("A0\nG\n") == "K\nK\n");
+	lastReduceMemoryEffect = -1;
+	CHECK(update(100) == "M:1023\n");
+	CHECK(lastReduceMemoryEffect == 0);
+	CHECK(send("C\n") == "K\n");
 	// Mode of an analog output set once since the start (DAC of R4 WiFi) : not set again when it is added again
 	pinModes[9] = "UNCHANGED";
 	CHECK(send("Q9\nO9:4095\n") == "K\n");
@@ -121,6 +138,9 @@ int main(int argc, char** argv) {
 	CHECK(send("FVCC\n") == "E:FVCC\n");
 	CHECK(send("FAR_DEFAULT\n") == "E:FAR_DEFAULT\n");
 	CHECK(send("T2\n") == "E:T2\n");
+	CHECK(send("R\n") == "E:R\n");
+	CHECK(send("R2\n") == "E:R2\n");
+	CHECK(send("R1:0\n") == "E:R1:0\n");
 	CHECK(send("A\n") == "E:A\n");
 	CHECK(send("Aa\n") == "E:Aa\n");
 	CHECK(send("A1:2\n") == "E:A1:2\n");

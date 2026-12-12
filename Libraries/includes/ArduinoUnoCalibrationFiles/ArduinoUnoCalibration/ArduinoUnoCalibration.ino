@@ -130,14 +130,55 @@ bool calAnalogReference(const char* name) {
 	return true;
 }
 
-long calAnalogRead(uint8_t pin) {
+#if defined(ARDUINO_ARCH_RENESAS) && !defined(CAL_PMC)
+// Uno R4 : sampling time of the ADC (states of its clock) when the memory effect is reduced, as in the acquisition
+// processes (ArduinoUnoAnInModuleProperties.R4_SAMPLING_STATES), and by default
+#define CAL_R4_SAMPLING_STATES 160 // 160 clock cycles : 3.33us at 48MHz
+#define CAL_R4_DEFAULT_SAMPLING_STATES 13 // 13 clock cycles : 0.271us at 48MHz
+
+// Sampling time of all the channels of the ADC, as in the acquisition processes (see ArduinoUnoAnInModule)
+static void r4SetSamplingStates(uint8_t states) {
+	for(int i = 0; i < 16; i++) R_ADC0->ADSSTR[i] = states; // Sampling time for the first 16 inputs
+	R_ADC0->ADSSTRL = states; // Same sampling time for all the others (after input 16...)
+}
+
+static bool r4HasSamplingStates(uint8_t states) {
+	for(int i = 0; i < 16; i++) if(R_ADC0->ADSSTR[i] != states) return false;
+	return R_ADC0->ADSSTRL == states;
+}
+
+// True when the sampling time has been lengthened : the default one is written again when the option is unchecked
+static bool r4SamplingStatesChanged = false;
+#endif
+
+/*
+ * Raw value of an analog input. reduceMemoryEffect : memory effect of the sample-and-hold of the converter reduced, as in
+ * the acquisition processes (see ArduinoUnoAnInModuleProperties.REDUCE_MEMORY_EFFECT) : the capacitor of the
+ * sample-and-hold keeps part of the voltage of the input converted just before
+ */
+long calAnalogRead(uint8_t pin, bool reduceMemoryEffect) {
 #if defined(CAL_PMC)
-	// AI0 to AI2 only. Read twice, only the second value is kept : AI0 and AI1 share the same converter (memory
-	// effect of its sample-and-hold, see ArduinoUnoAnInModuleProperties)
+	// AI0 to AI2 only. Memory effect reduced : read twice, only the second value is kept (AI0 and AI1 share the same
+	// converter)
 	if(pin > 2) return 0;
-	MachineControl_AnalogIn.read(pin);
+	if(reduceMemoryEffect) MachineControl_AnalogIn.read(pin);
 	return MachineControl_AnalogIn.read(pin);
+#elif defined(ARDUINO_ARCH_RENESAS)
+	// Memory effect reduced : sampling time of CAL_R4_SAMPLING_STATES states instead of 13. Written after the opening of the
+	// ADC by analogRead() (which keeps it afterwards) : the input is read again when the sampling time had to be written
+	long value = analogRead(pin);
+	uint8_t states = 0;
+	if(reduceMemoryEffect) states = CAL_R4_SAMPLING_STATES;
+	else if(r4SamplingStatesChanged) states = CAL_R4_DEFAULT_SAMPLING_STATES;
+	if(states != 0 && !r4HasSamplingStates(states)) {
+		r4SetSamplingStates(states);
+		r4SamplingStatesChanged = reduceMemoryEffect;
+		value = analogRead(pin);
+	}
+	return value;
 #else
+	// Memory effect reduced : read twice, only the second value is kept
+	if(reduceMemoryEffect) analogRead(pin);
 	return analogRead(pin);
 #endif
 }

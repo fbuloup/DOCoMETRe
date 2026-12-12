@@ -101,6 +101,8 @@ public class ArduinoUnoCalibrationTask extends CalibrationTimerTask {
 	private String devicePath;
 	private String board;
 	private String analogReference;
+	// Memory effect of the sample-and-hold of the analog inputs reduced (ArduinoUnoAnInModuleProperties.REDUCE_MEMORY_EFFECT)
+	private boolean reduceMemoryEffect;
 	private SerialPort serialPort;
 	// Chars received, not yet read as lines
 	private StringBuilder receivedChars = new StringBuilder();
@@ -134,9 +136,14 @@ public class ArduinoUnoCalibrationTask extends CalibrationTimerTask {
 		// Reference of the revision of the board, as in acquisition processes (see ArduinoUnoAnInModule). Portenta Machine
 		// Control : sensor type of its analog inputs instead
 		analogReference = null;
+		reduceMemoryEffect = false;
 		boolean isPMC = ArduinoUnoDACQConfigurationProperties.isPMC(dacqConfiguration.getProperty(ArduinoUnoDACQConfigurationProperties.REVISION));
 		for (Module module : dacqConfiguration.getModules()) 
-			if(module instanceof ArduinoUnoAnInModule) analogReference = isPMC ? ArduinoUnoAnInModuleProperties.getSensorType(module) : module.getProperty(ArduinoUnoAnInModuleProperties.ANALOG_REFERENCE);
+			if(module instanceof ArduinoUnoAnInModule) {
+				analogReference = isPMC ? ArduinoUnoAnInModuleProperties.getSensorType(module) : module.getProperty(ArduinoUnoAnInModuleProperties.ANALOG_REFERENCE);
+				// Memory effect of the sample-and-hold reduced as in acquisition processes (option of the analog inputs module)
+				reduceMemoryEffect = ArduinoUnoAnInModuleProperties.isMemoryEffectReduced(module);
+			}
 		if(!isPMC) analogReference = ArduinoUnoAnInModuleProperties.getReferenceOfRevision(analogReference, ArduinoUnoAnInModuleProperties.isR4(dacqConfiguration));
 		for (ChannelViewer channelViewer : channelsViewers) addChannel(channelViewer);
 		// Pin A0 of R4 WiFi : analog input AIN0 or DAC output, not both
@@ -156,7 +163,7 @@ public class ArduinoUnoCalibrationTask extends CalibrationTimerTask {
 			monitor.subTask(ArduinoUnoMessages.Calibration_Configuring);
 			List<int[]> modules = new ArrayList<>();
 			for (Map.Entry<Integer, Integer> module : ads1115Modules.entrySet()) modules.add(new int[] {module.getKey(), module.getValue()});
-			List<String> commands = ArduinoUnoCalibrationProtocol.getConfigurationCommands(hasAnalogInput() ? analogReference : null, modules, inputs, digitalOutputs, analogOutputs);
+			List<String> commands = ArduinoUnoCalibrationProtocol.getConfigurationCommands(hasAnalogInput() ? analogReference : null, reduceMemoryEffect, modules, inputs, digitalOutputs, analogOutputs);
 			commands.add(ArduinoUnoCalibrationProtocol.START);
 			for (String command : commands) sendCommand(command);
 		} catch (Exception e) {

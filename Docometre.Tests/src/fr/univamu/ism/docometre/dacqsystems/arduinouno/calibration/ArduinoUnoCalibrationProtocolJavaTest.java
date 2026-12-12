@@ -79,17 +79,24 @@ public class ArduinoUnoCalibrationProtocolJavaTest {
 										   Input.ads1115(0x49, 3, ArduinoUnoCalibrationProtocol.getADS1115Gain("16")), Input.digital(7, true), Input.digital(8, false));
 		List<int[]> modules = new ArrayList<>();
 		modules.add(new int[] {0x49, 7});
-		return ArduinoUnoCalibrationProtocol.getConfigurationCommands("DEFAULT", modules, inputs, Arrays.asList(13, 12), Arrays.asList(3, 11));
+		return ArduinoUnoCalibrationProtocol.getConfigurationCommands("DEFAULT", true, modules, inputs, Arrays.asList(13, 12), Arrays.asList(3, 11));
 	}
 	
 	@Test
 	public void configurationCommands() {
-		assertEquals(Arrays.asList("C", "FDEFAULT", "T20", "B0x49:7", "A0", "A5", "S0x49:2:0", "S0x49:3:16", "D7:1", "D8:0", "P13", "P12", "Q3", "Q11"), sampleCommands());
+		assertEquals(Arrays.asList("C", "FDEFAULT", "R1", "T20", "B0x49:7", "A0", "A5", "S0x49:2:0", "S0x49:3:16", "D7:1", "D8:0", "P13", "P12", "Q3", "Q11"), sampleCommands());
+	}
+	
+	@Test
+	public void memoryEffectCommand() {
+		// Option of the analog inputs module (ArduinoUnoAnInModuleProperties.REDUCE_MEMORY_EFFECT), sent after the reference
+		assertEquals("R1", ArduinoUnoCalibrationProtocol.getMemoryEffectCommand(true));
+		assertEquals("R0", ArduinoUnoCalibrationProtocol.getMemoryEffectCommand(false));
 	}
 	
 	@Test
 	public void withoutAnalogInputReferenceIsNotSent() {
-		List<String> commands = ArduinoUnoCalibrationProtocol.getConfigurationCommands(null, new ArrayList<>(), Arrays.asList(Input.digital(2, false)), Arrays.asList(), Arrays.asList());
+		List<String> commands = ArduinoUnoCalibrationProtocol.getConfigurationCommands(null, true, new ArrayList<>(), Arrays.asList(Input.digital(2, false)), Arrays.asList(), Arrays.asList());
 		assertEquals(Arrays.asList("C", "T20", "D2:0"), commands);
 	}
 	
@@ -119,8 +126,8 @@ public class ArduinoUnoCalibrationProtocolJavaTest {
 		// Same sensor types as the analog inputs module (ArduinoUnoAnInModuleProperties.SENSOR_TYPES), sent instead of the
 		// analog reference
 		assertArrayEquals(new String[] {"V_0_10", "MA_4_20", "NTC"}, ArduinoUnoCalibrationProtocol.PMC_SENSOR_TYPES);
-		List<String> commands = ArduinoUnoCalibrationProtocol.getConfigurationCommands("MA_4_20", new ArrayList<>(), Arrays.asList(Input.analog(2), Input.digital(7, false)), Arrays.asList(0), Arrays.asList(0, 3));
-		assertEquals(Arrays.asList("C", "FMA_4_20", "T20", "A2", "D7:0", "P0", "Q0", "Q3"), commands);
+		List<String> commands = ArduinoUnoCalibrationProtocol.getConfigurationCommands("MA_4_20", false, new ArrayList<>(), Arrays.asList(Input.analog(2), Input.digital(7, false)), Arrays.asList(0), Arrays.asList(0, 3));
+		assertEquals(Arrays.asList("C", "FMA_4_20", "R0", "T20", "A2", "D7:0", "P0", "Q0", "Q3"), commands);
 	}
 	
 	@Test
