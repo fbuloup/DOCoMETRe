@@ -3532,10 +3532,6 @@ jurisdiction, by the more diligent Party.
          version="0.0.0"/>
 
    <plugin
-         id="JSSC"
-         version="0.0.0"/>
-
-   <plugin
          id="org.eclipse.equinox.event"
          version="0.0.0"/>
 
@@ -3677,6 +3673,10 @@ jurisdiction, by the more diligent Party.
 
    <plugin
          id="com.googlecode.javaewah.JavaEWAH"
+         version="0.0.0"/>
+
+   <plugin
+         id="JSSC"
          version="0.0.0"/>
 
 </feature>
