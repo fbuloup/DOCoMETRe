@@ -20,7 +20,7 @@ Bundle-NativeCode:
  natives2/macosx-universal/libjogl_desktop.dylib;
  natives2/macosx-universal/libnativewindow_awt.dylib;
  natives2/macosx-universal/libnewt_head.dylib;
- osname=macosx; processor=x86_64,
+ osname=macosx; processor=x86_64; processor=aarch64,
  natives2/windows-amd64/gluegen_rt.dll; 
  natives2/windows-amd64/nativewindow_win32.dll;
  natives2/windows-amd64/jogl_desktop.dll;

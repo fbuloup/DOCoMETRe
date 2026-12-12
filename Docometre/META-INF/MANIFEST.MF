@@ -21,7 +21,6 @@ Require-Bundle: org.eclipse.ui;bundle-version="3.108.0",
  org.eclipse.core.expressions;bundle-version="3.5.100",
  org.eclipse.jface,
  org.eclipse.swt,
- JSSC;bundle-version="1.0.0",
  org.eclipse.swtchart;bundle-version="1.0.0",
  org.eclipse.swtchart.extensions;bundle-version="1.0.0",
  MatlabController;bundle-version="1.0.0",
@@ -41,7 +40,8 @@ Require-Bundle: org.eclipse.ui;bundle-version="3.108.0",
  org.eclipse.nebula.widgets.pgroup;bundle-version="1.0.0",
  org.eclipse.e4.ui.model.workbench,
  org.eclipse.emf.ecore,
- org.eclipse.jgit;bundle-version="7.2.0"
+ org.eclipse.jgit;bundle-version="7.2.0",
+ JSSC;bundle-version="1.0.0"
 Bundle-RequiredExecutionEnvironment: JavaSE-21
 Bundle-ActivationPolicy: lazy
 Bundle-Localization: OSGI-INF/l10n/bundle
