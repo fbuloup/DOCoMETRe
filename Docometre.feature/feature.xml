@@ -6,7 +6,17 @@
       provider-name="ISM">
 
    <description>
-      -- 2026-12-10 (4)
+      -- 2026-12-12
+ADDED :
+* Calibration, monitoring dialog (Arduino Uno R3/R4
+and Portenta Machine Control) : the &quot;Reduce the
+memory effect of the sample-and-hold&quot; option of the
+analog inputs module is now applied (calibration
+firmware v4, uploaded automatically)
+* Comments in generated Arduino code about the
+sample-and-hold memory effect and R4 ADC registers
+FIXED : Nothing
+-- 2026-12-10 (4)
 ADDED : 
 * -Ddocometre.glpreload=false/true cmd line option
 FIXED :
