@@ -6,7 +6,12 @@
       provider-name="ISM">
 
    <description>
-      -- 2026-12-13
+      -- 2026-12-13 (2)
+ADDED : Nothing
+FIXED :
+* OpenGL v2 charts library loading time logged
+in log file only again (not in messages view)
+-- 2026-12-13
 ADDED : Nothing
 FIXED :
 * Software update : no more &amp;quot;Do you trust
