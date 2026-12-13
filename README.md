@@ -14,6 +14,8 @@ Videos tutorials ? It's [here](https://github.com/fbuloup/DOCoMETRe/wiki/videos)
 To download DOCoMETRe, please follow the link related to your platform :
 
 * [Linux64](https://github.com/fbuloup/docometre-release/releases/download/docometre/DocometreLinux.zip) (tested with Ubuntu 24.04 LTS)
+* [MacOSX Apple Silicon (M1, M2...) - DMG file](https://github.com/fbuloup/docometre-release/releases/download/docometre/DOCoMETRe-AppleSilicon.dmg)
+* [MacOSX Apple Silicon (M1, M2...)](https://github.com/fbuloup/docometre-release/releases/download/docometre/DocometreMacOS-AppleSilicon.zip)
 * [MacOSX - DMG file](https://github.com/fbuloup/docometre-release/releases/download/docometre/DOCoMETRe.dmg)
 * [MacOSX](https://github.com/fbuloup/docometre-release/releases/download/docometre/DocometreMacOS.zip)
 * [Win64](https://github.com/fbuloup/docometre-release/releases/download/docometre/DocometreWindows.zip)
@@ -40,6 +42,9 @@ You can find direct Oracle JDK 21 links below :
 * [Linux Debian 64](https://docometre.ism.univ-amu.fr/java-releases/jdk-21_linux-x64_bin.deb)
 * [Linux RPM 64](https://docometre.ism.univ-amu.fr/java-releases/jdk-21_linux-x64_bin.rpm)
 * [Mac OS](https://docometre.ism.univ-amu.fr/java-releases/jdk-21_macos-x64_bin.dmg)
+* [Mac OS Apple Silicon](https://download.oracle.com/java/21/latest/jdk-21_macos-aarch64_bin.dmg)
+
+<ins>**Mac with Apple Silicon (M1, M2...) ?**</ins> The Apple Silicon version of DOCoMETRe needs an Apple Silicon (aarch64) Java, the Intel version an Intel (x64) Java.
 
 If you want to use Python as mathengine, please use 3.10.4 version. You can find direct links below :
 
