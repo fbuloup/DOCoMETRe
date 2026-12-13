@@ -6,7 +6,15 @@
       provider-name="ISM">
 
    <description>
-      -- 2026-12-12 (2)
+      -- 2026-12-13
+ADDED : Nothing
+FIXED :
+* Software update : no more &amp;quot;Do you trust
+unsigned content&amp;quot; dialog at each update (shown
+one last time with this update)
+* Update site now in HTTPS (old HTTP site removed
+from the available software sites)
+-- 2026-12-12 (2)
 ADDED :
 * macOS Apple Silicon (aarch64) product
 (DOCoMETRe-AppleSilicon.dmg and 
