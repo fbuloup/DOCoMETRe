@@ -228,7 +228,7 @@ public class FindPeaks_Minima extends GenericFunction {
 		markersGroupLabelLabel.setText(FunctionsMessages.MarkersGroupLabel);
 		Text markersGroupLabelText = new Text(paramContainer, SWT.BORDER);
 		markersGroupLabelText.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
-		value  = getProperty(markersGroupLabelKey, "Maximum");
+		value  = getProperty(markersGroupLabelKey, "Minima");
 		markersGroupLabelText.setText(value);
 		markersGroupLabelText.addModifyListener(new ModifyListener() {
 			@Override
