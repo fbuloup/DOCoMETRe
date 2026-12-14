@@ -1147,7 +1147,10 @@ public final class MatlabEngine implements MathEngine {
 		boolean isOptitrackType2 = Analyse.isOptitrack_Type_2(dataFilesList.split(";"), (IContainer) subject);
 		boolean isColumnDataFile = Analyse.isColumnDataFile(dataFilesList.split(";"), (IContainer) subject);
 		if(isColumnDataFile) {
-			String cmd = experimentName + "." + subjectName + " = loadData('COLUMN_DATA_FILE', '" + dataFilesList + "')";
+			String separator = Analyse.getColumnDataFileSeparator(dataFilesList.split(";"), (IContainer) subject);
+			// Single quotes must be doubled in Matlab strings
+			separator = separator.replaceAll("'", "''");
+			String cmd = experimentName + "." + subjectName + " = loadData('COLUMN_DATA_FILE', '" + dataFilesList + "', '" + separator + "')";
 			return cmd;
 		} else if(isOptitrackType1 || isOptitrackType2) {
 			// If all data files are OPTITRACK_TYPE_1 or 2

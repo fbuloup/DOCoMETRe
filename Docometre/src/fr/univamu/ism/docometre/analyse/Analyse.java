@@ -41,10 +41,15 @@
  ******************************************************************************/
 package fr.univamu.ism.docometre.analyse;
 
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 import org.eclipse.core.resources.IContainer;
 import org.eclipse.core.resources.IFile;
@@ -171,6 +176,60 @@ public final class Analyse {
 		}
 		return values;
 		
+	}
+	
+	/*
+	 * Return column separator (escaped form, e.g. "\t") of COLUMN_DATA_FILE data files of subject.
+	 * For subjects imported before this property existed, separator is detected
+	 * from the first line of each data file and saved as persistent property.
+	 */
+	public static String getColumnDataFileSeparator(String[] dataFiles, IContainer subject) {
+		String separator = null;
+		for (String dataFile : dataFiles) {
+			if(Platform.getOS().equals(Platform.OS_WIN32)) {
+				dataFile = dataFile.replaceAll("\\\\", "/");
+				String path = subject.getLocation().toPortableString();
+				dataFile = dataFile.replaceAll(path, "");
+				dataFile  = dataFile.replaceAll("/", "\\\\");
+			} else dataFile = dataFile.replaceAll(subject.getLocation().toOSString(), "");
+			IResource resource = subject.findMember(dataFile);
+			if(resource == null) continue;
+			String fileSeparator = ResourceProperties.getColumnSeparatorPersistentProperty(resource);
+			if(fileSeparator == null || fileSeparator.isEmpty()) {
+				fileSeparator = detectColumnSeparator(resource);
+				ResourceProperties.setColumnSeparatorPersistentProperty(resource, fileSeparator);
+			}
+			if(separator == null) separator = fileSeparator;
+			else if(!separator.equals(fileSeparator)) 
+				Activator.logErrorMessage("Column separators differ between data files of " + subject.getFullPath().toPortableString() + " : \"" + separator + "\" will be used");
+		}
+		return separator == null ? "\\t" : separator;
+	}
+	
+	/*
+	 * Detect column separator from first line of data file : most frequent of tab, semicolon, comma, space.
+	 * Return escaped form ("\t" for tab), tab being the default value.
+	 */
+	private static String detectColumnSeparator(IResource resource) {
+		String[] candidates = {"\t", ";", ",", " "};
+		String[] escapedCandidates = {"\\t", ";", ",", " "};
+		String detected = "\\t";
+		try (BufferedReader reader = Files.newBufferedReader(resource.getLocation().toFile().toPath(), StandardCharsets.UTF_8)) {
+			String firstLine = reader.readLine();
+			if(firstLine == null) return detected;
+			int maxCount = 0;
+			for (int i = 0; i < candidates.length; i++) {
+				int count = firstLine.split(Pattern.quote(candidates[i]), -1).length - 1;
+				if(count > maxCount) {
+					maxCount = count;
+					detected = escapedCandidates[i];
+				}
+			}
+		} catch (IOException e) {
+			Activator.logErrorMessageWithCause(e);
+			e.printStackTrace();
+		}
+		return detected;
 	}
 	
 	public static boolean isColumnDataFile(String[] dataFiles, IContainer subject) {

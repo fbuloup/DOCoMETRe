@@ -33,7 +33,8 @@ switch experimentType
     	subject = loadDataOptitrackType2(dataFilesList);
         
     case 'COLUMN_DATA_FILE'
-        subject = loadDataColumnFile(dataFilesList);
+        % Column separator (optional) : varargin{1}
+        subject = loadDataColumnFile(dataFilesList, varargin{:});
     
     otherwise
 	    returnCode = 1;

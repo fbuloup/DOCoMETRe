@@ -1,7 +1,8 @@
-function subject = loadDataColumnFile(dataFilesAbsolutePath)
-%Read data file
-%mlines =
-%textread(dataFileAbsolutePath,'%s','bufsize',131072,'delimiter','\n');
+function subject = loadDataColumnFile(dataFilesAbsolutePath, separator)
+% separator (optional) : column separator, e.g. '\t' or ';'. Default is '\t'.
+if nargin < 2 || isempty(separator)
+    separator = '\t';
+end
 
 [files, nbFiles] = explode(dataFilesAbsolutePath, ';');
 
@@ -10,7 +11,7 @@ firstTime = true;
 
 nbSamples = 0;
 for n=1:nbFiles
-    data = dlmread(files{n}, '\t', 2, 0);
+    data = dlmread(files{n}, separator, 2, 0);
      if(nbSamples < length(data(:,1)))
          nbSamples = length(data(:,1));
      end
@@ -19,7 +20,7 @@ end
 for n=1:nbFiles    
     [~, fileName, ~] = fileparts(files{n});    
     fileNameSplitted = explode(fileName, '_');        
-    criteria = [fileNameSplitted{2}, '_', fileNameSplitted{3}, '_', fileNameSplitted{4}];    
+    criteria = fileNameSplitted{1}; %[fileNameSplitted{2}, '_', fileNameSplitted{3}, '_', fileNameSplitted{4}];    
     if(isKey(createdCategories, criteria))
         trialsList = createdCategories(criteria);            
         testFindTrialInTrialsList = eval(['find([', trialsList, '] ==', num2str(n), ', 1)']);
@@ -31,11 +32,11 @@ for n=1:nbFiles
     end
     fid = fopen(files{n});
     line = fgetl(fid);
-    tempValuesNames = strsplit(line, '\t'); 
+    tempValuesNames = strsplit(line, separator); 
     line = fgetl(fid);
-    tempValuesFrequencies = strsplit(line, '\t');
+    tempValuesFrequencies = strsplit(line, separator);
     fclose(fid);
-    data = dlmread(files{n}, '\t', 2, 0);
+    data = dlmread(files{n}, separator, 2, 0);
     for nbChannels = 1:length(tempValuesNames)
         channelName = tempValuesNames{nbChannels};
         currentValues = data(:,nbChannels);

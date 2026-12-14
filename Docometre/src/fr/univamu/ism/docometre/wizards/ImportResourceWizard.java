@@ -123,6 +123,8 @@ public class ImportResourceWizard extends Wizard implements IWorkbenchWizard {
 	private ImportResourceWizardPage importResourceWizardPage;
 	private boolean configureHeader;
 	private String separatorChar;
+	// Separator as typed by user (escaped form), saved as persistent property
+	private String separatorCharInput;
 	private boolean abort;
 	private int columnNumber;
 	
@@ -616,13 +618,15 @@ public class ImportResourceWizard extends Wizard implements IWorkbenchWizard {
 			});
 			abort = false;
 			separatorChar = "\\t";
+			separatorCharInput = separatorChar;
 			configureHeader = false;		
 			getShell().getDisplay().syncExec(new Runnable() {
 				@Override
 				public void run() {
 					InputDialog inputDialog = new InputDialog(getShell(), DocometreMessages.ConfigureSeparatorTitle, NLS.bind(DocometreMessages.SeparatorForMessage, file.getName()), separatorChar, null);
 					if(inputDialog.open() == Dialog.OK) {
-						separatorChar = inputDialog.getValue().replaceAll("\\\\t", "\t");
+						separatorCharInput = inputDialog.getValue();
+						separatorChar = separatorCharInput.replaceAll("\\\\t", "\t");
 						configureHeader = MessageDialog.openQuestion(getShell(), DocometreMessages.ConfigureHeaderTitle, NLS.bind(DocometreMessages.ConfigureHeaderMessage, file.getName()));
 					} else {
 						configureHeader = false;
@@ -701,6 +705,7 @@ public class ImportResourceWizard extends Wizard implements IWorkbenchWizard {
 					newFile.refreshLocal(IResource.DEPTH_ZERO, null);
 					ResourceProperties.setDescriptionPersistentProperty(newFile, "");
 					ResourceProperties.setTypePersistentProperty(newFile, ResourceType.COLUMN_DATA_FILE.toString());
+					ResourceProperties.setColumnSeparatorPersistentProperty(newFile, separatorCharInput);
 					monitor.worked(1);
 				}
 			}

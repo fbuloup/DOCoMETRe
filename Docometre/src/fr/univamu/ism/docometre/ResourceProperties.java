@@ -141,6 +141,8 @@ public final class ResourceProperties {
 	public static QualifiedName CHANNELS_LIST_QN = new QualifiedName(Activator.PLUGIN_ID, "channels.list");
 	// Subject modified
 	public static QualifiedName SUBJECT_MODIFIED_QN = new QualifiedName(Activator.PLUGIN_ID, "subject.modified");
+	// Column separator of COLUMN_DATA_FILE data files, stored as typed by user (e.g. "\t" or ";")
+	public static QualifiedName COLUMN_SEPARATOR_QN = new QualifiedName(Activator.PLUGIN_ID, "column.separator");
 	
 	/////////////////////////////////////////////////////////////////////////////
 	/*
@@ -556,6 +558,20 @@ public final class ResourceProperties {
 	 */
 	public static void setSystemPersistentProperty(IResource resource, String value) {
 		setPersistentProperty(SYSTEM_QN, resource, value);
+	}
+	
+	/*
+	 * Get the column separator of a COLUMN_DATA_FILE data file (escaped form, e.g. "\t")
+	 */
+	public static String getColumnSeparatorPersistentProperty(IResource resource) {
+		return getPersistentProperty(COLUMN_SEPARATOR_QN, resource);
+	}
+	
+	/*
+	 * Set the column separator of a COLUMN_DATA_FILE data file (escaped form, e.g. "\t")
+	 */
+	public static void setColumnSeparatorPersistentProperty(IResource resource, String value) {
+		setPersistentProperty(COLUMN_SEPARATOR_QN, resource, value);
 	}
 	
 	/*
