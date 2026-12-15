@@ -285,7 +285,12 @@ public class PythonEngine implements MathEngine {
 				Map<String, String> sessionsProperties = Analyse.getSessionsInformations(subject);
 				boolean isOptitrackType1 = Analyse.isOptitrack_Type_1(dataFilesList.split(";"), (IContainer) subject);
 				boolean isOptitrackType2 = Analyse.isOptitrack_Type_2(dataFilesList.split(";"), (IContainer) subject);
-				if(isOptitrackType1 || isOptitrackType2) {
+				boolean isColumnDataFile = Analyse.isColumnDataFile(dataFilesList.split(";"), (IContainer) subject);
+				if(isColumnDataFile) {
+					// Column separator saved at import time (escaped form, e.g. "\t")
+					String separator = Analyse.getColumnDataFileSeparator(dataFilesList.split(";"), (IContainer) subject);
+					pythonController.getPythonEntryPoint().loadData("COLUMN_DATA_FILE", loadName, dataFilesList, encodeSessionsProperties(sessionsProperties), separator);
+				} else if(isOptitrackType1 || isOptitrackType2) {
 					// If all data files are OPTITRACK_TYPE_1 or 2
 					String optitrackType = isOptitrackType1 ? "OPTITRACK_TYPE_1" : "OPTITRACK_TYPE_2"; 
 					pythonController.getPythonEntryPoint().loadData(optitrackType, loadName, dataFilesList, encodeSessionsProperties(sessionsProperties));

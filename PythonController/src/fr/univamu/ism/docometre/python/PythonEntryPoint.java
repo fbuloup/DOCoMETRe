@@ -49,6 +49,8 @@ public interface PythonEntryPoint {
 	
 	void shutDownServer(Object object);
 	void loadData(Object dataType, Object loadName, Object dataFilesList, Object sessionsProperties);
+	// Same as above with column separator, used for COLUMN_DATA_FILE data files
+	void loadData(Object dataType, Object loadName, Object dataFilesList, Object sessionsProperties, Object separator);
 	String evaluate(Object expression);
 	void unload(Object expression);
 	String getChannels(Object subjectFullName);

@@ -30,7 +30,7 @@ class DOCoMETRe(object):
 		if(jvmMode): print("In toString");
 		return "This is DOCoMETRe Python Entry Point";
 
-	def loadData(self, dataType, loadName, dataFilesList, sessionsProperties):
+	def loadData(self, dataType, loadName, dataFilesList, sessionsProperties, separator = None):
 		sessionsProperties = self.decodeSessionsProperties(sessionsProperties);
 		if(dataType == "DOCOMETRE"):
 			self.loadDataDocometre(loadName, dataFilesList, sessionsProperties);
@@ -38,6 +38,8 @@ class DOCoMETRe(object):
 			self.loadDataOptitrackType1(loadName, dataFilesList);
 		elif(dataType == "OPTITRACK_TYPE_2"):
 			self.loadDataOptitrackType2(loadName, dataFilesList);
+		elif(dataType == "COLUMN_DATA_FILE"):
+			self.loadDataColumnFile(loadName, dataFilesList, separator);
 		else:
 			if(jvmMode): print("Data files format not handeled with Python");
 
@@ -336,7 +338,78 @@ class DOCoMETRe(object):
 		self.experiments[loadName + ".Category1.TrialsList"] = numpy.arange(nbTrials) + 1;
 		self.experiments[loadName + ".Category1.isSignal"] = "0";
 		self.experiments[loadName + ".Category1.isCategory"] = "1";
-		self.experiments[loadName + ".Category1.isEvent"] = "0";		
+		self.experiments[loadName + ".Category1.isEvent"] = "0";	
+		
+	def loadDataColumnFile(self, loadName, dataFilesAbsolutePath, separator = None):
+		if(jvmMode): print("In loadDataColumnFile");
+		
+		# Separator is received in escaped form (e.g. "\t") : convert it to actual character
+		if separator is None or separator == "": separator = "\\t";
+		separator = separator.replace("\\t", "\t");
+		# Space separator : any whitespace sequence is a separator
+		delimiter = None if separator == " " else separator;
+		
+		def splitLine(line):
+			return [value.strip() for value in line.rstrip("\r\n").split(delimiter)];
+		
+		files = dataFilesAbsolutePath.split(";");
+		nbTrials = len(files);
+		
+		# Read all files : channels names on first line, frequencies on second line, then values
+		channelsNames = list();
+		frequencies = list();
+		filesData = list();
+		nbSamples = 0;
+		for n in range(0, nbTrials):
+			if n == 0:
+				with open(files[n], "r", encoding = "utf-8") as fid:
+					channelsNames = splitLine(fid.readline());
+					frequencies = splitLine(fid.readline());
+			data = numpy.loadtxt(files[n], delimiter = delimiter, skiprows = 2, ndmin = 2);
+			filesData.append(data);
+			nbSamples = max(nbSamples, data.shape[0]);
+		
+		# Create signals
+		for channelName, frequency in zip(channelsNames, frequencies):
+			prefix = loadName + "." + channelName + ".";
+			self.experiments[prefix + "SampleFrequency"] = float(frequency);
+			self.experiments[prefix + "isSignal"] = "1";
+			self.experiments[prefix + "isCategory"] = "0";
+			self.experiments[prefix + "isEvent"] = "0";
+			self.experiments[prefix + "NbFeatures"] = "0";
+			self.experiments[prefix + "NbMarkersGroups"] = "0";
+			self.experiments[prefix + "Values"] = numpy.zeros((nbTrials, nbSamples));
+			self.experiments[prefix + "NbSamples"] = numpy.zeros(nbTrials);
+			self.experiments[prefix + "FrontCut"] = numpy.zeros(nbTrials);
+			self.experiments[prefix + "EndCut"] = numpy.zeros(nbTrials);
+		
+		# Fill signals values and build categories
+		createdCategories = dict();
+		for n in range(0, nbTrials):
+			data = filesData[n];
+			sizeData = data.shape[0];
+			for numChannel, channelName in enumerate(channelsNames):
+				prefix = loadName + "." + channelName + ".";
+				self.experiments[prefix + "Values"][n, 0:sizeData] = data[:, numChannel];
+				# Same as Matlab loader : NbSamples is max samples number, EndCut is trial length
+				self.experiments[prefix + "NbSamples"][n] = nbSamples;
+				self.experiments[prefix + "EndCut"][n] = sizeData;
+			# Category criteria built from file name : <prefix>_<c1>_<c2>_<c3>[_...]
+			fileName = os.path.splitext(os.path.basename(files[n]))[0];
+			fileNameSplitted = fileName.split("_");
+			criteria = "_".join(fileNameSplitted[1:4]);
+			createdCategories.setdefault(criteria, list()).append(n + 1);
+		
+		# Categories numbered in criteria alphabetical order, as Matlab containers.Map keys
+		n = 1;
+		for criteria in sorted(createdCategories):
+			prefix = loadName + ".Category" + str(n) + ".";
+			self.experiments[prefix + "Criteria"] = criteria;
+			self.experiments[prefix + "TrialsList"] = numpy.array(createdCategories[criteria]);
+			self.experiments[prefix + "isSignal"] = "0";
+			self.experiments[prefix + "isCategory"] = "1";
+			self.experiments[prefix + "isEvent"] = "0";
+			n+=1;	
 				
 	def loadDataDocometreSAMPLES(self, loadName, dataFilesList, sessionsProperties):
 		if(jvmMode): print("In loadDataDocometreSAMPLES");
