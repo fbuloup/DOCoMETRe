@@ -57,6 +57,7 @@ import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.Enumeration;
 import java.util.LinkedHashMap;
@@ -127,6 +128,61 @@ public class ImportResourceWizard extends Wizard implements IWorkbenchWizard {
 	private String separatorCharInput;
 	private boolean abort;
 	private int columnNumber;
+	
+	/*
+	 * Return true if value is a number, decimal separator being point or comma
+	 */
+	private static boolean isNumber(String value) {
+		try {
+			Double.parseDouble(value.trim().replace(',', '.'));
+			return true;
+		} catch (NumberFormatException e) {
+			return false;
+		}
+	}
+	
+	/*
+	 * Detect a two lines header in data file : signals names on first line, sample frequencies on second line.
+	 * Header is detected if first line contains only non numeric unique names, second line only positive numbers,
+	 * third line only numbers, and if these three lines have the same number of columns.
+	 * Return channels names (Matlab compatible) and frequencies (decimal point), or null if no header is detected.
+	 */
+	private static LinkedHashMap<String, String> detectHeader(File dataFile, char separator) {
+		CSVReader csvReader = null;
+		try {
+			csvReader = new CSVReader(Files.newBufferedReader(dataFile.toPath(), StandardCharsets.UTF_8), separator);
+			String[] names = csvReader.readNext();
+			String[] frequencies = csvReader.readNext();
+			String[] firstValues = csvReader.readNext();
+			if(names == null || frequencies == null || firstValues == null) return null;
+			if(names.length != frequencies.length || names.length != firstValues.length) return null;
+			LinkedHashMap<String, String> header = new LinkedHashMap<>();
+			for (int i = 0; i < names.length; i++) {
+				// Remove UTF-8 BOM that some tools (e.g. Excel) add at beginning of file
+				String name = names[i].replace("﻿", "").trim();
+				if(name.isEmpty() || isNumber(name)) return null;
+				if(!isNumber(frequencies[i]) || !isNumber(firstValues[i])) return null;
+				String frequency = frequencies[i].trim().replace(',', '.');
+				if(Double.parseDouble(frequency) <= 0) return null;
+				// Channel name is used as Matlab field name and Python key : keep letters, digits and underscores only
+				name = name.replaceAll("[^A-Za-z0-9_]", "_");
+				if(!name.matches("^[A-Za-z].*")) name = "S" + name;
+				if(header.containsKey(name)) return null;
+				header.put(name, frequency);
+			}
+			return header;
+		} catch (Exception e) {
+			Activator.logErrorMessageWithCause(e);
+			e.printStackTrace();
+			return null;
+		} finally {
+			try {
+				if(csvReader != null) csvReader.close();
+			} catch (IOException e) {
+				e.printStackTrace();
+			}
+		}
+	}
 	
 	@Override
 	public String getWindowTitle() {
@@ -613,7 +669,7 @@ public class ImportResourceWizard extends Wizard implements IWorkbenchWizard {
 			File[] textFiles = file.listFiles(new FileFilter() {
 				@Override
 				public boolean accept(File pathname) {
-					return pathname.getName().endsWith(".txt");
+					return pathname.getName().toLowerCase().endsWith(".txt");
 				}
 			});
 			abort = false;
@@ -624,24 +680,37 @@ public class ImportResourceWizard extends Wizard implements IWorkbenchWizard {
 				@Override
 				public void run() {
 					InputDialog inputDialog = new InputDialog(getShell(), DocometreMessages.ConfigureSeparatorTitle, NLS.bind(DocometreMessages.SeparatorForMessage, file.getName()), separatorChar, null);
-					if(inputDialog.open() == Dialog.OK) {
+					if(inputDialog.open() == Dialog.OK && !inputDialog.getValue().isEmpty()) {
 						separatorCharInput = inputDialog.getValue();
 						separatorChar = separatorCharInput.replaceAll("\\\\t", "\t");
-						configureHeader = MessageDialog.openQuestion(getShell(), DocometreMessages.ConfigureHeaderTitle, NLS.bind(DocometreMessages.ConfigureHeaderMessage, file.getName()));
-					} else {
-						configureHeader = false;
-						abort = true;
-					}
+					} else abort = true;
 				}
 			});
+			if(abort) return;
+			// Look for a two lines header (names and frequencies) already present in first data file
 			LinkedHashMap<String, String> channelsNameAndFrequency = new LinkedHashMap<>();
-			if(textFiles.length > 0 && configureHeader && !abort) {
-				BufferedReader reader = Files.newBufferedReader(textFiles[0].toPath());
-				CSVReader csvReader  = new CSVReader(reader);
-				List<String[]> values = csvReader.readAll();
-				csvReader.close();
-				String firstLine = values.get(0)[0];
-				String[] firstLineSplitted = firstLine.split(separatorChar);
+			LinkedHashMap<String, String> detectedHeader = textFiles.length > 0 ? detectHeader(textFiles[0], separatorChar.charAt(0)) : null;
+			if(detectedHeader != null) {
+				// Header found : no need to ask user, header will be rewritten in normalized form
+				channelsNameAndFrequency.putAll(detectedHeader);
+				configureHeader = true;
+				Activator.logInfoMessage("Header detected in " + textFiles[0].getName() + " : " + detectedHeader, getClass());
+			} else {
+				getShell().getDisplay().syncExec(new Runnable() {
+					@Override
+					public void run() {
+						configureHeader = MessageDialog.openQuestion(getShell(), DocometreMessages.ConfigureHeaderTitle, NLS.bind(DocometreMessages.ConfigureHeaderMessage, file.getName()));
+					}
+				});
+			}
+			if(textFiles.length > 0 && configureHeader && detectedHeader == null) {
+				// ... unchanged : read first line with CSVReader(reader, separatorChar.charAt(0)) and ask names and frequencies
+				String firstLine;
+				try (BufferedReader reader = Files.newBufferedReader(textFiles[0].toPath(), StandardCharsets.UTF_8)) {
+					firstLine = reader.readLine();
+				}
+				// Separator is a literal string, not a regular expression
+				String[] firstLineSplitted = firstLine == null ? new String[0] : firstLine.split(Pattern.quote(separatorChar));
 				columnNumber = 1;
 				for (int n = 1; n <= firstLineSplitted.length; n++) {
 					columnNumber = n;
@@ -682,11 +751,21 @@ public class ImportResourceWizard extends Wizard implements IWorkbenchWizard {
 				// Copy all text files adding header if necessary
 				String rootPath = ResourcesPlugin.getWorkspace().getRoot().getLocation().toOSString();
 				rootPath = rootPath + parentResource.getFullPath().toOSString() + File.separator + newSubject.getName();
-				String[] textFilesList = file.list();
+				// Copy only .txt data files (same filter as textFiles)
+				String[] textFilesList = file.list((dir, name) -> name.toLowerCase().endsWith(".txt"));
+				// File.list() order is not guaranteed : sort names so that trials numbering is reproducible
+				Arrays.sort(textFilesList);
 				for (String dataFile : textFilesList) {
 					// Create file with header
 					Path originalPath = file.toPath().resolve(dataFile);
 					Path newPath = Paths.get(rootPath + File.separator + originalPath.getFileName().toString());
+					
+					// If this file already contains the two lines header, skip it : header is rewritten in normalized form
+					LinkedHashMap<String, String> fileHeader = detectedHeader != null ? detectHeader(originalPath.toFile(), separatorChar.charAt(0)) : null;
+					if(fileHeader != null && !new ArrayList<>(fileHeader.keySet()).equals(new ArrayList<>(channelsNameAndFrequency.keySet())))
+						Activator.logWarningMessage("Header of " + dataFile + " differs from header of " + textFiles[0].getName());
+					int nbLinesToSkip = fileHeader != null ? 2 : 0;
+					
 					if(configureHeader) {
 						String headerName = "";
 						String headerFrequency = "";
@@ -694,12 +773,15 @@ public class ImportResourceWizard extends Wizard implements IWorkbenchWizard {
 							headerName = headerName + name + separatorChar;
 							headerFrequency = headerFrequency + channelsNameAndFrequency.get(name) + separatorChar;
 						}
-						headerName = headerName.replaceAll(separatorChar + "$", "\n");
-						headerFrequency = headerFrequency.replaceAll(separatorChar + "$", "\n");
+						headerName = headerName.replaceAll(Pattern.quote(separatorChar) + "$", "\n");
+						headerFrequency = headerFrequency.replaceAll(Pattern.quote(separatorChar) + "$", "\n");
 						Files.write(newPath, headerName.getBytes(StandardCharsets.UTF_8), StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING);
 						Files.write(newPath, headerFrequency.getBytes(StandardCharsets.UTF_8), StandardOpenOption.CREATE, StandardOpenOption.APPEND);
 					}
 					List<String> lines = Files.readAllLines(originalPath, StandardCharsets.UTF_8);
+					lines = new ArrayList<>(lines.subList(Math.min(nbLinesToSkip, lines.size()), lines.size()));
+					// Decimal comma (e.g. "4,646") : convert to decimal point so that Matlab and Python can parse values
+					if(!",".equals(separatorChar)) lines.replaceAll(line -> line.replace(',', '.'));
 					Files.write(newPath, lines, StandardOpenOption.CREATE, StandardOpenOption.APPEND);
 					IFile newFile = ((IFolder)newSubject).getFile(newPath.getFileName().toString());
 					newFile.refreshLocal(IResource.DEPTH_ZERO, null);
