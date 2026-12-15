@@ -6,7 +6,51 @@
       provider-name="ISM">
 
    <description>
-      -- 2026-12-13 (2)
+      -- 2026-12-15
+ADDED :
+* Rebase function (Python and Matlab engines) :
+creates a signal (suffix REB by default) in which
+the mean of each trial, computed over a time
+window (bounds : beginning, end, front cut, end
+cut or markers), is removed from the whole trial
+* Signal from markers function (Python and Matlab
+engines) : creates a signal from a markers group,
+interpolated at the sample times of a reference
+signal (constant, linear or quadratic PCHIP),
+with angular values support (unwrapping with a
+given period, 360 by default)
+* Merge markers groups function (Python and
+Matlab engines) : merges, for each trial, the
+markers of two markers groups sorted by time,
+with a tolerance and a choice for duplicates
+(keep both, keep first group marker or mean)
+* Discrete relative phase function (Python and
+Matlab engines) : for each cycle of reference
+markers A, phase of markers B in degrees (three
+conventions : [0, 180], [0, 360[ or [-180, 180[).
+Creates the DRP markers group and the DRP_Mean,
+DRP_SD (circular) and DRP_N features
+* Python engine : subjects imported from column
+data files can now be loaded
+* Import of column data files : the column
+separator is saved with each file and used when
+the subject is loaded (Matlab and Python
+engines). For files imported before, it is
+detected from the first line of the file (tab,
+semicolon, comma or space)
+* Help : Rebase, Signal from markers, Merge
+markers groups and Discrete relative phase in
+the functions library
+FIXED :
+* Column data files (Matlab engine) : files with
+a separator other than tab were not loaded
+correctly
+* Find peaks : default markers group label is now
+&quot;Maxima&quot; for maxima and &quot;Minima&quot; for minima
+(was &quot;Maximum&quot; for both)
+* Find peaks minima (Matlab engine) : wrong sign
+of the minima markers values
+-- 2026-12-13 (2)
 ADDED : Nothing
 FIXED :
 * OpenGL v2 charts library loading time logged
