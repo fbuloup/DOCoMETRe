@@ -53,6 +53,13 @@
 			<td>Absolute value of the signal (rectification).</td><td>-</td></tr>
 		<tr><td>Derivative</td>
 			<td>Derivative of the signal.</td><td>-</td></tr>
+		<tr><td>Rebase</td>
+			<td>Creates a signal (suffix REB by default) in which the mean of each
+				trial, computed over a time window, is removed from the whole trial.
+				Trials that are not selected, or whose window is missing or empty,
+				are copied unchanged.</td>
+			<td>From and To bounds of the window: beginning, end, front cut, end
+				cut or markers.</td></tr>
 		<tr><td>1-D Interpolation</td>
 			<td>Creates a signal whose samples between two times are replaced by an
 				interpolation between these two points.</td>

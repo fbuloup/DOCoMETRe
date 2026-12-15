@@ -137,6 +137,11 @@ public class FunctionsMessages extends NLS {
 	public static String FeatureLabel;
 	public static String DifferenceLabel;
 	
+	// Rebase
+	public static String RebaseWindowGroupLabel;
+	public static String RebaseWindowInfoLabel;
+	public static String OutputSignalSuffixNotValidLabel;
+	
 	static {
 		// load message values from bundle file
 		String bn = BUNDLE_NAME;

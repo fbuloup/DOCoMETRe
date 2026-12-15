@@ -68,10 +68,10 @@ public class MatlabEngineFunctionsMenuFactory {
 	public static String[] MatlabEngineFunctionsClasses = new String[] {null, null, null, null, null, ExpressionFunction.class.getName()};
 	
 	public static String[] SignalsFunctionsFiles = new String[] {SUBMENU_FILTERING, SEPARATOR, FrontCut.functionFileName, EndCut.functionFileName, FrontCutFromMarker.functionFileName ,EndCutFromMarker.functionFileName, SEPARATOR, 
-																	MotionDistance.functionFileName, MotionDirection.functionFileName, SEPARATOR, AbsoluteValue.functionFileName, Derivative.functionFileName, Interpolate1D.functionFileName, Duplicate.functionFileName, SEPARATOR, 
+																	MotionDistance.functionFileName, MotionDirection.functionFileName, SEPARATOR, AbsoluteValue.functionFileName, Derivative.functionFileName, Rebase.functionFileName, Interpolate1D.functionFileName, Duplicate.functionFileName, SEPARATOR, 
 																	ChangeSampleFrequency.functionFileName, ReplaceSamples.functionFileName, SEPARATOR, FFT.functionFileName};
 	public static String[] SignalsFunctionsClasses = new String[] {null, null, FrontCut.class.getName(), EndCut.class.getName(), FrontCutFromMarker.class.getName() ,EndCutFromMarker.class.getName(), null, 
-																	MotionDistance.class.getName(), MotionDirection.class.getName(), null, AbsoluteValue.class.getName(), Derivative.class.getName(), Interpolate1D.class.getName(), Duplicate.class.getName(), null, 
+																	MotionDistance.class.getName(), MotionDirection.class.getName(), null, AbsoluteValue.class.getName(), Derivative.class.getName(), Rebase.class.getName(), Interpolate1D.class.getName(), Duplicate.class.getName(), null, 
 																	ChangeSampleFrequency.class.getName(), ReplaceSamples.class.getName(), SEPARATOR, FFT.class.getName()};
 	
 	public static String[] FilteringFunctionsFiles = new String[] {ButterworthLowPass.functionFileName, ButterworthHighPass.functionFileName, ButterworthLowPass_Filter.functionFileName, ButterworthHighPass_Filter.functionFileName, SEPARATOR, RemovePulses.functionFileName, Median.functionFileName};
