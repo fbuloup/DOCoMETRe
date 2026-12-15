@@ -249,7 +249,9 @@ public class Chart3DRenderer extends CurveChartRenderer<Curve3DData> {
             text.draw(gl, label.text, label.font, (float) label.x, (float) label.y);
         }
         drawMarkers(gl);
-        if (showLegend) CurveStyles.drawLegend(gl, text, legendFont, frameCurves, 16, height - 10);
+        List<CurveStyles.LegendArea> legendAreas = new ArrayList<>(); // entries drawn, for the double clicks
+        if (showLegend) CurveStyles.drawLegend(gl, text, legendFont, frameCurves, 16, height - 10, legendAreas);
+        setLegendAreas(legendAreas);
         drawFps(gl, width - 10, 8);
         drawCurrentValues(gl, width - 10, height - 10);
         gl.glEnable(GL2.GL_DEPTH_TEST);

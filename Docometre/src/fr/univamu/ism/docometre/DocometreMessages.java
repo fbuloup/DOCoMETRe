@@ -1493,6 +1493,7 @@ public final class DocometreMessages extends NLS {
 	public static String ChartMenu_IndependentAspect;
 	public static String ChartMenu_UndoZoom;
 	public static String ChartMenu_ResetView;
+	public static String ChartLegend_CurveColorDialogTitle;
 
 	/* Experiments history */
 	public static String SnapshotsView_NoExperiment;

@@ -25,6 +25,8 @@ import com.jogamp.opengl.GLAutoDrawable;
  * <li>V: show/hide the current values of the curves</li>
  * <li>D: enable/disable the reduction of the number of points drawn</li>
  * </ul>
+ * A left double click on a legend entry notifies the
+ * {@link LegendEntryListener}s with the curve of that entry.
  *
  * @param <C> type of the displayed curves
  */
@@ -65,6 +67,10 @@ public abstract class CurveChartRenderer<C extends CurveData<C>> extends GLChart
     private final CurrentValues currentValues = new CurrentValues(); // texts of the current values
     private volatile boolean showCurrentValues = false;
     protected final DashedLines dashedLines = new DashedLines(); // dashes anchored on the data
+
+    // Legend entries drawn in the last frame (double click on a legend entry); never modified in place
+    private volatile List<CurveStyles.LegendArea> legendAreas = new ArrayList<>();
+    private final List<LegendEntryListener<C>> legendEntryListeners = new CopyOnWriteArrayList<>();
 
     // History duration (s) imposed on all curves; 0 = each curve keeps its own
     private volatile double windowTimeWidth;
@@ -320,6 +326,63 @@ public abstract class CurveChartRenderer<C extends CurveData<C>> extends GLChart
             case 'd': toggleDecimation(); break;
             default: super.keyPressed(key); break;
         }
+    }
+
+    // ------------------------------------------------------------------
+    // Legend entries
+
+    /**
+     * Stores the legend entries drawn in the current frame (rendering
+     * thread): the list must no longer be modified. An empty list when the
+     * legend is not drawn.
+     */
+    protected final void setLegendAreas(List<CurveStyles.LegendArea> areas) {
+        legendAreas = (areas != null) ? areas : new ArrayList<>();
+    }
+
+    /**
+     * Curve of the legend entry at (x, y), in interaction coordinates
+     * (origin at the top left, component of size componentWidth x
+     * componentHeight), in the layout of the last frame; null if there is none.
+     */
+    @SuppressWarnings("unchecked")
+    protected final C legendCurveAt(int x, int y, int componentWidth, int componentHeight) {
+        float px = (float) x * width / Math.max(1, componentWidth);
+        float py = height - (float) y * height / Math.max(1, componentHeight);
+        List<CurveStyles.LegendArea> areas = legendAreas;
+        for (CurveStyles.LegendArea area : areas) {
+            if (area.contains(px, py)) return (C) area.curve;
+        }
+        return null;
+    }
+
+    /**
+     * Left double click on a legend entry: the {@link LegendEntryListener}s
+     * are notified with its curve.
+     *
+     * @return true if (x, y) is on a legend entry (the double click is then consumed)
+     */
+    protected final boolean legendDoubleClick(int button, int x, int y, int componentWidth, int componentHeight) {
+        if (button != LEFT_BUTTON || legendEntryListeners.isEmpty()) return false;
+        C curve = legendCurveAt(x, y, componentWidth, componentHeight);
+        if (curve == null) return false;
+        for (LegendEntryListener<C> listener : legendEntryListeners) listener.legendEntryDoubleClicked(curve);
+        return true;
+    }
+
+    /** Left double click: on a legend entry, notifies the {@link LegendEntryListener}s. */
+    @Override
+    public void doubleClick(int button, int x, int y, int width, int height) {
+        legendDoubleClick(button, x, y, width, height);
+    }
+
+    /** Adds a listener told about each double click on a legend entry (see {@link LegendEntryListener}). */
+    public void addLegendEntryListener(LegendEntryListener<C> listener) {
+        if (listener != null) legendEntryListeners.add(listener);
+    }
+
+    public void removeLegendEntryListener(LegendEntryListener<C> listener) {
+        legendEntryListeners.remove(listener);
     }
 
     /** Badge: background in the curve color, text in the chart background color (coordinates in pixels). */

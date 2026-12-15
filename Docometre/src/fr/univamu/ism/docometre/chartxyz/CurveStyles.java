@@ -53,6 +53,28 @@ public final class CurveStyles {
     }
 
     /**
+     * Area of a legend entry drawn in a frame (swatch and name), in OpenGL
+     * pixels (origin at the bottom left), with its curve: used to find the
+     * entry under the mouse (double click on a legend entry).
+     */
+    static final class LegendArea {
+        final CurveData<?> curve;
+        final float x, y, w, h;
+
+        LegendArea(CurveData<?> curve, float x, float y, float w, float h) {
+            this.curve = curve;
+            this.x = x;
+            this.y = y;
+            this.w = w;
+            this.h = h;
+        }
+
+        boolean contains(float px, float py) {
+            return px >= x && px <= x + w && py >= y && py <= y + h;
+        }
+    }
+
+    /**
      * Checks scale bounds {min1, max1, min2, max2...}: each pair must be
      * finite with min < max. Returns a copy.
      */
@@ -135,8 +157,11 @@ public final class CurveStyles {
      * curve), in the given font, with its top left corner at (x, yTop). The
      * current projection must be in pixels. Nothing is drawn if there is no
      * curve.
+     *
+     * @param areas receives the area of each entry drawn (null = not needed)
      */
-    static void drawLegend(GL2 gl, GLText text, ChartFont font, List<? extends CurveData<?>> curves, float x, float yTop) {
+    static void drawLegend(GL2 gl, GLText text, ChartFont font, List<? extends CurveData<?>> curves, float x, float yTop,
+                           List<LegendArea> areas) {
         if (curves.isEmpty()) return;
         float textWidth = 0;
         for (int i = 0; i < curves.size(); i++) {
@@ -155,6 +180,7 @@ public final class CurveStyles {
             float bottom = yTop - 4 - (i + 1) * lineHeight;  // bottom of row i
             float middle = bottom + lineHeight / 2f;
             drawEntry(gl, text, font, curves.get(i), i, x, middle);
+            if (areas != null) areas.add(new LegendArea(curves.get(i), x - 6, bottom, boxWidth, lineHeight));
         }
         gl.glLineWidth(1f);
     }
@@ -177,9 +203,11 @@ public final class CurveStyles {
      * horizontally, each row is centered on xCenter, and a new row starts
      * when the width maxWidth is reached. yTop is the top of the first row.
      * Nothing is drawn if there is no curve.
+     *
+     * @param areas receives the area of each entry drawn (null = not needed)
      */
     static void drawLegendRows(GL2 gl, GLText text, ChartFont font, List<? extends CurveData<?>> curves,
-                                      float xCenter, float yTop, float maxWidth) {
+                               float xCenter, float yTop, float maxWidth, List<LegendArea> areas) {
         List<float[]> rows = layoutRows(text, font, curves, maxWidth);
         float rowHeight = legendRowHeight(text, font, curves);
         for (int r = 0; r < rows.size(); r++) {
@@ -188,7 +216,11 @@ public final class CurveStyles {
             float middle = yTop - r * rowHeight - rowHeight / 2f;
             for (int i = (int) row[0]; i < (int) row[1]; i++) {
                 drawEntry(gl, text, font, curves.get(i), i, x, middle);
-                x += entryWidth(text, font, curves.get(i), i) + LEGEND_ENTRY_SPACING;
+                float entryWidth = entryWidth(text, font, curves.get(i), i);
+                if (areas != null) {
+                    areas.add(new LegendArea(curves.get(i), x, middle - rowHeight / 2f, entryWidth, rowHeight));
+                }
+                x += entryWidth + LEGEND_ENTRY_SPACING;
             }
         }
         gl.glLineWidth(1f);

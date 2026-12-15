@@ -494,14 +494,17 @@ public abstract class PlotRenderer<C extends CurveData<C>> extends CurveChartRen
 
     /** Legend: in the chart at the top left, or in row(s) below the abscissa axis. */
     private void drawLegend(GL2 gl) {
-        if (!showLegend) return;
-        if (legendPosition == LegendPosition.BELOW) {
-            // At the very bottom, below the abscissa tick labels, centered under the plot area
-            CurveStyles.drawLegendRows(gl, text, legendFont, frameCurves, marginLeft + plotWidth / 2f,
-                                       bottomRowsHeight + 4, legendBelowMaxWidth);
-        } else {
-            CurveStyles.drawLegend(gl, text, legendFont, frameCurves, marginLeft + 12, marginBottom + plotHeight - 6);
+        List<CurveStyles.LegendArea> areas = new ArrayList<>(); // entries drawn, for the double clicks
+        if (showLegend) {
+            if (legendPosition == LegendPosition.BELOW) {
+                // At the very bottom, below the abscissa tick labels, centered under the plot area
+                CurveStyles.drawLegendRows(gl, text, legendFont, frameCurves, marginLeft + plotWidth / 2f,
+                                           bottomRowsHeight + 4, legendBelowMaxWidth, areas);
+            } else {
+                CurveStyles.drawLegend(gl, text, legendFont, frameCurves, marginLeft + 12, marginBottom + plotHeight - 6, areas);
+            }
         }
+        setLegendAreas(areas);
     }
 
     /** Abscissa axis label: right-aligned on the end of the axis, centered on the first row below the tick labels. */
@@ -873,7 +876,9 @@ public abstract class PlotRenderer<C extends CurveData<C>> extends CurveChartRen
     }
 
     /**
-     * Left double click: on a marker label, removes that marker (with or
+     * Left double click: on a legend entry, notifies the
+     * {@link LegendEntryListener}s (see {@link CurveChartRenderer#legendDoubleClick});
+     * on a marker label, removes that marker (with or
      * without cursor mode); otherwise, in cursor mode, Ctrl + double click
      * adds a marker and a plain double click places the static cursor, on
      * the point designated by the cursor at the double click position (at
@@ -882,6 +887,7 @@ public abstract class PlotRenderer<C extends CurveData<C>> extends CurveChartRen
     @Override
     public void doubleClick(int button, int modifiers, int x, int y, int width, int height) {
         if (button != LEFT_BUTTON) return;
+        if (legendDoubleClick(button, x, y, width, height)) return; // the legend is drawn over the plot area
         float px = toPixelX(x, width), py = toPixelY(y, height);
         MarkerBadge badge = markersInteractive ? markerBadgeAt(px, py) : null;
         if (badge != null) {

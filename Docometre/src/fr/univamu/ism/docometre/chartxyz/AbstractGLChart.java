@@ -5,7 +5,10 @@ import java.util.function.Consumer;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.graphics.Color;
 import org.eclipse.swt.graphics.Point;
+import org.eclipse.swt.graphics.RGB;
+import org.eclipse.osgi.util.NLS;
 import org.eclipse.swt.layout.GridData;
+import org.eclipse.swt.widgets.ColorDialog;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Control;
 import org.eclipse.swt.widgets.Display;
@@ -27,6 +30,10 @@ import fr.univamu.ism.rtswtchart.IRTSWTSerie;
  * menu, rebuilt at each opening from the current state of the chart, whose
  * items depend on the type of chart (see {@link #fillContextMenu}).
  *
+ * A left double click on a legend entry (colored line or name of a curve)
+ * opens a color dialog: the chosen color is applied to that curve (see
+ * {@link #setCurveColorEditable}).
+ *
  * @param <C> curve type
  * @param <R> renderer type
  */
@@ -38,6 +45,8 @@ public abstract class AbstractGLChart<C extends CurveData<C>, R extends CurveCha
     private Menu contextMenu; // created at the first opening, SWT thread only
     private volatile boolean contextMenuEnabled = true;
     private volatile boolean markersMenuItemsVisible = true;
+    private volatile boolean curveColorEditable = true;
+    private boolean colorDialogOpen; // SWT thread only: a single color dialog at a time
 
     /**
      * Creates the OpenGL surface in container and starts rendering. When the
@@ -56,6 +65,7 @@ public abstract class AbstractGLChart<C extends CurveData<C>, R extends CurveCha
 			throw e;
 		}
         host.setContextMenuHandler(this::showContextMenu);
+        renderer.addLegendEntryListener(this::legendEntryDoubleClicked);
     }
 
     /** Renderer of the chart, for the settings that are not exposed here. */
@@ -298,6 +308,56 @@ public abstract class AbstractGLChart<C extends CurveData<C>, R extends CurveCha
 
     public boolean isTrailFading() {
         return renderer.isTrailFading();
+    }
+
+    // ------------------------------------------------------------------
+    // Curve color (double click on a legend entry)
+
+    /**
+     * Enables (default) or disables the color dialog opened by a double
+     * click on a legend entry. Usable from any thread.
+     */
+    public void setCurveColorEditable(boolean editable) {
+        curveColorEditable = editable;
+    }
+
+    public boolean isCurveColorEditable() {
+        return curveColorEditable;
+    }
+
+    /** Double click on a legend entry (rendering thread): the color dialog is opened in the SWT thread. */
+    private void legendEntryDoubleClicked(C curve) {
+        if (!curveColorEditable) return;
+        Control control = getControl();
+        if (control == null || control.isDisposed()) return;
+        Display display = control.getDisplay();
+        if (display.isDisposed()) return;
+        // Always deferred: the dialog must not be opened inside a mouse event handler
+        display.asyncExec(() -> editCurveColor(curve));
+    }
+
+    /**
+     * Opens a color dialog initialized with the color of curve, and applies
+     * the chosen color to it (nothing changes if the dialog is cancelled or
+     * if the curve left the chart in the meantime). To be called in the SWT
+     * thread.
+     */
+    public void editCurveColor(C curve) {
+        Control control = getControl();
+        if (curve == null || colorDialogOpen || control == null || control.isDisposed()) return;
+        if (!getCurves().contains(curve)) return;
+        colorDialogOpen = true;
+        try {
+            ColorDialog dialog = new ColorDialog(control.getShell());
+            dialog.setText(NLS.bind(DocometreMessages.ChartLegend_CurveColorDialogTitle, curve.getName()));
+            int[] rgb = curve.getColor();
+            if (rgb != null) dialog.setRGB(new RGB(rgb[0], rgb[1], rgb[2]));
+            RGB chosen = dialog.open();
+            if (chosen == null || control.isDisposed() || !getCurves().contains(curve)) return;
+            curve.setColor(chosen.red, chosen.green, chosen.blue);
+        } finally {
+            colorDialogOpen = false;
+        }
     }
 
     // ------------------------------------------------------------------
