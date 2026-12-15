@@ -68,10 +68,10 @@ public class PythonEngineFunctionsMenuFactory {
 	public static String[] PythonEngineFunctionsClasses = new String[] {null, null, null, null, null, ExpressionFunction.class.getName()};
 	
 	public static String[] SignalsFunctionsFiles = new String[] {SUBMENU_FILTERING, SEPARATOR, FrontCut.functionFileName, EndCut.functionFileName, FrontCutFromMarker.functionFileName ,EndCutFromMarker.functionFileName, SEPARATOR, 
-																	MotionDistance.functionFileName, MotionDirection.functionFileName, SEPARATOR, AbsoluteValue.functionFileName, Derivative.functionFileName, Rebase.functionFileName, Interpolate1D.functionFileName, Duplicate.functionFileName, SEPARATOR,
+																	MotionDistance.functionFileName, MotionDirection.functionFileName, SEPARATOR, AbsoluteValue.functionFileName, Derivative.functionFileName, Rebase.functionFileName, SignalFromMarkers.functionFileName, Interpolate1D.functionFileName, Duplicate.functionFileName, SEPARATOR,
 																	ChangeSampleFrequency.functionFileName, ReplaceSamples.functionFileName, SEPARATOR, FFT.functionFileName};
 	public static String[] SignalsFunctionsClasses = new String[] {null, null, FrontCut.class.getName(), EndCut.class.getName(), FrontCutFromMarker.class.getName() ,EndCutFromMarker.class.getName(), null, 
-																	MotionDistance.class.getName(), MotionDirection.class.getName(), null, AbsoluteValue.class.getName(), Derivative.class.getName(), Rebase.class.getName(), Interpolate1D.class.getName(), Duplicate.class.getName(), null,
+																	MotionDistance.class.getName(), MotionDirection.class.getName(), null, AbsoluteValue.class.getName(), Derivative.class.getName(), Rebase.class.getName(), SignalFromMarkers.class.getName(), Interpolate1D.class.getName(), Duplicate.class.getName(), null,
 																	ChangeSampleFrequency.class.getName(), ReplaceSamples.class.getName(), SEPARATOR, FFT.class.getName()};
 	
 	public static String[] FilteringFunctionsFiles = new String[] {ButterworthLowPass.functionFileName, ButterworthHighPass.functionFileName, ButterworthLowPass_Filter.functionFileName, ButterworthHighPass_Filter.functionFileName, SEPARATOR, RemovePulses.functionFileName, Median.functionFileName};
@@ -81,12 +81,12 @@ public class PythonEngineFunctionsMenuFactory {
 	public static String[] ComplexityFunctionsClasses = new String[] {SampleEntropy.class.getName(), ApproximateEntropy.class.getName(), MultiscaleSampleEntropy.class.getName()};
 	
 	public static String[] MarkersFunctionsFiles = new String[] {TimeMarker.functionFileName, Maximum.functionFileName, Minimum.functionFileName, FindPeaks.functionFileName, FindPeaks_Minima.functionFileName, FindAmplitudeBackward.functionFileName, FindAmplitudeForward.functionFileName,
-																	Threshold.functionFileName, TransferMarkersGroup.functionFileName};
+																	Threshold.functionFileName, TransferMarkersGroup.functionFileName, MergeMarkersGroups.functionFileName};
 	public static String[] MarkersFunctionsClasses = new String[] {TimeMarker.class.getName(), Maximum.class.getName(), Minimum.class.getName(), FindPeaks.class.getName(), FindPeaks_Minima.class.getName(), FindAmplitudeBackward.class.getName(), FindAmplitudeForward.class.getName(),
-																	Threshold.class.getName(), TransferMarkersGroup.class.getName()};
+																	Threshold.class.getName(), TransferMarkersGroup.class.getName(), MergeMarkersGroups.class.getName()};
 	
-	public static String[] FeaturesFunctionsFiles = new String[] {Mean.functionFileName, MarkersDifference.functionFileName};
-	public static String[] FeaturesFunctionsClasses = new String[] {Mean.class.getName(), MarkersDifference.class.getName()};
+	public static String[] FeaturesFunctionsFiles = new String[] {Mean.functionFileName, MarkersDifference.functionFileName, DiscreteRelativePhase.functionFileName};
+	public static String[] FeaturesFunctionsClasses = new String[] {Mean.class.getName(), MarkersDifference.class.getName(), DiscreteRelativePhase.class.getName()};
 	
 	public static String[] EventsFunctionsFiles = new String[] {};
 	public static String[] EventsFunctionsClasses = new String[] {};

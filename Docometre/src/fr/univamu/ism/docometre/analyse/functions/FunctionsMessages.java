@@ -142,6 +142,50 @@ public class FunctionsMessages extends NLS {
 	public static String RebaseWindowInfoLabel;
 	public static String OutputSignalSuffixNotValidLabel;
 	
+	// Discrete relative phase
+	public static String DRPEventsGroupLabel;
+	public static String DRPEventsInfoLabel;
+	public static String DRPReferenceMarkersLabel;
+	public static String DRPOtherMarkersLabel;
+	public static String DRPResultsLabel;
+	public static String DRPResultsInfoLabel;
+	public static String LabelNotValidLabel;
+	public static String DRPConventionLabel;
+	public static String DRPConventionFolded;
+	public static String DRPConventionForward;
+	public static String DRPConventionCentered;
+
+	// Merge markers groups
+	public static String MergeMarkersGroupLabel;
+	public static String MergeInfoLabel;
+	public static String MergeFirstMarkersLabel;
+	public static String MergeSecondMarkersLabel;
+	public static String MergeToleranceLabel;
+	public static String MergeToleranceNotValidLabel;
+	public static String MergeDuplicatesLabel;
+	public static String MergeDuplicatesKeepBoth;
+	public static String MergeDuplicatesKeepFirst;
+	public static String MergeDuplicatesMean;
+	public static String MergedLabelLabel;
+
+	// Signal from markers
+	public static String SFMMarkersLabel;
+	public static String SFMReferenceSignalLabel;
+	public static String SFMInterpolationGroupLabel;
+	public static String SFMInfoLabel;
+	public static String SFMInterpolationLabel;
+	public static String SFMInterpolationConstant;
+	public static String SFMInterpolationLinear;
+	public static String SFMInterpolationQuadratic;
+	public static String SFMDuplicatesLabel;
+	public static String SFMDuplicatesMean;
+	public static String SFMDuplicatesFirst;
+	public static String SFMDuplicatesLast;
+	public static String SFMAngularLabel;
+	public static String SFMPeriodLabel;
+	public static String SFMPeriodNotValidLabel;
+	public static String SFMSuffixHint;
+	
 	static {
 		// load message values from bundle file
 		String bn = BUNDLE_NAME;

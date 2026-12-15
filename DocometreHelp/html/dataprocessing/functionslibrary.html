@@ -60,6 +60,21 @@
 				are copied unchanged.</td>
 			<td>From and To bounds of the window: beginning, end, front cut, end
 				cut or markers.</td></tr>
+		<tr><td>Signal from markers</td>
+			<td>Creates a signal (reference signal name followed by a suffix, the
+				markers group label by default) whose samples are the values of a
+				markers group interpolated at the sample times of the reference signal:
+				constant (value held until the next marker), linear or quadratic (PCHIP,
+				no overshoot). First and last values are extended to the trial bounds.
+				Markers at the same time are replaced by their mean, the first or the
+				last one. With angular values, values are unwrapped with the given
+				period, interpolated, then wrapped into [0, period[ ([-period/2,
+				period/2[ when a marker value is negative); the mean of markers at the
+				same time is then circular. Trials that are not selected, or without
+				marker, are NaN.</td>
+			<td>Markers group, reference signal (signal of the markers by default),
+				interpolation, markers at the same time, angular values and period
+				(360 by default), output signal suffix.</td></tr>
 		<tr><td>1-D Interpolation</td>
 			<td>Creates a signal whose samples between two times are replaced by an
 				interpolation between these two points.</td>
@@ -128,6 +143,15 @@
 			<td>Creates a markers group on the input signal at the times of an
 				existing markers group (of another signal, for example).</td>
 			<td>Source markers group.</td></tr>
+		<tr><td>Merge markers groups</td>
+			<td>Creates a markers group that merges, for each trial, the markers of two
+				markers groups, sorted by time. A marker of the second group within the
+				tolerance of an unused marker of the first group is a duplicate: both
+				are kept (default), or only the first group marker, or their mean (time
+				and value). The original markers groups are not modified.</td>
+			<td>First and second markers groups, duplicates tolerance in seconds (0 by
+				default), duplicates handling, signal in which the merged group is
+				placed (signal of the first group by default), merged group label.</td></tr>
 	</table>
 
 	<h2><a name="features">Features</a></h2>
@@ -143,6 +167,22 @@
 				trial.</td>
 			<td>Marker 1, marker 2, difference type, feature label, signal in which
 				the feature is placed.</td></tr>
+		<tr><td>Discrete relative phase</td>
+			<td>For each cycle of the reference markers A (from one A event to the
+				next one, period T), one unused B event gives the phase
+				360 &times; (tB - tA) / T, in degrees. Three conventions: first B in
+				[tA, tA + T[ with the phase folded into [0, 180] (default, 0 for
+				in-phase and 180 for anti-phase), first B in [tA, tA + T[ with the
+				phase in [0, 360[, or nearest B in [tA - T/2, tA + T/2[ with the phase
+				in [-180, 180[ (negative when B precedes A). Creates the markers group
+				DRP (one marker per cycle: time of the A event, phase) and, for each
+				trial, the features DRP_Mean and DRP_SD (circular mean and circular
+				standard deviation, in degrees) and DRP_N (number of cycles). Trials
+				without any cycle are set to NaN. A DRP signal can then be built from
+				the markers group with Signal from markers.</td>
+			<td>Reference markers (A), markers (B), signal in which the results are
+				placed (signal of A by default), phase convention, results label
+				(DRP by default).</td></tr>
 	</table>
 
 	<h3><a name="complexity">Features &gt; Complexity</a></h3>
